@@ -97,7 +97,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.7</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.8</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -256,25 +256,28 @@ function geoBox(id,restore=true,onPick){
 }
 /* Zwischenziele */
 let vias=[],viaN=0;
+const CHG=[[0,'nicht laden'],[50,'laden auf 50 %'],[60,'laden auf 60 %'],[70,'laden auf 70 %'],[80,'laden auf 80 %'],[90,'laden auf 90 %'],[100,'laden auf 100 %']];
 const STAYS=[[0,'kein Halt'],[15,'15 min'],[30,'30 min'],[60,'1 h'],[120,'2 h'],[180,'3 h'],[240,'4 h']];
-function saveVias(){save2('g9.vias',vias.map(v=>({x:pick[v.id],stay:v.stay})))}
+function saveVias(){save2('g9.vias',vias.map(v=>({x:pick[v.id],stay:v.stay,ch:v.ch})))}
 function save2(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-function addVia(x,stay=0){
- const id='via'+(viaN++);vias.push({id,stay});
+function addVia(x,stay=0,ch=0){
+ const id='via'+(viaN++);vias.push({id,stay,ch});
  const d=document.createElement('div');d.dataset.id=id;
  d.innerHTML=`<label for="${id}">Zwischenziel</label><div class="geo inline"><input id="${id}" autocomplete="off" placeholder="Adresse oder Ort">
   <select id="${id}-st" aria-label="Aufenthalt">${STAYS.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select>
-  <button class="btn sec small" type="button" aria-label="Zwischenziel entfernen">✕</button><div class="sug" id="${id}-s" hidden></div></div>`;
+  <button class="btn sec small" type="button" aria-label="Zwischenziel entfernen">✕</button><div class="sug" id="${id}-s" hidden></div></div>
+  <select id="${id}-ch" aria-label="Laden am Zwischenziel" style="margin-top:6px">${CHG.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select>`;
  $('#vias').appendChild(d);
  geoBox(id,false,saveVias);
  if(x){pick[id]=x;$('#'+id).value=x.t}
- $('#'+id+'-st').value=stay;
+ $('#'+id+'-st').value=stay;$('#'+id+'-ch').value=ch;
+ $('#'+id+'-ch').onchange=e=>{vias.find(v=>v.id===id).ch=+e.target.value;saveVias()};
  $('#'+id+'-st').onchange=e=>{vias.find(v=>v.id===id).stay=+e.target.value;saveVias()};
  d.querySelector('button[aria-label]').onclick=()=>{vias=vias.filter(v=>v.id!==id);delete pick[id];d.remove();saveVias()};
  $('#'+id).addEventListener('input',saveVias);
 }
 $('#addvia').onclick=()=>{addVia();$('#'+vias.at(-1).id).focus()};
-try{(JSON.parse(localStorage.getItem('g9.vias'))||[]).forEach(v=>addVia(v.x,v.stay))}catch(e){}
+try{(JSON.parse(localStorage.getItem('g9.vias'))||[]).forEach(v=>addVia(v.x,v.stay,v.ch||0))}catch(e){}
 geoBox('from');geoBox('to');
 $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfügbar',1);return}
  status('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{pick.from={c:[p.coords.longitude,p.coords.latitude],t:'Aktueller Standort'};$('#from').value='Aktueller Standort';status('')},()=>status('Standort wurde nicht freigegeben',1),{enableHighAccuracy:true,timeout:15000})};
@@ -485,39 +488,54 @@ async function analyse(rt,idx,dep,stP,P){
  const allowed=s=>(P.enbw&&s.prov==='EnBW')||(P.electra&&s.prov==='Electra')||(P.other&&s.prov==='Andere');
  const okKW=s=>s.kw==null||s.kw>=P.minkw;
  const cand=S.filter(s=>allowed(s)&&okKW(s)).sort((a,b)=>a.ci-b.ci);
+ wps.forEach(w=>{w.ci=Math.max(0,C.findIndex(c=>c.km1>=w.km-0.01));
+  if(w.ch){let best=null,bd=600;for(const s of stAll){const d=hav(s.c,w.c);if(d<bd){bd=d;best=s}}w.st=best}});
  const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],wps,stayH};
  return Object.assign(r,simulate(r,P,new Set()));
 }
 function simulate(r,P,blocked){
- const {C,E,dist,drive,dep,stayH}=r,cap=car.cap,res=P.res/100*cap,tgt=P.socd/100*cap;
+ const {C,E,drive,dep,stayH}=r,cap=car.cap,res=P.res/100*cap,tgt=P.socd/100*cap;
  const cand=r.cand.filter(s=>!blocked.has(s.id));
- let soc=P.soc0/100*cap,pos=-1,posE=0,stops=[],chT=0,ok=true,msg='';
- for(let g=0;g<15;g++){
-  if(soc-(E-posE)>=tgt)break;
-  const reach=soc-res;
-  const rc=cand.filter(s=>s.ci>pos&&C[s.ci].cum-posE<=reach&&C[s.ci].km1-(pos<0?0:C[pos].km1)>25);
-  if(!rc.length){ok=false;msg=stops.length?'Nächster passender Lader nicht erreichbar – Filter lockern.':'Kein passender Lader in Reichweite – Filter lockern oder höher starten.';break}
-  const eMax=Math.max(...rc.map(s=>C[s.ci].cum-posE)),win=rc.filter(s=>C[s.ci].cum-posE>=eMax*0.55);
-  const pref=['EnBW','Electra','Andere'].map(p=>win.filter(s=>s.prov===p)).find(a=>a.length)||rc;
-  const st=pref.reduce((a,b)=>b.ci>a.ci||(b.ci===a.ci&&(b.kw||0)>(a.kw||0))?b:a);
-  const arr=soc-(C[st.ci].cum-posE),need=E-C[st.ci].cum+tgt+0.03*cap;
-  const to=Math.max(arr,Math.min(need,0.8*cap,cap));
-  const kw=st.kw||P.minkw,h=chargeTime(arr,to,kw)+5/60;
-  const etaArr=new Date(dep.getTime()+((C[st.ci].tEnd+C[st.ci].ts)/3600+chT)*3600e3);
-  stops.push({...st,prevE:posE,prevSoc:soc,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,h,eta:etaArr,T:C[st.ci].w.T});
-  chT+=h;soc=to;posE=C[st.ci].cum;pos=st.ci;
+ const forced=r.wps.filter(w=>w.ch).sort((a,b)=>a.ci-b.ci);
+ let soc=P.soc0/100*cap,pos=-1,posE=0,stops=[],chT=0,chSum=0,ok=true,msg='';
+ const etaAt=ci=>new Date(dep.getTime()+((C[ci].tEnd+C[ci].ts)/3600+chT)*3600e3);
+ for(let fi=0;fi<=forced.length&&ok;fi++){
+  const f=forced[fi]; // nächster eigener Ladestopp (oder Ziel)
+  const endE=f?C[f.ci].cum:E,need0=f?res:tgt;
+  for(let g=0;g<15;g++){
+   if(soc-(endE-posE)>=need0)break;
+   const reach=soc-res;
+   const rc=cand.filter(s=>s.ci>pos&&(!f||s.ci<f.ci)&&C[s.ci].cum-posE<=reach&&C[s.ci].km1-(pos<0?0:C[pos].km1)>25);
+   if(!rc.length){ok=false;msg=f?`${f.t} ist mit den gewählten Filtern nicht erreichbar – Filter lockern, höher starten oder einen Ladestopp davor eintragen.`:stops.length?'Nächster passender Lader nicht erreichbar – Filter lockern.':'Kein passender Lader in Reichweite – Filter lockern oder höher starten.';break}
+   const eMax=Math.max(...rc.map(s=>C[s.ci].cum-posE)),win=rc.filter(s=>C[s.ci].cum-posE>=eMax*0.55);
+   const pref=['EnBW','Electra','Andere'].map(p=>win.filter(s=>s.prov===p)).find(a=>a.length)||rc;
+   const st=pref.reduce((a,b)=>b.ci>a.ci||(b.ci===a.ci&&(b.kw||0)>(a.kw||0))?b:a);
+   const arr=soc-(C[st.ci].cum-posE),need=endE-C[st.ci].cum+need0+0.03*cap;
+   const to=Math.max(arr,Math.min(need,0.8*cap,cap));
+   const kw=st.kw||P.minkw,h=chargeTime(arr,to,kw)+5/60;
+   stops.push({...st,prevE:posE,prevSoc:soc,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,h,eta:etaAt(st.ci),T:C[st.ci].w.T});
+   chT+=h;chSum+=h;soc=to;posE=C[st.ci].cum;pos=st.ci;
+  }
+  if(!ok||!f)break;
+  // eigener Ladestopp am Zwischenziel
+  const arr=soc-(endE-posE);
+  if(arr<0){ok=false;msg=`${f.t} wird mit diesem Ladestand nicht erreicht.`;break}
+  const to=Math.max(arr,f.ch/100*cap),kw=f.st?.kw||150,h=to>arr?chargeTime(arr,to,kw)+5/60:0,stayH1=(f.stay||0)/60;
+  stops.push({id:'own'+f.ci,own:true,name:f.t,c:f.c,prov:f.st?.prov||'Eigener Ladepunkt',op:f.st?.op||'',kw:f.st?.kw||null,avId:f.st?.avId||null,
+   prevE:posE,prevSoc:soc,km:C[f.ci].km1,arr:arr/cap*100,to:to/cap*100,h,stay:f.stay||0,eta:etaAt(f.ci),T:C[f.ci].w.T});
+  const extra=Math.max(0,h-stayH1);chT+=extra;chSum+=h;soc=to;posE=endE;pos=f.ci;
  }
  const arrSoc=(soc-(E-posE))/cap*100;
  if(ok&&arrSoc<P.socd-0.5){msg='Zielladestand wird knapp verfehlt.'}
  if(arrSoc<0){ok=false;msg=msg||'Ziel ohne passenden Ladestopp nicht erreichbar.'}
- return{stops,chT,ok,msg,arrSoc,res,total:drive+chT+stayH,arrive:new Date(dep.getTime()+(drive+chT+stayH)*3600e3)};
+ return{stops,chT,chSum,ok,msg,arrSoc,res,total:drive+chT+stayH,arrive:new Date(dep.getTime()+(drive+chT+stayH)*3600e3)};
 }
 /* Umplanen: Stopps der nächsten 2 h mit zu wenig freien Säulen meiden */
 async function replan(r,P){
  if(!ttKey||!P.minfree)return;
  const blocked=new Set();
  for(let round=0;round<5;round++){
-  const near=r.stops.filter(s=>s.eta-Date.now()<=2*3600e3&&!blocked.has(s.id));
+  const near=r.stops.filter(s=>!s.own&&s.eta-Date.now()<=2*3600e3&&!blocked.has(s.id));
   const av=await Promise.all(near.map(s=>ttAvail(s.c,P.minkw,s.prov,s.avId).catch(()=>null)));
   const full=near.filter((s,i)=>av[i]&&av[i].total&&av[i].free<P.minfree);
   if(!full.length)break;
@@ -534,7 +552,7 @@ $('#go').onclick=async()=>{
  const P=readPlan();if(!pick.from||!pick.to){status('Bitte Start und Ziel aus der Vorschlagsliste wählen.',1);return}
  const vv=vias.filter(v=>pick[v.id]||$('#'+v.id).value.trim());
  if(vv.some(v=>!pick[v.id])){status('Bitte jedes Zwischenziel aus der Vorschlagsliste wählen (oder mit ✕ entfernen).',1);return}
- P.vias=vv.map(v=>({t:pick[v.id].t,c:pick[v.id].c,stay:v.stay}));
+ P.vias=vv.map(v=>({t:pick[v.id].t,c:pick[v.id].c,stay:v.stay,ch:v.ch||0}));
  const pts=[pick.from.c,...P.vias.map(v=>v.c),pick.to.c];
  const dep=new Date($('#dep').value||nowLocal());
  $('#go').disabled=true;
@@ -565,24 +583,24 @@ function render(){
   <div class="n"><span>Route ${'ABC'[x.idx]}</span>${!x.ok?'<span class="tag w">Problem</span>':x.total===fast?'<span class="tag">Schnellste</span>':''}</div>
   <div class="t">${fmtH(x.total)}</div>
   <dl><dt>Strecke</dt><dd>${n0(x.dist)} km</dd><dt>Fahrzeit</dt><dd>${fmtH(x.drive)}</dd><dt>Verbrauch</dt><dd>${n1(x.E)} kWh · ${n1(x.E/x.dist*100)}/100</dd>
-  ${x.rt.src==='tomtom'?`<dt>Verkehr</dt><dd>${x.rt.delay>=60?'+'+fmtH(x.rt.delay/3600)+' Stau':'frei'}</dd>`:''}<dt>Ladestopps</dt><dd>${x.stops.length} · ${fmtH(x.chT)}</dd>${x.stayH?`<dt>Aufenthalte</dt><dd>${fmtH(x.stayH)}</dd>`:''}<dt>Ankunft</dt><dd>${fmtT(x.arrive)} · ${Math.round(x.arrSoc)} %</dd></dl></button>`).join('');
+  ${x.rt.src==='tomtom'?`<dt>Verkehr</dt><dd>${x.rt.delay>=60?'+'+fmtH(x.rt.delay/3600)+' Stau':'frei'}</dd>`:''}<dt>Ladestopps</dt><dd>${x.stops.length} · ${fmtH(x.chSum)}</dd>${x.stayH?`<dt>Aufenthalte</dt><dd>${fmtH(x.stayH)}</dd>`:''}<dt>Ankunft</dt><dd>${fmtT(x.arrive)} · ${Math.round(x.arrSoc)} %</dd></dl></button>`).join('');
  const P=plan;
- const stopLi=(s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.name)}</div>
+ const stopLi=(s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.name)}${s.own?' <span class="tag">dein Ladestopp</span>':''}</div>
    <div class="sub">${esc(s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
-   <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}</div>
+   <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
    ${ttKey?`<div class="av" id="av-${i}">Belegung wird geprüft …</div><div id="alt-${i}"></div>`:''}
    <div class="actions" style="margin-top:6px"><a class="btn sec small" href="https://maps.apple.com/?daddr=${s.c[1]},${s.c[0]}">Apple Karten</a><a class="btn sec small" href="https://www.google.com/maps/dir/?api=1&destination=${s.c[1]},${s.c[0]}">Google Maps</a></div></div></li>`;
- const chBefore=km=>r.stops.filter(s=>s.km<=km+0.01).reduce((a,s)=>a+s.h,0);
+ const chBefore=km=>r.stops.filter(s=>s.km<=km+0.01).reduce((a,s)=>a+(s.own?Math.max(0,s.h-s.stay/60):s.h),0);
  const wpLi=w=>{const c=r.C.find(c=>c.km1>=w.km-0.01)||r.C.at(-1);const t=new Date(r.dep.getTime()+(c.tEnd+c.ts)*1000+chBefore(w.km)*3600e3);
   return `<li><span class="tm">${fmtT(t)}</span><div><div class="nm"><span class="dot" style="background:var(--ink)"></span>${esc(w.t)}</div><div class="sub">Zwischenziel · km ${n0(w.km)}${w.stay?' · Aufenthalt '+fmtH(w.stay/60)+', weiter um '+fmtT(new Date(t.getTime()+w.stay*60e3)):''}</div></div></li>`};
- const mid=[...r.stops.map((s,i)=>({km:s.km,h:stopLi(s,i)})),...r.wps.map(w=>({km:w.km,h:wpLi(w)}))].sort((a,b)=>a.km-b.km).map(x=>x.h);
+ const mid=[...r.stops.map((s,i)=>({km:s.km,h:stopLi(s,i)})),...r.wps.filter(w=>!w.ch).map(w=>({km:w.km,h:wpLi(w)}))].sort((a,b)=>a.km-b.km).map(x=>x.h);
  const tl=[`<li><span class="tm">${fmtT(r.dep)}</span><div><div class="nm">${esc(pick.from.t)}</div><div class="sub">Start mit ${P.soc0} %</div></div></li>`,...mid,
   `<li><span class="tm">${fmtT(r.arrive)}</span><div><div class="nm">${esc(pick.to.t)}</div><div class="sub">Ankunft mit ${Math.round(r.arrSoc)} %</div></div></li>`].join('');
  const mx=Math.max(...r.brk.map(b=>Math.abs(b.v)));
  const bars=r.brk.map((b,i)=>`<div class="b"><span>${esc(b.n)}</span><div class="tr"><div class="fl ${i?(b.v<0?'neg':'pos'):''}" style="width:${Math.abs(b.v)/mx*100}%"></div></div><span class="v">${i&&b.v>=0?'+':''}${n1(b.v)} kWh</span></div>`).join('');
  const wrows=r.wIdx.map((ci,k)=>{const c=r.C[ci],w=c.w,head=w.wind*Math.cos((w.wdir-c.brg)*rad);
   return `<tr><td class="n">${n0(c.km1)}</td><td class="n">${fmtT(new Date(r.dep.getTime()+(c.tEnd+c.ts)*1000))}</td><td class="n">${n1(w.T)} °C</td><td class="n">${n0(Math.abs(head)*3.6)} km/h ${head>0.5?'gegen':head<-0.5?'Rücken':''}</td><td class="n">${w.P!=null?n1(w.P)+' mm':'–'}</td></tr>`}).join('');
- const wp=[...r.stops.map(s=>({km:s.km,c:s.c})),...r.wps.map(w=>({km:w.km,c:w.c}))].sort((a,b)=>a.km-b.km).map(x=>x.c[1]+','+x.c[0]).join('|');
+ const wp=[...r.stops.map(s=>({km:s.km,c:s.c})),...r.wps.filter(w=>!w.ch).map(w=>({km:w.km,c:w.c}))].sort((a,b)=>a.km-b.km).map(x=>x.c[1]+','+x.c[0]).join('|');
  const gUrl=`https://www.google.com/maps/dir/?api=1&origin=${pick.from.c[1]},${pick.from.c[0]}&destination=${pick.to.c[1]},${pick.to.c[0]}${wp?'&waypoints='+encodeURIComponent(wp):''}&travelmode=driving`;
  $('#res-wrap').innerHTML=`<div class="alts">${cards}</div>
   ${r.msg?`<div class="card" style="border-color:var(--warn);color:var(--warn);margin-bottom:14px">${esc(r.msg)}</div>`:''}
@@ -655,7 +673,7 @@ function drawMap(r){
   L.circleMarker([s.c[1],s.c[0]],{radius:5,color:pcol(s.prov),fillOpacity:.8,weight:1}).bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}`).addTo(layer));
  r.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div style="background:${pcol(s.prov)};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
   .bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
- r.wps.forEach(w=>L.marker([w.c[1],w.c[0]],{icon:L.divIcon({className:'',html:'<div style="background:#14181d;border:3px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 1px 4px #0006"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindPopup(`<b>${esc(w.t)}</b><br>Zwischenziel`).addTo(layer));
+ r.wps.filter(w=>!w.ch).forEach(w=>L.marker([w.c[1],w.c[0]],{icon:L.divIcon({className:'',html:'<div style="background:#14181d;border:3px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 1px 4px #0006"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindPopup(`<b>${esc(w.t)}</b><br>Zwischenziel`).addTo(layer));
  map.fitBounds(pl.getBounds(),{padding:[20,20]});
 }
 

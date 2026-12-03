@@ -96,7 +96,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.4.1</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.4.2</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -320,15 +320,18 @@ async function tomtom(a,b,dep,vmax){
 }
 /* TomTom: Belegung von Ladesäulen */
 const avCache=new Map();
-async function ttCharger(c){
+async function ttCharger(c,prov){
  const j=await getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1]}&lon=${c[0]}&radius=700&categorySet=7309&limit=10`,{},15000);
  const r=(j.results||[]).filter(x=>x.dataSources?.chargingAvailability?.id);
  if(!r.length)return null;
  const pw=x=>Math.max(0,...(x.chargingPark?.connectors||[]).map(k=>k.ratedPowerKW||0));
- r.sort((a,b)=>pw(b)-pw(a)||a.dist-b.dist);return r[0].dataSources.chargingAvailability.id}
-async function ttAvail(c,minkw){
- const key=c.join(',');const hit=avCache.get(key);if(hit&&Date.now()-hit.t<120e3)return hit.v;
- const id=await ttCharger(c);if(!id){avCache.set(key,{t:Date.now(),v:null});return null}
+ const txt=x=>[x.poi?.name,...(x.poi?.brands||[]).map(b=>b.name)].join(' ').toLowerCase();
+ const want=prov&&prov!=='Andere'?prov.toLowerCase():null;
+ const score=x=>(want&&txt(x).includes(want)?1e6:0)+pw(x)*10-(x.dist||0);
+ r.sort((a,b)=>score(b)-score(a));return r[0].dataSources.chargingAvailability.id}
+async function ttAvail(c,minkw,prov){
+ const key=c.join(',')+(prov||'');const hit=avCache.get(key);if(hit&&Date.now()-hit.t<120e3)return hit.v;
+ const id=await ttCharger(c,prov);if(!id){avCache.set(key,{t:Date.now(),v:null});return null}
  const j=await getJSON(`https://api.tomtom.com/search/2/chargingAvailability.json?key=${encodeURIComponent(ttKey)}&chargingAvailability=${encodeURIComponent(id)}`,{},15000);
  const v={free:0,occ:0,oos:0,unk:0,total:0};
  for(const k of j.connectors||[]){if(!/ccs|combo|chademo/i.test(k.type||''))continue;
@@ -509,7 +512,7 @@ const avTxt=v=>!v?'<span class="sub">Keine Belegungsdaten für diese Station</sp
  `<b style="color:${v.free?'var(--acc)':'var(--warn)'}">Jetzt ${v.free} von ${v.total} frei</b>${v.oos?` <span class="sub">· ${v.oos} defekt</span>`:''}`;
 async function fillAvail(r,tok){
  await Promise.all(r.stops.map(async(s,i)=>{
-  let v;try{v=await ttAvail(s.c,plan.minkw)}catch(e){if(tok===rtok&&$('#av-'+i))$('#av-'+i).innerHTML=`<span class="sub">Belegung nicht abrufbar (${esc(e.message)})</span>`;return}
+  let v;try{v=await ttAvail(s.c,plan.minkw,s.prov)}catch(e){if(tok===rtok&&$('#av-'+i))$('#av-'+i).innerHTML=`<span class="sub">Belegung nicht abrufbar (${esc(e.message)})</span>`;return}
   if(tok!==rtok||!$('#av-'+i))return;
   $('#av-'+i).innerHTML=avTxt(v)+` <button class="btn sec small" data-rf="${i}">Aktualisieren</button>`;
   $('#av-'+i).querySelector('button').onclick=()=>{avCache.clear();$('#av-'+i).textContent='Belegung wird geprüft …';$('#alt-'+i).innerHTML='';fillAvail(r,++rtok)};
@@ -518,7 +521,7 @@ async function fillAvail(r,tok){
     .sort((a,b)=>Math.abs(r.C[a.ci].km1-s.km)-Math.abs(r.C[b.ci].km1-s.km)).slice(0,3);
    if(!alts.length){$('#alt-'+i).innerHTML='<div class="sub">Keine Ausweichstation in Reichweite.</div>';return}
    $('#alt-'+i).innerHTML='<div class="sub" style="margin-top:6px">Ausweichstationen werden geprüft …</div>';
-   const rows=await Promise.all(alts.map(async x=>{let av=null;try{av=await ttAvail(x.c,plan.minkw)}catch(e){}
+   const rows=await Promise.all(alts.map(async x=>{let av=null;try{av=await ttAvail(x.c,plan.minkw,x.prov)}catch(e){}
     const dk=r.C[x.ci].km1-s.km;
     return `<div class="sub" style="margin-top:6px"><span class="dot" style="background:${pcol(x.prov)}"></span><b>${esc(x.name)}</b> · ${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'} · ${x.kw?Math.round(x.kw)+' kW':'?'} · ${avTxt(av)}
      <a class="btn sec small" href="https://maps.apple.com/?daddr=${x.c[1]},${x.c[0]}">Apple Karten</a></div>`}));

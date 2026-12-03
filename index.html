@@ -96,7 +96,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.6</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.6.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -670,8 +670,11 @@ $('#ttkey').value=ttKey;
 /* ABRP-Telemetrie (Ladestand über Enode) */
 let abrp={tok:'',key:''};try{abrp=JSON.parse(localStorage.getItem('g9.abrp'))||abrp}catch(e){}
 async function abrpGet(){
- const h=abrp.key?{headers:{Authorization:'APIKEY '+abrp.key}}:{};
- const j=await getJSON('https://api.iternio.com/1/tlm/get_telemetry?token='+encodeURIComponent(abrp.tok),h,15000);
+ const u='https://api.iternio.com/1/tlm/get_telemetry?token='+encodeURIComponent(abrp.tok);
+ let j;
+ if(abrp.key){try{j=await getJSON(u+'&api_key='+encodeURIComponent(abrp.key),{},15000)}
+  catch(e){j=await getJSON(u,{headers:{Authorization:'APIKEY '+abrp.key}},15000)}}
+ else j=await getJSON(u,{},15000);
  const r=j.result||j,t=r.telemetry||{};if(t.soc==null)throw new Error('ABRP lieferte keinen Ladestand'+(j.status&&j.status!=='ok'?' ('+j.status+')':''));
  const ts=r.timestamp?new Date((r.timestamp>1e12?r.timestamp:r.timestamp*1000)):null;
  return{soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts}}

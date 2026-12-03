@@ -96,7 +96,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.5.1</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.6</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -110,13 +110,13 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div class="card">
    <h2>Fahrt</h2>
    <label for="from">Start</label>
-   <div class="geo inline"><input id="from" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" id="here" title="Aktueller Standort">Hier</button><div class="sug" id="from-s" hidden></div></div>
+   <div class="geo inline"><input id="from" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" id="here" title="Aktueller Standort">Hier</button><button class="btn sec small" id="carpos" title="Standort des Autos (ABRP)" hidden>Auto</button><div class="sug" id="from-s" hidden></div></div>
    <label for="to">Ziel</label>
    <div class="geo"><input id="to" autocomplete="off" placeholder="Adresse oder Ort"><div class="sug" id="to-s" hidden></div></div>
    <label for="dep">Abfahrt</label>
    <input id="dep" type="datetime-local">
    <div class="row">
-    <div><label for="soc0">Akku bei Start %</label><input id="soc0" type="number" min="5" max="100"></div>
+    <div><label for="soc0">Akku bei Start %</label><div class="inline"><input id="soc0" type="number" min="5" max="100"><button class="btn sec small" id="socabrp" title="Ladestand aus ABRP holen" hidden>Auto</button></div><div class="note" id="socinfo" style="margin-top:4px"></div></div>
     <div><label for="socd">Akku am Ziel %</label><input id="socd" type="number" min="5" max="100"></div>
    </div>
    <div class="row">
@@ -188,6 +188,16 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <input id="ttkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
   <div class="actions"><button class="btn" id="tt-save">Speichern und testen</button><button class="btn sec" id="tt-del">Entfernen</button></div>
   <div class="note" id="tt-st"></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>ABRP: Ladestand vom Auto</h2>
+  <p class="note" style="margin-top:0">ABRP bekommt den Ladestand deines G9 über Enode. Mit Telemetrie-Token und API-Schlüssel aus ABRP übernimmt der Planer Ladestand und Standort des Autos. Beides bleibt nur in diesem Browser gespeichert.</p>
+  <label for="abrptok">ABRP Telemetrie-Token</label>
+  <input id="abrptok" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Token aus ABRP">
+  <label for="abrpkey">ABRP API-Schlüssel</label>
+  <input id="abrpkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="API Key aus ABRP">
+  <div class="actions"><button class="btn" id="abrp-save">Speichern und testen</button><button class="btn sec" id="abrp-del">Entfernen</button></div>
+  <div class="note" id="abrp-st"></div>
  </div>
 </section>
 
@@ -657,6 +667,33 @@ $('#usefac').onchange=e=>{car.usefac=e.target.checked;save('g9.car',car)};
 $('#car-reset').onclick=()=>{car={...CAR_DEF};save('g9.car',car);renderCar();renderTrips()};
 renderCar();
 $('#ttkey').value=ttKey;
+/* ABRP-Telemetrie (Ladestand über Enode) */
+let abrp={tok:'',key:''};try{abrp=JSON.parse(localStorage.getItem('g9.abrp'))||abrp}catch(e){}
+async function abrpGet(){
+ const h=abrp.key?{headers:{Authorization:'APIKEY '+abrp.key}}:{};
+ const j=await getJSON('https://api.iternio.com/1/tlm/get_telemetry?token='+encodeURIComponent(abrp.tok),h,15000);
+ const r=j.result||j,t=r.telemetry||{};if(t.soc==null)throw new Error('ABRP lieferte keinen Ladestand'+(j.status&&j.status!=='ok'?' ('+j.status+')':''));
+ const ts=r.timestamp?new Date((r.timestamp>1e12?r.timestamp:r.timestamp*1000)):null;
+ return{soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts}}
+const ago=d=>{if(!d)return 'Zeitpunkt unbekannt';const m=Math.round((Date.now()-d)/60000);return m<1?'gerade eben':m<60?'vor '+m+' min':m<1440?'vor '+Math.round(m/60)+' h':'vor '+Math.round(m/1440)+' Tagen'};
+let carLoc=null;
+async function abrpFill(manual){
+ if(!abrp.tok)return;$('#socinfo').textContent='Ladestand wird aus ABRP geholt …';
+ try{const d=await abrpGet();$('#soc0').value=Math.round(d.soc);
+  $('#socinfo').textContent=`Vom Auto: ${n1(d.soc)} % (${ago(d.ts)}${d.charging?', lädt gerade':''})`;
+  if(d.lat!=null&&d.lon!=null){carLoc={c:[+d.lon,+d.lat],t:'Standort des Autos'};$('#carpos').hidden=false}}
+ catch(e){$('#socinfo').textContent=manual?'ABRP: '+e.message:''}}
+const abrpUI=()=>{$('#socabrp').hidden=!abrp.tok;if(!abrp.tok)$('#carpos').hidden=true};
+$('#abrptok').value=abrp.tok;$('#abrpkey').value=abrp.key;abrpUI();
+$('#socabrp').onclick=()=>abrpFill(true);
+$('#carpos').onclick=()=>{if(carLoc){pick.from=carLoc;$('#from').value=carLoc.t}};
+$('#abrp-del').onclick=()=>{abrp={tok:'',key:''};$('#abrptok').value='';$('#abrpkey').value='';try{localStorage.removeItem('g9.abrp')}catch(e){}abrpUI();$('#abrp-st').textContent='Entfernt.'};
+$('#abrp-save').onclick=async()=>{abrp={tok:$('#abrptok').value.trim(),key:$('#abrpkey').value.trim()};try{localStorage.setItem('g9.abrp',JSON.stringify(abrp))}catch(e){}abrpUI();
+ if(!abrp.tok){$('#abrp-st').textContent='Bitte den Telemetrie-Token eintragen.';return}
+ $('#abrp-st').textContent='Teste Verbindung zu ABRP …';
+ try{const d=await abrpGet();$('#abrp-st').innerHTML=`✓ Verbindung klappt: Ladestand ${n1(d.soc)} % (${esc(ago(d.ts))})${d.lat!=null?', Standort vorhanden':''}.`;abrpFill()}
+ catch(e){$('#abrp-st').innerHTML='✗ '+esc(e.message)+(/nicht erreichbar/.test(e.message)?' – vermutlich lässt ABRP Abfragen direkt aus dem Browser nicht zu. Schick Claude einen Screenshot, dann bauen wir einen Umweg.':/40[13]/.test(e.message)?' – Token oder API-Schlüssel stimmen nicht.':'')}};
+abrpFill();
 const ttSt=t=>$('#tt-st').innerHTML=t;
 $('#tt-del').onclick=()=>{ttKey='';$('#ttkey').value='';try{localStorage.removeItem('g9.tt')}catch(e){}ttSt('Schlüssel entfernt – Routen wieder ohne Verkehr.')};
 $('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.setItem('g9.tt',ttKey)}catch(e){}

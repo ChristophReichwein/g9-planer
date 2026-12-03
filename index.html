@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="G9 Planer">
+<meta name="theme-color" content="#14181d">
+<title>G9 Routenplaner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: ruhig, technisch, ehrlich – ein Bordcomputer, kein Werbeprospekt
+   IDEA: Fahrtenbuch + Streckenband: jede Route ist ein Band aus Abschnitten, das erklärt, wo die Energie bleibt
+   PICTURE: Karte und darunter das Ladestand-Band (SoC über km, Höhenprofil, Ladestopps)
+   COLOUR and TYPE: Asphalt-Grau, Weiß, Strom-Türkis als Akzent, Signalrot für Warnungen; Barlow (Verkehrsschild-Anmutung)
+   LAYOUT: Eingaben links, Ergebnis rechts; unter 900px gestapelt */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0f1,#101317);--panel:light-dark(#ffffff,#181d23);--ink:light-dark(#14181d,#e8ecef);
+--mut:light-dark(#5b6670,#93a0ab);--line:light-dark(#d9dee2,#2a323b);--acc:light-dark(#0b8a86,#2cc7c0);
+--acc2:light-dark(#e1f3f2,#12302f);--warn:light-dark(#c83a22,#ff7a5c);--enbw:#0a6ebd;--electra:#7a3fd1;--other:#8a949c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+button,input,select{font-family:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px max(3vw,14px);background:#14181d;color:#e8ecef}
+header h1{font:700 22px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;margin:0;letter-spacing:.2px}
+header h1 b{color:#2cc7c0}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav button{background:transparent;color:#c5ced5;border:1px solid #333c45;border-radius:8px;padding:8px 14px;font:600 15px Barlow;min-height:40px;cursor:pointer}
+nav button.on{background:#2cc7c0;color:#0d1114;border-color:#2cc7c0}
+main{max-width:1400px;margin:0 auto;padding:16px max(2vw,10px)}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font:700 19px/1.2 'Barlow Semi Condensed',Barlow;margin:0 0 12px}
+h3{font:600 16px/1.3 Barlow;margin:16px 0 8px}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;font:16px Barlow;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 16px Barlow;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;background:var(--acc);color:#fff;text-decoration:none}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:6px 10px;min-height:34px;font-size:14px}
+.btn:disabled{opacity:.5}
+.full{width:100%;margin-top:14px}
+.chk{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.chk label{display:flex;align-items:center;gap:6px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);cursor:pointer;font-size:15px}
+.chk input{width:18px;height:18px;min-height:0;accent-color:var(--acc)}
+.geo{position:relative}
+.sug{position:absolute;z-index:1000;left:0;right:0;top:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;overflow:hidden}
+.sug button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px;font:15px Barlow;color:var(--ink);cursor:pointer}
+.sug button:hover{background:var(--acc2)}
+.inline{display:flex;gap:6px}.inline input{flex:1}
+.status{margin-top:12px;font-size:14px;color:var(--mut);min-height:20px}
+.status.err{color:var(--warn)}
+#map{height:min(52vh,460px);border-radius:12px;border:1px solid var(--line);z-index:0}
+.alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.alt{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ink);font:15px Barlow}
+.alt.on{border-color:var(--acc);background:var(--acc2)}
+.alt .t{font:700 26px/1 'Barlow Semi Condensed';white-space:nowrap}
+.alt .n{font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+.alt dl{display:grid;grid-template-columns:auto auto;gap:2px 10px;margin:8px 0 0;font-size:14px}
+.alt dt{color:var(--mut)}.alt dd{margin:0;text-align:right;white-space:nowrap}
+.tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:20px;background:var(--acc);color:#fff;white-space:nowrap}
+.tag.w{background:var(--warn)}
+.fig{position:relative;height:220px;margin-top:6px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:58px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tl .tm{font:700 18px 'Barlow Semi Condensed';white-space:nowrap}
+.tl .nm{font-weight:600}
+.tl .sub{font-size:14px;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.bars .b{display:grid;grid-template-columns:150px 1fr 74px;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.bars .tr{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.bars .fl{height:100%;background:var(--acc)}
+.bars .fl.neg{background:#5aa36b}.bars .fl.pos{background:var(--warn)}
+.bars .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+.big{font:700 40px/1 'Barlow Semi Condensed';color:var(--acc)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:600px){.bars .b{grid-template-columns:110px 1fr 64px}.row3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+ <h1>G9 <b>Routenplaner</b></h1>
+ <nav>
+  <button data-v="plan" class="on">Planen</button>
+  <button data-v="log">Mein Verbrauch</button>
+  <button data-v="car">Fahrzeug</button>
+ </nav>
+</header>
+<main>
+
+<section class="view on" id="v-plan">
+ <div class="grid">
+  <div class="card">
+   <h2>Fahrt</h2>
+   <label for="from">Start</label>
+   <div class="geo inline"><input id="from" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" id="here" title="Aktueller Standort">Hier</button><div class="sug" id="from-s" hidden></div></div>
+   <label for="to">Ziel</label>
+   <div class="geo"><input id="to" autocomplete="off" placeholder="Adresse oder Ort"><div class="sug" id="to-s" hidden></div></div>
+   <label for="dep">Abfahrt</label>
+   <input id="dep" type="datetime-local">
+   <div class="row">
+    <div><label for="soc0">Akku bei Start %</label><input id="soc0" type="number" min="5" max="100"></div>
+    <div><label for="socd">Akku am Ziel %</label><input id="socd" type="number" min="5" max="100"></div>
+   </div>
+   <div class="row">
+    <div><label for="res">Reserve am Lader %</label><input id="res" type="number" min="3" max="40"></div>
+    <div><label for="vmax">Max. Tempo km/h</label><input id="vmax" type="number" min="80" max="200" step="5"></div>
+   </div>
+   <label>Ladeanbieter</label>
+   <div class="chk">
+    <label><input type="checkbox" id="p-enbw"><span class="dot" style="background:var(--enbw)"></span>EnBW</label>
+    <label><input type="checkbox" id="p-electra"><span class="dot" style="background:var(--electra)"></span>Electra</label>
+    <label><input type="checkbox" id="p-other"><span class="dot" style="background:var(--other)"></span>Andere</label>
+   </div>
+   <label for="minkw">Mindestleistung Lader</label>
+   <select id="minkw"><option value="50">ab 50 kW</option><option value="100">ab 100 kW</option><option value="150">ab 150 kW</option><option value="250">ab 250 kW</option></select>
+   <button class="btn full" id="go">Routen berechnen</button>
+   <div class="status" id="st"></div>
+   <p class="note">EnBW wird bei der Stoppwahl bevorzugt, dann Electra. Am Ziel kommst du mit dem eingestellten Ladestand an, weil du zu Hause nicht laden kannst.</p>
+  </div>
+  <div>
+   <div id="map"></div>
+   <div id="res-wrap"><div class="empty card" style="margin-top:14px">Start und Ziel eingeben, dann vergleiche ich bis zu drei Routen mit Verbrauch, Wetter und Ladestopps.</div></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-log">
+ <div class="grid">
+  <div class="card">
+   <h2>Fahrt eintragen</h2>
+   <label for="csv">Car-Scanner-Aufzeichnung (CSV) importieren</label>
+   <input id="csv" type="file" accept=".csv,.txt,text/csv">
+   <div class="note" id="csvinfo"></div>
+   <label for="t-date">Datum</label><input id="t-date" type="date">
+   <div class="row">
+    <div><label for="t-km">Strecke km</label><input id="t-km" type="number" step="0.1"></div>
+    <div><label for="t-kwh">Verbraucht kWh</label><input id="t-kwh" type="number" step="0.1"></div>
+   </div>
+   <div class="row">
+    <div><label for="t-v">Ø Tempo km/h</label><input id="t-v" type="number"></div>
+    <div><label for="t-temp">Außentemp. °C</label><input id="t-temp" type="number"></div>
+   </div>
+   <label for="t-note">Notiz</label><input id="t-note" placeholder="z. B. A5 Richtung Basel, Regen">
+   <button class="btn full" id="t-add">Fahrt speichern</button>
+   <p class="note">Statt kWh geht auch: Ladestand vorher/nachher × Akkugröße. Die Fahrten bleiben nur in diesem Browser gespeichert.</p>
+  </div>
+  <div class="card">
+   <h2>Dein persönlicher Faktor</h2>
+   <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big" id="fac">–</span><span id="facnote" class="sub"></span></div>
+   <p class="note">Der Faktor vergleicht deinen echten Verbrauch mit dem, was das Rechenmodell für dieselbe Fahrt erwartet. 1,10 heißt: du brauchst 10 % mehr als das Modell. Je mehr Fahrten, desto genauer.</p>
+   <div class="scroll" style="margin-top:12px"><table id="trips"></table></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-car">
+ <div class="card" style="max-width:760px">
+  <h2>XPENG G9 Performance – Modellwerte</h2>
+  <p class="note" style="margin-top:0">Startwerte sind Schätzungen. Passe sie an, wenn du genauere Daten hast; der persönliche Faktor gleicht den Rest aus.</p>
+  <div class="row3" id="carf"></div>
+  <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönlichen Faktor aus „Mein Verbrauch“ verwenden</label></label>
+  <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte zurücksetzen</button></div>
+ </div>
+</section>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rad=Math.PI/180;
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?{...d,...v}:{...d}}catch(e){return {...d}}};
+const loadArr=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return []}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+/* ---------- Einstellungen ---------- */
+const CAR_DEF={cap:90,mass:2550,cda:0.76,crr:0.0095,eta:0.88,regen:0.65,aux:0.4,heat:0.08,peak:300,usefac:true};
+const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. Insassen','kg',10],['cda','Luftwiderstand cw·A','m²',0.01],
+ ['crr','Rollwiderstand','',0.0005],['eta','Antriebswirkungsgrad','0–1',0.01],['regen','Rekuperation','0–1',0.01],
+ ['aux','Grundlast (Elektronik)','kW',0.1],['heat','Heizung je °C unter 20 °C','kW',0.01],['peak','Max. Ladeleistung','kW',10]];
+const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,enbw:true,electra:true,other:false};
+let car=load('g9.car',CAR_DEF), plan=load('g9.plan',PLAN_DEF), trips=loadArr('g9.trips');
+
+/* ---------- Navigation ---------- */
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('on',x===b));
+ $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));if(b.dataset.v==='plan'&&map)map.invalidateSize()});
+
+/* ---------- Hilfen ---------- */
+const hav=(a,b)=>{const R=6371000,dLa=(b[1]-a[1])*rad,dLo=(b[0]-a[0])*rad,x=Math.sin(dLa/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const brg=(a,b)=>{const y=Math.sin((b[0]-a[0])*rad)*Math.cos(b[1]*rad),x=Math.cos(a[1]*rad)*Math.sin(b[1]*rad)-Math.sin(a[1]*rad)*Math.cos(b[1]*rad)*Math.cos((b[0]-a[0])*rad);return (Math.atan2(y,x)/rad+360)%360};
+const fmtH=h=>{const m=Math.round(h*60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'};
+const fmtT=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const n1=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1});
+const n0=v=>Math.round(v).toLocaleString('de-DE');
+const status=(t,err)=>{const s=$('#st');s.textContent=t;s.classList.toggle('err',!!err)};
+async function getJSON(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error(url.split('/')[2]+' antwortet mit '+r.status);return r.json()}
+
+/* ---------- Adresssuche (Photon / OpenStreetMap) ---------- */
+const pick={from:null,to:null};
+function geoBox(id){
+ const inp=$('#'+id),box=$('#'+id+'-s');let tm;
+ inp.addEventListener('input',()=>{pick[id]=null;clearTimeout(tm);const q=inp.value.trim();if(q.length<3){box.hidden=true;return}
+  tm=setTimeout(async()=>{try{
+   const j=await getJSON('https://photon.komoot.io/api/?limit=5&lang=de&q='+encodeURIComponent(q));
+   const it=(j.features||[]).map(f=>{const p=f.properties;return{c:f.geometry.coordinates,t:[p.name,p.street&&(p.street+(p.housenumber?' '+p.housenumber:'')),p.postcode,p.city,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', ')}});
+   box.innerHTML=it.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.t)}</button>`).join('');box.hidden=!it.length;
+   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=it[b.dataset.i];pick[id]=x;inp.value=x.t;box.hidden=true;save('g9.last.'+id,x)});
+  }catch(e){box.hidden=true}},350)});
+ inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200));
+ try{const l=JSON.parse(localStorage.getItem('g9.last.'+id));if(l){pick[id]=l;inp.value=l.t}}catch(e){}
+}
+geoBox('from');geoBox('to');
+$('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfügbar',1);return}
+ status('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{pick.from={c:[p.coords.longitude,p.coords.latitude],t:'Aktueller Standort'};$('#from').value='Aktueller Standort';status('')},()=>status('Standort wurde nicht freigegeben',1),{enableHighAccuracy:true,timeout:15000})};
+
+/* ---------- Formular ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const nowLocal=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+$('#dep').value=nowLocal();
+for(const k of ['soc0','socd','res','vmax','minkw'])$('#'+k).value=plan[k];
+for(const k of ['enbw','electra','other'])$('#p-'+k).checked=plan[k];
+function readPlan(){for(const k of ['soc0','socd','res','vmax','minkw'])plan[k]=+$('#'+k).value||PLAN_DEF[k];
+ for(const k of ['enbw','electra','other'])plan[k]=$('#p-'+k).checked;save('g9.plan',plan);return plan}
+
+/* ---------- Karte ---------- */
+let map=null,layer=null;
+try{map=L.map('map',{zoomControl:true}).setView([50.5,9.5],6);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+catch(e){$('#map').innerHTML='<div class="empty">Karte konnte nicht geladen werden.</div>'}
+
+/* ---------- Energiemodell ---------- */
+function chunkE(c,w,V){ // kWh für einen Abschnitt
+ const T=w.T,rho=1.225*288.15/(273.15+T);
+ const head=w.wind*0.6*Math.cos((w.wdir-c.brg)*rad); // Wind kommt AUS wdir; Fahrt in Richtung brg
+ const va=c.v+head;
+ const Fa=0.5*rho*V.cda*va*Math.abs(va);
+ const Fr=V.mass*9.81*V.crr*(w.wet?(T<=0?1.4:1.15):1);
+ const Ew=(Fa+Fr)*c.d+V.mass*9.81*w.dh;
+ const Eb=Ew>0?Ew/V.eta:Ew*V.regen;
+ const aux=V.aux+Math.max(0,20-T)*V.heat;
+ return Eb/3.6e6+aux*c.t/3600;
+}
+function median(a){if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function tripModel(t){const v=Math.max(t.v,10)/3.6;return chunkE({d:t.km*1000,t:t.km*1000/v,v,brg:0},{T:t.temp??15,wind:0,wdir:0,wet:false,dh:0},car)}
+function personalFactor(){const r=trips.filter(t=>t.km>3&&t.kwh>0&&t.v>0).map(t=>t.kwh/tripModel(t));const m=median(r);return m?Math.min(1.6,Math.max(0.7,m)):null}
+const activeFactor=()=>car.usefac?(personalFactor()||1):1;
+
+/* ---------- Ladekurve (Schätzung) ---------- */
+const curve=s=>s<=50?1:s<=80?1-(s-50)/30*0.6:Math.max(0.12,0.4-(s-80)/20*0.25);
+function chargeTime(fromKWh,toKWh,stKW){let h=0;const step=car.cap/200;
+ for(let e=fromKWh;e<toKWh;e+=step){const p=Math.min(stKW,car.peak*curve(e/car.cap*100))*0.95;h+=Math.min(step,toKWh-e)/p}return h}
+
+/* ---------- Datenquellen ---------- */
+async function osrm(a,b){
+ const u=`https://router.project-osrm.org/route/v1/driving/${a[0]},${a[1]};${b[0]},${b[1]}?alternatives=3&overview=full&geometries=geojson&annotations=distance,duration&steps=false`;
+ const j=await getJSON(u);if(j.code!=='Ok'||!j.routes?.length)throw new Error('Keine Route gefunden');return j.routes.slice(0,3)}
+function chunks(rt,vmax){
+ const co=rt.geometry.coordinates,an=rt.legs.flatMap(l=>[l.annotation]);
+ const dist=an.flatMap(a=>a.distance),dur=an.flatMap(a=>a.duration);
+ const out=[];let s=0,d=0,t=0;
+ for(let i=0;i<dist.length;i++){d+=dist[i];t+=dur[i];
+  if(d>=2000||i===dist.length-1){if(d>1){let v=d/Math.max(t,1);const cap=vmax/3.6;if(v>cap){v=cap;t=d/v}
+   out.push({a:co[s],b:co[i+1],i0:s,i1:i+1,d,t,v,brg:brg(co[s],co[i+1])})}s=i+1;d=0;t=0}}
+ let cd=0,ct=0;for(const c of out){c.km0=cd/1000;cd+=c.d;ct+=c.t;c.km1=cd/1000;c.tEnd=ct}
+ return out}
+async function elevations(pts){
+ const res=[];for(let i=0;i<pts.length;i+=100){const p=pts.slice(i,i+100);
+  const j=await getJSON('https://api.open-meteo.com/v1/elevation?latitude='+p.map(x=>x[1].toFixed(5)).join(',')+'&longitude='+p.map(x=>x[0].toFixed(5)).join(','));
+  res.push(...j.elevation)}return res}
+async function weather(pts){
+ const j=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+pts.map(x=>x[1].toFixed(3)).join(',')+'&longitude='+pts.map(x=>x[0].toFixed(3)).join(',')+
+  '&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days=16');
+ return Array.isArray(j)?j:[j]}
+function provOf(t){const s=[t.operator,t.network,t.brand,t.name,t['operator:short']].join(' ').toLowerCase();return s.includes('enbw')?'EnBW':s.includes('electra')?'Electra':'Andere'}
+function kwOf(t){let m=null;for(const[k,v]of Object.entries(t)){if(!/output|maxpower/.test(k))continue;
+  for(const x of String(v).matchAll(/([\d.,]+)\s*(kw|w|kva)?/gi)){let n=parseFloat(x[1].replace(',','.'));if(!n)continue;if((x[2]||'').toLowerCase()==='w'||n>2000)n/=1000;if(n<=1000)m=Math.max(m||0,n)}}return m}
+async function stations(routes){
+ const parts=routes.map(r=>{const co=r.geometry.coordinates;const step=Math.max(1,Math.ceil(co.length/220));
+  const p=[];for(let i=0;i<co.length;i+=step)p.push(co[i]);p.push(co[co.length-1]);return p.map(c=>c[1].toFixed(4)+','+c[0].toFixed(4)).join(',')});
+ const q='[out:json][timeout:90];('+parts.map(p=>`node["amenity"="charging_station"](around:1500,${p});way["amenity"="charging_station"](around:1500,${p});`).join('')+');out center tags;';
+ let j=null,err;
+ for(const ep of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+  try{j=await getJSON(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});break}catch(e){err=e}}
+ if(!j)throw err;
+ const seen=new Set();
+ return j.elements.map(e=>{const t=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;
+  const dc=Object.keys(t).some(k=>/^socket:(type2_combo|ccs|chademo)/.test(k));const kw=kwOf(t);
+  return{id:e.type+e.id,c:[lon,lat],name:t.name||t.operator||t.network||'Ladestation',op:t.operator||t.network||t.brand||'',prov:provOf(t),kw,dc}})
+  .filter(s=>s.c[0]!=null&&(s.dc||(s.kw&&s.kw>=50))&&!seen.has(s.id)&&seen.add(s.id))}
+
+/* ---------- Planung einer Route ---------- */
+async function analyse(rt,idx,dep,stAll,P){
+ const V=car,f=activeFactor(),C=chunks(rt,P.vmax);
+ const notes=[];
+ // Höhe
+ let el=null;try{el=await elevations([C[0].a,...C.map(c=>c.b)])}catch(e){notes.push('Höhendaten nicht verfügbar – Strecke als flach gerechnet.')}
+ C.forEach((c,i)=>{c.h0=el?el[i]:0;c.h1=el?el[i+1]:0;c.dh=c.h1-c.h0});
+ // Wetter: Punkte etwa alle 40 km
+ const totalKm=C.at(-1).km1,nW=Math.min(25,Math.max(2,Math.round(totalKm/40)+1));
+ const wIdx=[...Array(nW)].map((_,k)=>Math.min(C.length-1,Math.round(k*(C.length-1)/(nW-1))));
+ let W=null;try{W=await weather(wIdx.map(i=>C[i].b))}catch(e){notes.push('Wetterdaten nicht verfügbar – 15 °C, windstill angenommen.')}
+ let noFc=false;
+ C.forEach((c,i)=>{let k=0,best=1e9;wIdx.forEach((wi,j)=>{const d=Math.abs(wi-i);if(d<best){best=d;k=j}});c.wp=k;
+  const eta=dep.getTime()/1000+c.tEnd;let w={T:15,wind:0,wdir:0,wet:false};
+  if(W){const h=W[k].hourly,ts=h.time;let hi=-1,bd=1e12;for(let q=0;q<ts.length;q++){const d=Math.abs(ts[q]-eta);if(d<bd){bd=d;hi=q}}
+   if(hi>=0&&bd<5400)w={T:h.temperature_2m[hi],wind:h.wind_speed_10m[hi],wdir:h.wind_direction_10m[hi],wet:h.precipitation[hi]>0.2,P:h.precipitation[hi]};else noFc=true}
+  c.w=w});
+ if(noFc)notes.push('Für Teile der Fahrt gibt es noch keine Wetterprognose (max. ~16 Tage) – dort 15 °C angenommen.');
+ // Energie + Aufschlüsselung
+ const stages=[['Grundbedarf (20 °C, windstill, trocken, flach)',c=>({T:20,wind:0,wdir:0,wet:false,dh:0})],
+  ['Temperatur & Heizung',c=>({T:c.w.T,wind:0,wdir:0,wet:false,dh:0})],
+  ['Wind',c=>({T:c.w.T,wind:c.w.wind,wdir:c.w.wdir,wet:false,dh:0})],
+  ['Nässe / Schnee',c=>({...c.w,dh:0})],
+  ['Höhenmeter',c=>({...c.w,dh:c.dh})]];
+ const sums=stages.map(([,fn])=>C.reduce((s,c)=>s+chunkE(c,fn(c),V),0));
+ const brk=stages.map(([n],i)=>({n,v:i?sums[i]-sums[i-1]:sums[0]}));
+ if(f!==1)brk.push({n:'Persönlicher Faktor ×'+f.toFixed(2).replace('.',','),v:sums.at(-1)*(f-1)});
+ let cum=0;C.forEach(c=>{c.e=chunkE(c,{...c.w,dh:c.dh},V)*f;cum+=c.e;c.cum=cum});
+ const E=cum,dist=totalKm,drive=C.at(-1).tEnd/3600;
+ // Stationen auf diese Route abbilden
+ const S=[];for(const s of stAll){let bi=-1,bd=1e9;for(let i=0;i<C.length;i++){const d=hav(s.c,C[i].b);if(d<bd){bd=d;bi=i}}
+  if(bd<=1800)S.push({...s,ci:bi,off:bd})}
+ const allowed=s=>(P.enbw&&s.prov==='EnBW')||(P.electra&&s.prov==='Electra')||(P.other&&s.prov==='Andere');
+ const okKW=s=>s.kw==null||s.kw>=P.minkw;
+ const cand=S.filter(s=>allowed(s)&&okKW(s)).sort((a,b)=>a.ci-b.ci);
+ // Ladesimulation
+ const cap=V.cap,res=P.res/100*cap,tgt=P.socd/100*cap;
+ let soc=P.soc0/100*cap,pos=-1,posE=0,stops=[],chT=0,ok=true,msg='';
+ const prof=[[0,soc/cap*100]];
+ for(let g=0;g<15;g++){
+  if(soc-(E-posE)>=tgt)break;
+  const reach=soc-res;
+  const rc=cand.filter(s=>s.ci>pos&&C[s.ci].cum-posE<=reach&&C[s.ci].km1-(pos<0?0:C[pos].km1)>25);
+  if(!rc.length){ok=false;msg=stops.length?'Nächster passender Lader nicht erreichbar – Filter lockern.':'Kein passender Lader in Reichweite – Filter lockern oder höher starten.';break}
+  const eMax=Math.max(...rc.map(s=>C[s.ci].cum-posE)),win=rc.filter(s=>C[s.ci].cum-posE>=eMax*0.55);
+  const pref=['EnBW','Electra','Andere'].map(p=>win.filter(s=>s.prov===p)).find(a=>a.length)||rc;
+  const st=pref.reduce((a,b)=>b.ci>a.ci||(b.ci===a.ci&&(b.kw||0)>(a.kw||0))?b:a);
+  const arr=soc-(C[st.ci].cum-posE),need=E-C[st.ci].cum+tgt+0.03*cap;
+  const to=Math.max(arr,Math.min(need,0.8*cap,cap));
+  const kw=st.kw||P.minkw,h=chargeTime(arr,to,kw)+5/60;
+  const etaArr=new Date(dep.getTime()+(C[st.ci].tEnd/3600+chT)*3600e3);
+  stops.push({...st,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,h,eta:etaArr,T:C[st.ci].w.T});
+  prof.push([C[st.ci].km1,arr/cap*100],[C[st.ci].km1,to/cap*100]);
+  chT+=h;soc=to;posE=C[st.ci].cum;pos=st.ci;
+ }
+ const arrSoc=(soc-(E-posE))/cap*100;prof.push([dist,arrSoc]);
+ if(ok&&arrSoc<P.socd-0.5){msg='Zielladestand wird knapp verfehlt.'}
+ if(arrSoc<0){ok=false;msg=msg||'Ziel ohne passenden Ladestopp nicht erreichbar.'}
+ return{idx,rt,C,E,dist,drive,chT,total:drive+chT,stops,arrSoc,ok,msg,brk,S,f,notes,W,wIdx,dep,
+  arrive:new Date(dep.getTime()+(drive+chT)*3600e3)}
+}
+
+/* ---------- Ablauf ---------- */
+let R=[],sel=0;
+$('#go').onclick=async()=>{
+ const P=readPlan();if(!pick.from||!pick.to){status('Bitte Start und Ziel aus der Vorschlagsliste wählen.',1);return}
+ const dep=new Date($('#dep').value||nowLocal());
+ $('#go').disabled=true;
+ try{
+  status('Routen werden gesucht …');const rts=await osrm(pick.from.c,pick.to.c);
+  status(`${rts.length} Route(n) gefunden – Ladestationen, Höhe und Wetter werden geladen …`);
+  let st=[];const stP=stations(rts).catch(e=>{throw new Error('Ladestationen konnten nicht geladen werden ('+e.message+')')});
+  st=await stP;
+  status('Verbrauch und Ladestopps werden berechnet …');
+  R=[];for(let i=0;i<rts.length;i++)R.push(await analyse(rts[i],i,dep,st,P));
+  const okR=R.filter(r=>r.ok);sel=(okR.length?okR:R).reduce((a,b)=>b.total<a.total?b:a).idx;
+  status(`Fertig: ${st.length} Schnelllader entlang der Strecken gefunden.`);render();
+ }catch(e){status(e.message||String(e),1)}finally{$('#go').disabled=false}
+};
+
+/* ---------- Darstellung ---------- */
+const pcol=p=>p==='EnBW'?'#0a6ebd':p==='Electra'?'#7a3fd1':'#8a949c';
+function render(){
+ const r=R[sel],fast=Math.min(...R.map(x=>x.total));
+ const cards=R.map(x=>`<button class="alt ${x.idx===sel?'on':''}" data-i="${x.idx}">
+  <div class="n"><span>Route ${'ABC'[x.idx]}</span>${!x.ok?'<span class="tag w">Problem</span>':x.total===fast?'<span class="tag">Schnellste</span>':''}</div>
+  <div class="t">${fmtH(x.total)}</div>
+  <dl><dt>Strecke</dt><dd>${n0(x.dist)} km</dd><dt>Fahrzeit</dt><dd>${fmtH(x.drive)}</dd><dt>Verbrauch</dt><dd>${n1(x.E)} kWh · ${n1(x.E/x.dist*100)}/100</dd>
+  <dt>Ladestopps</dt><dd>${x.stops.length} · ${fmtH(x.chT)}</dd><dt>Ankunft</dt><dd>${fmtT(x.arrive)} · ${Math.round(x.arrSoc)} %</dd></dl></button>`).join('');
+ const P=plan;
+ const tl=[`<li><span class="tm">${fmtT(r.dep)}</span><div><div class="nm">${esc(pick.from.t)}</div><div class="sub">Start mit ${P.soc0} %</div></div></li>`,
+  ...r.stops.map((s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.name)}</div>
+   <div class="sub">${esc(s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
+   <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}</div>
+   <div class="actions" style="margin-top:6px"><a class="btn sec small" href="https://maps.apple.com/?daddr=${s.c[1]},${s.c[0]}">Apple Karten</a><a class="btn sec small" href="https://www.google.com/maps/dir/?api=1&destination=${s.c[1]},${s.c[0]}">Google Maps</a></div></div></li>`),
+  `<li><span class="tm">${fmtT(r.arrive)}</span><div><div class="nm">${esc(pick.to.t)}</div><div class="sub">Ankunft mit ${Math.round(r.arrSoc)} %</div></div></li>`].join('');
+ const mx=Math.max(...r.brk.map(b=>Math.abs(b.v)));
+ const bars=r.brk.map((b,i)=>`<div class="b"><span>${esc(b.n)}</span><div class="tr"><div class="fl ${i?(b.v<0?'neg':'pos'):''}" style="width:${Math.abs(b.v)/mx*100}%"></div></div><span class="v">${i&&b.v>=0?'+':''}${n1(b.v)} kWh</span></div>`).join('');
+ const wrows=r.wIdx.map((ci,k)=>{const c=r.C[ci],w=c.w,head=w.wind*Math.cos((w.wdir-c.brg)*rad);
+  return `<tr><td class="n">${n0(c.km1)}</td><td class="n">${fmtT(new Date(r.dep.getTime()+c.tEnd*1000))}</td><td class="n">${n1(w.T)} °C</td><td class="n">${n0(Math.abs(head)*3.6)} km/h ${head>0.5?'gegen':head<-0.5?'Rücken':''}</td><td class="n">${w.P!=null?n1(w.P)+' mm':'–'}</td></tr>`}).join('');
+ const wp=r.stops.map(s=>s.c[1]+','+s.c[0]).join('|');
+ const gUrl=`https://www.google.com/maps/dir/?api=1&origin=${pick.from.c[1]},${pick.from.c[0]}&destination=${pick.to.c[1]},${pick.to.c[0]}${wp?'&waypoints='+encodeURIComponent(wp):''}&travelmode=driving`;
+ $('#res-wrap').innerHTML=`<div class="alts">${cards}</div>
+  ${r.msg?`<div class="card" style="border-color:var(--warn);color:var(--warn);margin-bottom:14px">${esc(r.msg)}</div>`:''}
+  <div class="card"><h2>Ladestand entlang der Strecke</h2><div class="fig"><svg id="chart"></svg></div>
+   <div class="actions"><a class="btn" href="${gUrl}">Mit Stopps in Google Maps öffnen (inkl. Verkehr)</a></div></div>
+  <div class="two">
+   <div class="card"><h2>Fahrplan</h2><ul class="tl">${tl}</ul></div>
+   <div class="card"><h2>Wohin die Energie geht</h2><div class="bars">${bars}</div>
+    <p class="note">Gesamt ${n1(r.E)} kWh für ${n0(r.dist)} km (${n1(r.E/r.dist*100)} kWh/100 km). Ø Tempo ${n0(r.dist/r.drive)} km/h, max. ${plan.vmax} km/h.</p>
+    <h3>Wetter auf der Strecke</h3><div class="scroll"><table><tr><th class="n">km</th><th class="n">Zeit</th><th class="n">Temp.</th><th class="n">Wind</th><th class="n">Regen</th></tr>${wrows}</table></div>
+    ${r.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
+    <p class="note">Verkehr ist noch nicht eingerechnet. Für die aktuelle Lage die Route mit Stopps in Google Maps öffnen.</p></div>
+  </div>`;
+ $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
+ drawChart(r);drawMap(r);
+}
+let ro=null;
+function drawChart(r){
+ const s=$('#chart');if(!s)return;
+ const draw=()=>{const W=s.clientWidth,H=s.clientHeight,pl=34,pr=10,pt=10,pb=24,iw=W-pl-pr,ih=H-pt-pb;
+  const x=k=>pl+k/r.dist*iw,y=p=>pt+(1-Math.max(0,Math.min(100,p))/100)*ih;
+  const hs=r.C.map(c=>c.h1),hmin=Math.min(...hs),hmax=Math.max(...hs,hmin+1);
+  const hy=h=>pt+ih-(h-hmin)/(hmax-hmin)*ih*0.35;
+  const area=`M${x(0)},${pt+ih}`+r.C.map(c=>`L${x(c.km1).toFixed(1)},${hy(c.h1).toFixed(1)}`).join('')+`L${x(r.dist)},${pt+ih}Z`;
+  const prof=[[0,plan.soc0]];let last=plan.soc0,lastE=0;
+  // SoC-Verlauf aus Abschnitten
+  let soc=plan.soc0,si=0;const cap=car.cap;
+  for(const c of r.C){soc-=c.e/cap*100;prof.push([c.km1,soc]);const st=r.stops[si];if(st&&Math.abs(st.km-c.km1)<0.01){prof.push([c.km1,st.to]);soc=st.to;si++}}
+  const line=prof.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('');
+  const narrow=W<520,ticks=[0,25,50,75,100];
+  const kmStep=r.dist>400?100:r.dist>150?50:20;
+  let g=ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(t)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${t}%</text>`).join('');
+  if(!narrow)for(let k=kmStep;k<r.dist;k+=kmStep)g+=`<text x="${x(k)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${k} km</text>`;
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(plan.res)}" y2="${y(plan.res)}" stroke="var(--warn)" stroke-dasharray="4 4"/>`;
+  const st=r.stops.map((s,i)=>`<circle cx="${x(s.km)}" cy="${y(s.to)}" r="9" fill="${pcol(s.prov)}"/><text x="${x(s.km)}" y="${y(s.to)+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${i+1}</text>`).join('');
+  s.innerHTML=`<path d="${area}" fill="var(--line)" opacity=".7"/>${g}<path d="${line}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>${st}`};
+ if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(s);
+}
+function drawMap(r){
+ if(!map)return;layer.clearLayers();
+ R.forEach(x=>{if(x.idx!==sel)L.polyline(x.rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#8a949c',weight:4,opacity:.6}).on('click',()=>{sel=x.idx;render()}).addTo(layer)});
+ const pl=L.polyline(r.rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#0b8a86',weight:6}).addTo(layer);
+ const ids=new Set(r.stops.map(s=>s.id));
+ r.S.filter(s=>!ids.has(s.id)&&((plan.enbw&&s.prov==='EnBW')||(plan.electra&&s.prov==='Electra')||(plan.other&&s.prov==='Andere'))).forEach(s=>
+  L.circleMarker([s.c[1],s.c[0]],{radius:5,color:pcol(s.prov),fillOpacity:.8,weight:1}).bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}`).addTo(layer));
+ r.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div style="background:${pcol(s.prov)};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:700 13px Barlow;box-shadow:0 1px 4px #0006">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
+  .bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
+ map.fitBounds(pl.getBounds(),{padding:[20,20]});
+}
+
+/* ---------- Mein Verbrauch ---------- */
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+$('#t-date').value=today();
+function renderTrips(){
+ const f=personalFactor();$('#fac').textContent=f?f.toFixed(2).replace('.',','):'–';
+ $('#facnote').textContent=f?`aus ${trips.length} Fahrt(en)`:'Noch keine Fahrten – das Modell rechnet mit Faktor 1,00.';
+ $('#trips').innerHTML=trips.length?`<tr><th>Datum</th><th class="n">km</th><th class="n">kWh/100</th><th class="n">Ø km/h</th><th class="n">°C</th><th class="n">Faktor</th><th></th></tr>`+
+  trips.map((t,i)=>`<tr><td>${esc(t.date)}${t.note?'<br><span class="sub">'+esc(t.note)+'</span>':''}</td><td class="n">${n1(t.km)}</td><td class="n">${n1(t.kwh/t.km*100)}</td><td class="n">${n0(t.v)}</td><td class="n">${t.temp??'–'}</td><td class="n">${(t.kwh/tripModel(t)).toFixed(2).replace('.',',')}</td><td><button class="btn sec small" data-del="${i}">Löschen</button></td></tr>`).join(''):'<tr><td class="empty">Noch keine Fahrten eingetragen.</td></tr>';
+ $$('[data-del]').forEach(b=>b.onclick=()=>{trips.splice(+b.dataset.del,1);save('g9.trips',trips);renderTrips()});
+}
+$('#t-add').onclick=()=>{const t={date:$('#t-date').value||today(),km:+$('#t-km').value,kwh:+$('#t-kwh').value,v:+$('#t-v').value,temp:$('#t-temp').value===''?null:+$('#t-temp').value,note:$('#t-note').value.trim()};
+ if(!(t.km>0&&t.kwh>0&&t.v>0)){$('#csvinfo').textContent='Bitte Strecke, kWh und Ø Tempo angeben.';return}
+ trips.unshift(t);save('g9.trips',trips);['t-km','t-kwh','t-v','t-temp','t-note'].forEach(i=>$('#'+i).value='');$('#csvinfo').textContent='Fahrt gespeichert.';renderTrips()};
+$('#csv').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const r=parseCarScanner(await f.text());
+  $('#csvinfo').innerHTML=`Erkannt: ${r.found.map(esc).join(', ')||'keine bekannten Werte'}.<br>${esc(r.msg)}`;
+  if(r.km)$('#t-km').value=r.km.toFixed(1);if(r.kwh)$('#t-kwh').value=r.kwh.toFixed(1);if(r.v)$('#t-v').value=Math.round(r.v);if(r.temp!=null)$('#t-temp').value=Math.round(r.temp);
+ }catch(err){$('#csvinfo').textContent='Datei konnte nicht gelesen werden: '+err.message}};
+function parseCarScanner(txt){
+ const lines=txt.split(/\r?\n/).filter(l=>l.trim());const dl=(lines[0].match(/;/g)||[]).length>=(lines[0].match(/,/g)||[]).length?';':',';
+ const sp=l=>l.split(dl).map(x=>x.replace(/^"|"$/g,'').trim());const head=sp(lines[0]).map(h=>h.toLowerCase());
+ const num=v=>parseFloat(String(v).replace(',','.'));const ser={};
+ const iP=head.findIndex(h=>h==='pid'||h.includes('pid')),iV=head.findIndex(h=>h==='value'||h==='wert'),iT=head.findIndex(h=>/sec|time|zeit/.test(h));
+ if(iP>=0&&iV>=0){for(const l of lines.slice(1)){const c=sp(l);const v=num(c[iV]),t=num(c[iT>=0?iT:0]);if(isNaN(v))continue;(ser[c[iP]]??=[]).push([t,v])}}
+ else{const H=sp(lines[0]);for(const l of lines.slice(1)){const c=sp(l);const t=num(c[iT>=0?iT:0]);H.forEach((h,j)=>{if(j===iT)return;const v=num(c[j]);if(!isNaN(v))(ser[h]??=[]).push([t,v])})}}
+ const keys=Object.keys(ser),find=re=>keys.find(k=>re.test(k));
+ const kS=find(/soc|state of charge|ladezustand/i),kV=find(/^(?!.*(engine|motor|rpm|wheel)).*(speed|geschwindigkeit)/i),kT=find(/ambient|outside|au(ß|ss)en/i),kO=find(/odometer|kilometerstand/i);
+ const out={found:[kS,kV,kT,kO].filter(Boolean),msg:''};
+ if(kO){const a=ser[kO];out.km=a.at(-1)[1]-a[0][1]}
+ if(kV){const a=ser[kV];let d=0;for(let i=1;i<a.length;i++){const dt=a[i][0]-a[i-1][0];if(dt>0&&dt<60)d+=a[i-1][1]*dt/3600}if(!out.km)out.km=d;
+  const dur=(a.at(-1)[0]-a[0][0])/3600;if(dur>0&&out.km)out.v=out.km/dur}
+ if(kS){const a=ser[kS];const s0=median(a.slice(0,5).map(x=>x[1])),s1=median(a.slice(-5).map(x=>x[1]));out.kwh=(s0-s1)/100*car.cap;out.msg+=`Ladestand ${n1(s0)} % → ${n1(s1)} %. `}
+ if(kT){const a=ser[kT];out.temp=a.reduce((s,x)=>s+x[1],0)/a.length}
+ out.msg+=out.found.length?'Bitte Werte prüfen und speichern.':'Bitte schick Claude die Datei – dann passe ich den Import an deine Werte an. Verfügbare Werte: '+keys.slice(0,12).join(', ');
+ return out}
+renderTrips();
+
+/* ---------- Fahrzeug ---------- */
+function renderCar(){
+ $('#carf').innerHTML=CAR_F.map(([k,l,u,st])=>`<div><label for="c-${k}">${l}${u?' ('+u+')':''}</label><input id="c-${k}" type="number" step="${st}" value="${car[k]}"></div>`).join('');
+ CAR_F.forEach(([k])=>$('#c-'+k).onchange=e=>{const v=parseFloat(e.target.value);if(v>0){car[k]=v;save('g9.car',car);renderTrips()}});
+ $('#usefac').checked=car.usefac;
+}
+$('#usefac').onchange=e=>{car.usefac=e.target.checked;save('g9.car',car)};
+$('#car-reset').onclick=()=>{car={...CAR_DEF};save('g9.car',car);renderCar();renderTrips()};
+renderCar();
+}
+</script>
+</body>
+</html>

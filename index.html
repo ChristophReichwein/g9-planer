@@ -97,7 +97,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.9</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.9.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -358,10 +358,15 @@ async function tomtom(pts,dep,vmax){
   return{src:'tomtom',legM:r.legs.map(l=>l.summary?.lengthInMeters||0),geometry:{coordinates:co},legs:[{annotation:{distance:dist,duration:dur}}],
    delay:r.summary.trafficDelayInSeconds||0,jams:jams.filter(x=>x.delay>=60).map(x=>({km:cum[x.a0]/1000,len:(cum[x.a1]-cum[x.a0])/1000,delay:x.delay,cat:x.cat}))}})
 }
+/* TomTom-Drossel: Suchanfragen mit Abstand, bei 429 kurz warten und erneut versuchen */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let ttNext=0,ttGap=300;
+async function ttGet(url,opt={},ms){
+ for(let a=0;;a++){const now=Date.now(),wait=Math.max(0,ttNext-now);ttNext=Math.max(now,ttNext)+ttGap;if(wait)await sleep(wait);
+  try{return await getJSON(url,opt,ms)}catch(e){if(/ 429/.test(e.message)&&a<6){ttGap=Math.min(2000,Math.round(ttGap*1.5));ttNext=Math.max(ttNext,Date.now()+1000);continue}throw e}}}
 /* TomTom: Belegung von Ladesäulen */
 const avCache=new Map();
 async function ttCharger(c,prov){
- const j=await getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1]}&lon=${c[0]}&radius=700&categorySet=7309&limit=10`,{},15000);
+ const j=await ttGet(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1]}&lon=${c[0]}&radius=700&categorySet=7309&limit=10`,{},15000);
  const r=(j.results||[]).filter(x=>x.dataSources?.chargingAvailability?.id);
  if(!r.length)return null;
  const pw=x=>Math.max(0,...(x.chargingPark?.connectors||[]).map(k=>k.ratedPowerKW||0));
@@ -372,7 +377,7 @@ async function ttCharger(c,prov){
 async function ttAvail(c,minkw,prov,avId){
  const key=avId||c.join(',')+(prov||'');const hit=avCache.get(key);if(hit&&Date.now()-hit.t<120e3)return hit.v;
  const id=avId||await ttCharger(c,prov);if(!id){avCache.set(key,{t:Date.now(),v:null});return null}
- const j=await getJSON(`https://api.tomtom.com/search/2/chargingAvailability.json?key=${encodeURIComponent(ttKey)}&chargingAvailability=${encodeURIComponent(id)}`,{},15000);
+ const j=await ttGet(`https://api.tomtom.com/search/2/chargingAvailability.json?key=${encodeURIComponent(ttKey)}&chargingAvailability=${encodeURIComponent(id)}`,{},15000);
  const v={free:0,occ:0,oos:0,unk:0,total:0};
  for(const k of j.connectors||[]){if(!/ccs|combo|chademo/i.test(k.type||''))continue;
   const lv=(k.availability?.perPowerLevel||[]).filter(p=>(p.powerKW||0)>=Math.min(minkw,150));
@@ -393,8 +398,8 @@ async function ttStations(routes,P,prog){
  const mk=(c,f)=>`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1].toFixed(5)}&lon=${c[0].toFixed(5)}&radius=12500&categorySet=7309&limit=100`+(f?`&connectorSet=IEC62196Type2CCS&minPowerKW=${Math.min(P.minkw,150)}`:'');
  async function one(c){
   let j=null;ttDiag.calls++;
-  if(ttDiag.filter){try{j=await getJSON(mk(c,true),{},20000)}catch(e){if(/40\d/.test(e.message))ttDiag.filter=false;else throw e}}
-  if(!j)j=await getJSON(mk(c,false),{},20000);
+  if(ttDiag.filter){try{j=await ttGet(mk(c,true),{},20000)}catch(e){if(/40\d/.test(e.message))ttDiag.filter=false;else throw e}}
+  if(!j)j=await ttGet(mk(c,false),{},20000);
   for(const x of j.results||[]){ttDiag.raw++;if(!ttDiag.sample)ttDiag.sample=x;
    const cs=conn(x),hasPark=!!x.chargingPark;if(cs.length)ttDiag.conn++;
    const kw=cs.length?Math.max(...cs.map(k=>k.ratedPowerKW||0))||null:null;
@@ -405,7 +410,7 @@ async function ttStations(routes,P,prog){
    out.push({id:'tt'+x.id,c:[x.position.lon,x.position.lat],name:x.poi?.name||'Ladestation',op:(x.poi?.brands||[]).map(b=>b.name).join(', '),
     prov:provOf({name:t}),kw,dc:true,avId:x.dataSources?.chargingAvailability?.id||null,tt:true});ttDiag.kept++}}
  async function worker(){while(next<centers.length){const k=next++;await one(centers[k]);prog&&prog(++done,centers.length)}}
- prog&&prog(0,centers.length);await Promise.all([worker(),worker(),worker()]);
+ prog&&prog(0,centers.length);await Promise.all([worker(),worker()]);
  const seen=new Set();return out.filter(s=>!seen.has(s.id)&&seen.add(s.id))}
 
 async function elevations(pts){
@@ -772,11 +777,11 @@ $('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.
  try{const r=await tomtom([[8.6821,50.1109],[8.4037,49.0069]],new Date(),130);out.push('✓ Routing mit Verkehr funktioniert ('+r.length+' Route(n) Frankfurt–Karlsruhe).')}catch(e){out.push('✗ Routing: '+esc(e.message))}
  ttSt(out.join('<br>')+'<br>Teste Ladesäulen-Belegung …');
  try{avCache.clear();
-  const j=await getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=50.1109&lon=8.6821&radius=8000&categorySet=7309&limit=50`,{},15000);
+  const j=await ttGet(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=50.1109&lon=8.6821&radius=8000&categorySet=7309&limit=50`,{},15000);
   const all=j.results||[],withId=all.filter(x=>x.dataSources?.chargingAvailability?.id);
   out.push(`ℹ︎ Ladestationssuche: ${all.length} Stationen um Frankfurt gefunden, ${withId.length} davon mit Belegungs-Kennung.`);
   if(withId.length){let ok=0,tot=0,free=0,err=null;
-   for(const x of withId.slice(0,5)){try{const a=await getJSON(`https://api.tomtom.com/search/2/chargingAvailability.json?key=${encodeURIComponent(ttKey)}&chargingAvailability=${encodeURIComponent(x.dataSources.chargingAvailability.id)}`,{},15000);
+   for(const x of withId.slice(0,5)){try{const a=await ttGet(`https://api.tomtom.com/search/2/chargingAvailability.json?key=${encodeURIComponent(ttKey)}&chargingAvailability=${encodeURIComponent(x.dataSources.chargingAvailability.id)}`,{},15000);
      ok++;for(const k of a.connectors||[]){const c=k.availability?.current||{};tot+=(c.available||0)+(c.occupied||0)+(c.reserved||0)+(c.outOfService||0)+(c.unknown||0);free+=c.available||0}}catch(e){err=e}}
    out.push(ok?`✓ Belegung funktioniert (${ok} Stationen abgefragt: ${free} von ${tot} Ladepunkten frei).`:'✗ Belegung: '+esc(err.message)+(/40[13]/.test(err.message)?' – vermutlich nicht im kostenlosen Zugang enthalten.':''))}
   else out.push('✗ TomTom liefert für diesen Zugang keine Belegungs-Kennungen – Belegung so nicht verfügbar.')}

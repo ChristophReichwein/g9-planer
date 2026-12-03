@@ -97,7 +97,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.9.1</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.9.2</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -407,7 +407,8 @@ async function ttStations(routes,P,prog){
    if(kw&&kw<50)continue;
    if(!hasPark&&!ttDiag.filter)continue;     // ohne Steckerangabe und ohne Serverfilter: unsicher
    const t=[x.poi?.name,...(x.poi?.brands||[]).map(b=>b.name)].join(' ');
-   out.push({id:'tt'+x.id,c:[x.position.lon,x.position.lat],name:x.poi?.name||'Ladestation',op:(x.poi?.brands||[]).map(b=>b.name).join(', '),
+   const ad=x.address||{},street=[ad.streetName,ad.streetNumber].filter(Boolean).join(' '),town=ad.municipalitySubdivision&&ad.municipality&&ad.municipalitySubdivision!==ad.municipality?ad.municipality+'-'+ad.municipalitySubdivision:(ad.municipality||'');
+   out.push({id:'tt'+x.id,addr:[street,[ad.postalCode,town].filter(Boolean).join(' ')].filter(Boolean).join(', ')||ad.freeformAddress||'',town,c:[x.position.lon,x.position.lat],name:x.poi?.name||'Ladestation',op:(x.poi?.brands||[]).map(b=>b.name).join(', '),
     prov:provOf({name:t}),kw,dc:true,avId:x.dataSources?.chargingAvailability?.id||null,tt:true});ttDiag.kept++}}
  async function worker(){while(next<centers.length){const k=next++;await one(centers[k]);prog&&prog(++done,centers.length)}}
  prog&&prog(0,centers.length);await Promise.all([worker(),worker()]);
@@ -439,7 +440,7 @@ async function stations(routes,prog){
  let done=0,next=0;
  const conv=e=>{const t=e.tags||{},lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;
   const dc=Object.keys(t).some(k=>/^socket:(type2_combo|ccs|chademo)/.test(k));const kw=kwOf(t);
-  return{id:e.type+e.id,c:[lon,lat],name:t.name||t.operator||t.network||'Ladestation',op:t.operator||t.network||t.brand||'',prov:provOf(t),kw,dc}};
+  return{id:e.type+e.id,addr:[[t['addr:street'],t['addr:housenumber']].filter(Boolean).join(' '),[t['addr:postcode'],t['addr:city']].filter(Boolean).join(' ')].filter(Boolean).join(', '),town:t['addr:city']||'',c:[lon,lat],name:t.name||t.operator||t.network||'Ladestation',op:t.operator||t.network||t.brand||'',prov:provOf(t),kw,dc}};
  const inBox=(s,b)=>{const[x0,y0,x1,y1]=b.split(',').map(Number);return s.c[1]>=x0&&s.c[1]<=x1&&s.c[0]>=y0&&s.c[0]<=y1};
  async function worker(w){
   while(next<batches.length){const bi=next++,bt=batches[bi];
@@ -588,6 +589,7 @@ $('#go').onclick=async()=>{
 };
 
 /* ---------- Darstellung ---------- */
+const sname=s=>{const n=s.name||'Ladestation';return s.town&&n.length<=14&&!n.toLowerCase().includes(s.town.toLowerCase())?n+' '+s.town:n};
 const pcol=p=>p==='EnBW'?'#0a6ebd':p==='Electra'?'#7a3fd1':'#8a949c';
 function render(){
  const r=R[sel],fast=Math.min(...R.map(x=>x.total));
@@ -597,7 +599,8 @@ function render(){
   <dl><dt>Strecke</dt><dd>${n0(x.dist)} km</dd><dt>Fahrzeit</dt><dd>${fmtH(x.drive)}</dd><dt>Verbrauch</dt><dd>${n1(x.E)} kWh · ${n1(x.E/x.dist*100)}/100</dd>
   ${x.rt.src==='tomtom'?`<dt>Verkehr</dt><dd>${x.rt.delay>=60?'+'+fmtH(x.rt.delay/3600)+' Stau':'frei'}</dd>`:''}<dt>Ladestopps</dt><dd>${x.stops.length} · ${fmtH(x.chSum)}</dd>${x.stayH?`<dt>Aufenthalte</dt><dd>${fmtH(x.stayH)}</dd>`:''}<dt>Ankunft</dt><dd>${fmtT(x.arrive)} · ${Math.round(x.arrSoc)} %</dd></dl></button>`).join('');
  const P=plan;
- const stopLi=(s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.name)}${s.own?' <span class="tag">dein Ladestopp</span>':''}</div>
+ const stopLi=(s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.own?s.name:sname(s))}${s.own?' <span class="tag">dein Ladestopp</span>':''}</div>
+   ${!s.own&&s.addr?`<div class="sub">${esc(s.addr)}</div>`:''}
    <div class="sub">${esc(s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
    <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
    ${ttKey?`<div class="av" id="av-${i}">Belegung wird geprüft …</div><div id="alt-${i}"></div>`:''}
@@ -648,7 +651,7 @@ async function fillAvail(r,tok){
    $('#alt-'+i).innerHTML='<div class="sub" style="margin-top:6px">Ausweichstationen werden geprüft …</div>';
    const rows=await Promise.all(alts.map(async x=>{let av=null;try{av=await ttAvail(x.c,plan.minkw,x.prov,x.avId)}catch(e){}
     const dk=r.C[x.ci].km1-s.km;
-    return `<div class="sub" style="margin-top:6px"><span class="dot" style="background:${pcol(x.prov)}"></span><b>${esc(x.name)}</b> · ${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'} · ${x.kw?Math.round(x.kw)+' kW':'?'} · ${avTxt(av)}
+    return `<div class="sub" style="margin-top:6px"><span class="dot" style="background:${pcol(x.prov)}"></span><b>${esc(sname(x))}</b>${x.addr?' ('+esc(x.addr)+')':''} · ${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'} · ${x.kw?Math.round(x.kw)+' kW':'?'} · ${avTxt(av)}
      <a class="btn sec small" href="https://maps.apple.com/?daddr=${x.c[1]},${x.c[0]}">Apple Karten</a></div>`}));
    if(tok===rtok&&$('#alt-'+i))$('#alt-'+i).innerHTML='<div class="sub" style="margin-top:8px;font-weight:600">Ausweichstationen in der Nähe:</div>'+rows.join('')+'<div class="sub" style="margin-top:6px">Für einen neuen Plan einfach „Routen berechnen“ erneut tippen.</div>';
   }
@@ -682,9 +685,9 @@ function drawMap(r){
  const pl=L.polyline(r.rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#0b8a86',weight:6}).addTo(layer);
  const ids=new Set(r.stops.map(s=>s.id));
  r.S.filter(s=>!ids.has(s.id)&&((plan.enbw&&s.prov==='EnBW')||(plan.electra&&s.prov==='Electra')||(plan.other&&s.prov==='Andere'))).forEach(s=>
-  L.circleMarker([s.c[1],s.c[0]],{radius:5,color:pcol(s.prov),fillOpacity:.8,weight:1}).bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}`).addTo(layer));
+  L.circleMarker([s.c[1],s.c[0]],{radius:5,color:pcol(s.prov),fillOpacity:.8,weight:1}).bindPopup(`<b>${esc(sname(s))}</b>${s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}`).addTo(layer));
  r.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div style="background:${pcol(s.prov)};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
-  .bindPopup(`<b>${esc(s.name)}</b><br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
+  .bindPopup(`<b>${esc(s.own?s.name:sname(s))}</b>${!s.own&&s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
  r.wps.filter(w=>!w.ch).forEach(w=>L.marker([w.c[1],w.c[0]],{icon:L.divIcon({className:'',html:'<div style="background:#14181d;border:3px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 1px 4px #0006"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindPopup(`<b>${esc(w.t)}</b><br>Zwischenziel`).addTo(layer));
  map.fitBounds(pl.getBounds(),{padding:[20,20]});
 }

@@ -96,7 +96,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.4</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.4.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -321,7 +321,7 @@ async function tomtom(a,b,dep,vmax){
 /* TomTom: Belegung von Ladesäulen */
 const avCache=new Map();
 async function ttCharger(c){
- const j=await getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1]}&lon=${c[0]}&radius=400&categorySet=7309&limit=8`,{},15000);
+ const j=await getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1]}&lon=${c[0]}&radius=700&categorySet=7309&limit=10`,{},15000);
  const r=(j.results||[]).filter(x=>x.dataSources?.chargingAvailability?.id);
  if(!r.length)return null;
  const pw=x=>Math.max(0,...(x.chargingPark?.connectors||[]).map(k=>k.ratedPowerKW||0));
@@ -614,9 +614,16 @@ $('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.
  const out=[];ttSt('Teste Verkehrsrouting …');
  try{const r=await tomtom([8.6821,50.1109],[8.4037,49.0069],new Date(),130);out.push('✓ Routing mit Verkehr funktioniert ('+r.length+' Route(n) Frankfurt–Karlsruhe).')}catch(e){out.push('✗ Routing: '+esc(e.message))}
  ttSt(out.join('<br>')+'<br>Teste Ladesäulen-Belegung …');
- try{avCache.clear();const v=await ttAvail([8.5867,50.0512],150);
-  out.push(v&&v.total?`✓ Belegung funktioniert (Testlader: ${v.free} von ${v.total} frei).`:v?'✓ Belegungsabfrage erreichbar, Testlader ohne Daten.':'? Kein Testlader mit Belegungsdaten gefunden – im Planer trotzdem probieren.')}
- catch(e){out.push('✗ Belegung: '+esc(e.message)+(/40[13]/.test(e.message)?' – vermutlich nicht im kostenlosen Zugang enthalten.':''))}
+ try{avCache.clear();
+  const j=await getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=50.1109&lon=8.6821&radius=8000&categorySet=7309&limit=50`,{},15000);
+  const all=j.results||[],withId=all.filter(x=>x.dataSources?.chargingAvailability?.id);
+  out.push(`ℹ︎ Ladestationssuche: ${all.length} Stationen um Frankfurt gefunden, ${withId.length} davon mit Belegungs-Kennung.`);
+  if(withId.length){let ok=0,tot=0,free=0,err=null;
+   for(const x of withId.slice(0,5)){try{const a=await getJSON(`https://api.tomtom.com/search/2/chargingAvailability.json?key=${encodeURIComponent(ttKey)}&chargingAvailability=${encodeURIComponent(x.dataSources.chargingAvailability.id)}`,{},15000);
+     ok++;for(const k of a.connectors||[]){const c=k.availability?.current||{};tot+=(c.available||0)+(c.occupied||0)+(c.reserved||0)+(c.outOfService||0)+(c.unknown||0);free+=c.available||0}}catch(e){err=e}}
+   out.push(ok?`✓ Belegung funktioniert (${ok} Stationen abgefragt: ${free} von ${tot} Ladepunkten frei).`:'✗ Belegung: '+esc(err.message)+(/40[13]/.test(err.message)?' – vermutlich nicht im kostenlosen Zugang enthalten.':''))}
+  else out.push('✗ TomTom liefert für diesen Zugang keine Belegungs-Kennungen – Belegung so nicht verfügbar.')}
+ catch(e){out.push('✗ Ladestationssuche: '+esc(e.message))}
  ttSt(out.join('<br>'))};
 }
 </script>

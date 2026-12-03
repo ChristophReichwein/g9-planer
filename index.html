@@ -97,7 +97,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.8</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.8.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -381,7 +381,9 @@ async function ttAvail(c,minkw,prov,avId){
  v.total=v.free+v.occ+v.oos+v.unk;avCache.set(key,{t:Date.now(),v});return v}
 
 /* TomTom: Schnelllader entlang der Route (Search Along Route, in ~70-km-Stücken) */
+let ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true};
 async function ttStations(routes,P,prog){
+ ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true};
  const jobs=[];
  for(const r of routes){const co=r.geometry.coordinates;let seg=[co[0]],d=0,last=co[0];
   for(let i=1;i<co.length;i++){const dd=hav(co[i-1],co[i]);d+=dd;
@@ -394,12 +396,12 @@ async function ttStations(routes,P,prog){
   const body=JSON.stringify({route:{points:seg.map(c=>({lat:+c[1].toFixed(5),lon:+c[0].toFixed(5)}))}});
   const opt={method:'POST',body,headers:{'Content-Type':'application/json'}};
   let j;if(useFilter){try{j=await getJSON(q+`&connectorSet=IEC62196Type2CCS&minPowerKW=${Math.min(P.minkw,150)}`,opt,20000)}catch(e){if(/40\d/.test(e.message)){useFilter=false}else throw e}}
-  if(!j)j=await getJSON(q,opt,20000);
-  for(const x of j.results||[]){const cs=conn(x);const kw=cs.length?Math.max(...cs.map(k=>k.ratedPowerKW||0)):null;
+  if(!j){ttDiag.filter=false;j=await getJSON(q,opt,20000)}
+  for(const x of j.results||[]){ttDiag.raw++;if(!ttDiag.sample)ttDiag.sample=x;const cs=conn(x);if(cs.length)ttDiag.conn++;const kw=cs.length?Math.max(...cs.map(k=>k.ratedPowerKW||0)):null;
    if(!cs.length||(kw&&kw<50))continue;
    const t=[x.poi?.name,...(x.poi?.brands||[]).map(b=>b.name)].join(' ');
    out.push({id:'tt'+x.id,c:[x.position.lon,x.position.lat],name:x.poi?.name||'Ladestation',op:(x.poi?.brands||[]).map(b=>b.name).join(', '),
-    prov:provOf({name:t}),kw:kw||null,dc:true,avId:x.dataSources?.chargingAvailability?.id||null,tt:true})}}
+    prov:provOf({name:t}),kw:kw||null,dc:true,avId:x.dataSources?.chargingAvailability?.id||null,tt:true});ttDiag.kept++}}
  async function worker(){while(next<jobs.length){const k=next++;await one(jobs[k]);prog&&prog(++done,jobs.length)}}
  prog&&prog(0,jobs.length);await Promise.all([worker(),worker(),worker()]);
  const seen=new Set();return out.filter(s=>!seen.has(s.id)&&seen.add(s.id))}
@@ -563,7 +565,10 @@ $('#go').onclick=async()=>{
   status(`${rts.length} Route(n) gefunden – Ladestationen, Höhe und Wetter werden geladen …`);
   let stSrc='OpenStreetMap';
   const osm=()=>stations(rts,(i,n)=>status(n?`Ladestationen werden geladen (OpenStreetMap) … (${i}/${n})`:'Ladestationen aus Zwischenspeicher …'));
-  const stP=(ttKey?ttStations(rts,P,(i,n)=>status(`Ladestationen werden geladen (TomTom) … (${i}/${n})`)).then(x=>{stSrc='TomTom';return x}).catch(e=>{rnote+=(rnote?' ':'')+'TomTom-Ladestationssuche fehlgeschlagen ('+e.message+') – OpenStreetMap verwendet.';return osm()}):osm())
+  const stP=(ttKey?ttStations(rts,P,(i,n)=>status(`Ladestationen werden geladen (TomTom) … (${i}/${n})`)).then(async x=>{stSrc='TomTom';
+    const maxKm=Math.max(...rts.map(r=>r.legs.flatMap(l=>l.annotation?.distance||[]).reduce((a,b)=>a+b,0)/1000),0);
+    if(!x.length&&maxKm>40){rnote+=(rnote?' ':'')+`TomTom lieferte keine Schnelllader (${ttDiag.raw} Treffer, ${ttDiag.conn} mit Steckerangaben) – OpenStreetMap ergänzt.`;stSrc='OpenStreetMap';return osm()}
+    return x}).catch(e=>{rnote+=(rnote?' ':'')+'TomTom-Ladestationssuche fehlgeschlagen ('+e.message+') – OpenStreetMap verwendet.';return osm()}):osm())
    .catch(e=>{throw new Error('Ladestationen konnten nicht geladen werden: '+e.message+'. Bitte in einer Minute nochmal versuchen.')});
   stP.catch(()=>{});
   R=await Promise.all(rts.map((r,i)=>analyse(r,i,dep,stP,P)));
@@ -774,6 +779,12 @@ $('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.
    out.push(ok?`✓ Belegung funktioniert (${ok} Stationen abgefragt: ${free} von ${tot} Ladepunkten frei).`:'✗ Belegung: '+esc(err.message)+(/40[13]/.test(err.message)?' – vermutlich nicht im kostenlosen Zugang enthalten.':''))}
   else out.push('✗ TomTom liefert für diesen Zugang keine Belegungs-Kennungen – Belegung so nicht verfügbar.')}
  catch(e){out.push('✗ Ladestationssuche: '+esc(e.message))}
+ ttSt(out.join('<br>')+'<br>Teste Ladestationssuche entlang einer Route …');
+ try{const rr=await tomtom([[8.6821,50.1109],[8.4037,49.0069]],new Date(),130);const st=await ttStations([rr[0]],{minkw:150});
+  const sm=ttDiag.sample;
+  out.push(`${st.length?'✓':'✗'} Suche entlang der Route Frankfurt–Karlsruhe: ${ttDiag.raw} Treffer, ${ttDiag.conn} mit Steckerangaben, ${st.length} Schnelllader übernommen${ttDiag.filter?'':' (ohne Leistungsfilter)'}.`);
+  if(sm)out.push('<span style="font-size:12px;word-break:break-all">Beispiel: '+esc(JSON.stringify({keys:Object.keys(sm),poi:sm.poi&&{name:sm.poi.name,brands:sm.poi.brands,cat:sm.poi.categories},park:sm.chargingPark?Object.keys(sm.chargingPark):null,conn:sm.chargingPark?.connectors?.slice(0,2),ds:sm.dataSources}).slice(0,600))+'</span>')}
+ catch(e){out.push('✗ Suche entlang der Route: '+esc(e.message))}
  ttSt(out.join('<br>'))};
 }
 </script>

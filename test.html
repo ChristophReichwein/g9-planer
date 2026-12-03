@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G9 Browser-Test</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#101317;color:#e8ecef;font:20px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px max(4vw,16px)}
+h1{font-size:34px;margin:0 0 6px}h1 b{color:#2cc7c0}
+p{color:#93a0ab;margin:0 0 20px;max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.t{background:#181d23;border:1px solid #2a323b;border-radius:14px;padding:16px 18px}
+.t h2{font-size:21px;margin:0 0 6px;display:flex;gap:10px;align-items:center}
+.t .r{color:#c5ced5;font-size:18px;word-break:break-word}
+.ok{color:#2cc7c0}.no{color:#ff7a5c}.wait{color:#e3b341}
+button{font:600 20px system-ui,sans-serif;background:#2cc7c0;color:#0d1114;border:0;border-radius:10px;padding:14px 20px;min-height:52px;margin:6px 8px 0 0;cursor:pointer}
+button.sec{background:transparent;color:#e8ecef;border:1px solid #3a4550}
+.big{font-size:28px;font-weight:700}
+code{font-size:15px;color:#93a0ab}
+</style>
+</head>
+<body>
+<h1>G9 <b>Browser-Test</b></h1>
+<p>Diese Seite prüft, ob der Browser im Auto für die Navigation taugt. Bitte die Knöpfe antippen und am Ende ein Foto vom Bildschirm an Claude schicken. Den GPS-Test am besten auch einmal während der Fahrt beobachten (nur als Beifahrer oder im Stand).</p>
+<div class="grid">
+ <div class="t"><h2>1. GPS-Standort <span id="gps-s" class="wait">●</span></h2>
+  <div class="r" id="gps">Noch nicht gestartet.</div>
+  <button id="gps-b">GPS starten</button></div>
+ <div class="t"><h2>2. Sprachansage <span id="tts-s" class="wait">●</span></h2>
+  <div class="r" id="tts">Noch nicht getestet.</div>
+  <button id="tts-b">Ansage abspielen</button></div>
+ <div class="t"><h2>3. Einstellungen merken <span id="ls-s" class="wait">●</span></h2>
+  <div class="r" id="ls"></div>
+  <button class="sec" id="ls-b">Nach Neuladen prüfen</button></div>
+ <div class="t"><h2>4. Bildschirm wach halten <span id="wl-s" class="wait">●</span></h2>
+  <div class="r" id="wl"></div>
+  <button class="sec" id="wl-b">Wach halten testen</button></div>
+ <div class="t"><h2>5. Internet-Dienste <span id="net-s" class="wait">●</span></h2>
+  <div class="r" id="net">Wird geprüft …</div></div>
+ <div class="t"><h2>6. Browser &amp; Bildschirm</h2>
+  <div class="r" id="ua"></div></div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const set=(id,cls,txt)=>{$('#'+id+'-s').className=cls;$('#'+id).innerHTML=txt};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* 1. GPS */
+let n=0,first=null,watch=null;
+$('#gps-b').onclick=()=>{
+ if(!('geolocation' in navigator)){set('gps','no','✗ Der Browser bietet keinen Standort an.');return}
+ set('gps','wait','Warte auf Standort … (evtl. Freigabe bestätigen)');
+ if(watch!=null)navigator.geolocation.clearWatch(watch);
+ watch=navigator.geolocation.watchPosition(p=>{
+  n++;const c=p.coords;first=first||Date.now();
+  const sp=c.speed!=null&&!isNaN(c.speed)?Math.round(c.speed*3.6)+' km/h':'keine Angabe';
+  const hd=c.heading!=null&&!isNaN(c.heading)?Math.round(c.heading)+'°':'keine Angabe';
+  const good=c.accuracy<=50;
+  set('gps',good?'ok':'wait',`<span class="big">${good?'✓':'~'} Genauigkeit ±${Math.round(c.accuracy)} m</span><br>Position ${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}<br>Tempo: ${sp} · Richtung: ${hd}<br>Updates: ${n} in ${Math.round((Date.now()-first)/1000)} s · zuletzt ${new Date(p.timestamp).toLocaleTimeString('de-DE')}`);
+ },e=>set('gps','no','✗ Kein Standort: '+esc(e.message||('Fehler '+e.code))+(e.code===1?' (Zugriff verweigert)':'')),{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+};
+
+/* 2. Sprachansage */
+$('#tts-b').onclick=()=>{
+ if(!('speechSynthesis' in window)){set('tts','no','✗ Keine Sprachausgabe im Browser.');return}
+ const vs=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang));
+ const u=new SpeechSynthesisUtterance('In 300 Metern rechts abbiegen. Danach der Autobahn folgen.');u.lang='de-DE';if(vs[0])u.voice=vs[0];
+ let started=false;u.onstart=()=>{started=true;set('tts','ok','✓ Ansage läuft – hast du sie gehört? Deutsche Stimmen: '+(vs.length?esc(vs.map(v=>v.name).slice(0,3).join(', ')):'keine eigene, Standardstimme'))};
+ u.onerror=e=>set('tts','no','✗ Fehler bei der Ansage: '+esc(e.error||'unbekannt'));
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+ setTimeout(()=>{if(!started)set('tts','no','✗ Ansage startet nicht (keine Rückmeldung nach 4 s).')},4000);
+};
+
+/* 3. Speicher */
+let lsOk=false,prev=null;
+try{prev=localStorage.getItem('g9test.t');localStorage.setItem('g9test.t',String(Date.now()));lsOk=localStorage.getItem('g9test.t')!=null}catch(e){}
+set('ls',lsOk?(prev?'ok':'wait'):'no',lsOk?(prev?`✓ Gespeicherter Wert vom ${new Date(+prev).toLocaleString('de-DE')} wiedergefunden – Einstellungen bleiben erhalten.`:'~ Speichern geht. Bitte Seite neu laden (oder Knopf), um zu prüfen, ob es erhalten bleibt.'):'✗ Browser speichert nichts – Schlüssel müssten jedes Mal neu eingegeben werden.');
+$('#ls-b').onclick=()=>location.reload();
+
+/* 4. Wake Lock */
+const wlAvail='wakeLock' in navigator;
+set('wl',wlAvail?'wait':'no',wlAvail?'Verfügbar – zum Prüfen Knopf antippen.':'✗ Nicht verfügbar (im Auto vermutlich egal, das Display bleibt dort ohnehin an).');
+$('#wl-b').onclick=async()=>{try{await navigator.wakeLock.request('screen');set('wl','ok','✓ Bildschirm wird wach gehalten.')}catch(e){set('wl','no','✗ '+esc(e.message))}};
+
+/* 5. Netz */
+(async()=>{const tests=[['TomTom','https://api.tomtom.com/'],['Wetter','https://api.open-meteo.com/v1/forecast?latitude=50&longitude=8&current=temperature_2m'],['Routen (OSRM)','https://router.project-osrm.org/route/v1/driving/8.68,50.11;8.40,49.00?overview=false'],['ABRP','https://api.iternio.com/1/tlm/get_telemetry?token=x']];
+ const out=[];let ok=0;
+ for(const[nm,u]of tests){const t0=performance.now();try{await fetch(u,{mode:'no-cors'});ok++;out.push(`✓ ${nm} (${Math.round(performance.now()-t0)} ms)`)}catch(e){out.push(`✗ ${nm}`)}}
+ set('net',ok===tests.length?'ok':ok?'wait':'no',out.join('<br>'));
+})();
+
+/* 6. Browser */
+$('#ua').innerHTML=`Bildschirm: ${screen.width}×${screen.height} · Fenster: ${innerWidth}×${innerHeight} · Pixelfaktor ${devicePixelRatio}<br>Touch: ${'ontouchstart' in window?'ja':'nein'} · Sprache: ${esc(navigator.language)}<br><code>${esc(navigator.userAgent)}</code>`;
+}
+</script>
+</body>
+</html>

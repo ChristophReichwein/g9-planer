@@ -97,7 +97,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.8.1</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.9</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -381,29 +381,31 @@ async function ttAvail(c,minkw,prov,avId){
  v.total=v.free+v.occ+v.oos+v.unk;avCache.set(key,{t:Date.now(),v});return v}
 
 /* TomTom: Schnelllader entlang der Route (Search Along Route, in ~70-km-Stücken) */
-let ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true};
+let ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true,calls:0};
+/* TomTom: Schnelllader entlang der Route per Umkreissuche (Kreise alle ~20 km, Radius 12,5 km) */
 async function ttStations(routes,P,prog){
- ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true};
- const jobs=[];
- for(const r of routes){const co=r.geometry.coordinates;let seg=[co[0]],d=0,last=co[0];
-  for(let i=1;i<co.length;i++){const dd=hav(co[i-1],co[i]);d+=dd;
-   if(hav(last,co[i])>=600||i===co.length-1){seg.push(co[i]);last=co[i]}
-   if(d>=70000||i===co.length-1){if(seg.length>1)jobs.push(seg);seg=[co[i]];last=co[i];d=0}}}
- const out=[];let next=0,done=0,useFilter=true;
+ ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true,calls:0};
+ const centers=[];
+ for(const r of routes){const co=r.geometry.coordinates;let d=0;centers.some(c=>hav(c,co[0])<10000)||centers.push(co[0]);
+  for(let i=1;i<co.length;i++){d+=hav(co[i-1],co[i]);if(d>=20000||i===co.length-1){if(!centers.some(c=>hav(c,co[i])<10000))centers.push(co[i]);d=0}}}
+ const out=[];let next=0,done=0;
  const conn=x=>(x.chargingPark?.connectors||[]).filter(k=>/ccs|combo|chademo/i.test(k.connectorType||''));
- async function one(seg){
-  const q=`https://api.tomtom.com/search/2/searchAlongRoute/${encodeURIComponent('charging station')}.json?key=${encodeURIComponent(ttKey)}&maxDetourTime=420&limit=20&categorySet=7309`;
-  const body=JSON.stringify({route:{points:seg.map(c=>({lat:+c[1].toFixed(5),lon:+c[0].toFixed(5)}))}});
-  const opt={method:'POST',body,headers:{'Content-Type':'application/json'}};
-  let j;if(useFilter){try{j=await getJSON(q+`&connectorSet=IEC62196Type2CCS&minPowerKW=${Math.min(P.minkw,150)}`,opt,20000)}catch(e){if(/40\d/.test(e.message)){useFilter=false}else throw e}}
-  if(!j){ttDiag.filter=false;j=await getJSON(q,opt,20000)}
-  for(const x of j.results||[]){ttDiag.raw++;if(!ttDiag.sample)ttDiag.sample=x;const cs=conn(x);if(cs.length)ttDiag.conn++;const kw=cs.length?Math.max(...cs.map(k=>k.ratedPowerKW||0)):null;
-   if(!cs.length||(kw&&kw<50))continue;
+ const mk=(c,f)=>`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=${c[1].toFixed(5)}&lon=${c[0].toFixed(5)}&radius=12500&categorySet=7309&limit=100`+(f?`&connectorSet=IEC62196Type2CCS&minPowerKW=${Math.min(P.minkw,150)}`:'');
+ async function one(c){
+  let j=null;ttDiag.calls++;
+  if(ttDiag.filter){try{j=await getJSON(mk(c,true),{},20000)}catch(e){if(/40\d/.test(e.message))ttDiag.filter=false;else throw e}}
+  if(!j)j=await getJSON(mk(c,false),{},20000);
+  for(const x of j.results||[]){ttDiag.raw++;if(!ttDiag.sample)ttDiag.sample=x;
+   const cs=conn(x),hasPark=!!x.chargingPark;if(cs.length)ttDiag.conn++;
+   const kw=cs.length?Math.max(...cs.map(k=>k.ratedPowerKW||0))||null:null;
+   if(hasPark&&!cs.length)continue;          // nur AC-Stecker
+   if(kw&&kw<50)continue;
+   if(!hasPark&&!ttDiag.filter)continue;     // ohne Steckerangabe und ohne Serverfilter: unsicher
    const t=[x.poi?.name,...(x.poi?.brands||[]).map(b=>b.name)].join(' ');
    out.push({id:'tt'+x.id,c:[x.position.lon,x.position.lat],name:x.poi?.name||'Ladestation',op:(x.poi?.brands||[]).map(b=>b.name).join(', '),
-    prov:provOf({name:t}),kw:kw||null,dc:true,avId:x.dataSources?.chargingAvailability?.id||null,tt:true});ttDiag.kept++}}
- async function worker(){while(next<jobs.length){const k=next++;await one(jobs[k]);prog&&prog(++done,jobs.length)}}
- prog&&prog(0,jobs.length);await Promise.all([worker(),worker(),worker()]);
+    prov:provOf({name:t}),kw,dc:true,avId:x.dataSources?.chargingAvailability?.id||null,tt:true});ttDiag.kept++}}
+ async function worker(){while(next<centers.length){const k=next++;await one(centers[k]);prog&&prog(++done,centers.length)}}
+ prog&&prog(0,centers.length);await Promise.all([worker(),worker(),worker()]);
  const seen=new Set();return out.filter(s=>!seen.has(s.id)&&seen.add(s.id))}
 
 async function elevations(pts){
@@ -782,7 +784,7 @@ $('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.
  ttSt(out.join('<br>')+'<br>Teste Ladestationssuche entlang einer Route …');
  try{const rr=await tomtom([[8.6821,50.1109],[8.4037,49.0069]],new Date(),130);const st=await ttStations([rr[0]],{minkw:150});
   const sm=ttDiag.sample;
-  out.push(`${st.length?'✓':'✗'} Suche entlang der Route Frankfurt–Karlsruhe: ${ttDiag.raw} Treffer, ${ttDiag.conn} mit Steckerangaben, ${st.length} Schnelllader übernommen${ttDiag.filter?'':' (ohne Leistungsfilter)'}.`);
+  out.push(`${st.length?'✓':'✗'} Ladestationen entlang Frankfurt–Karlsruhe: ${ttDiag.calls} Suchkreise, ${ttDiag.raw} Treffer, ${ttDiag.conn} mit Schnellladesteckern, ${st.length} Schnelllader übernommen${ttDiag.filter?'':' (ohne Leistungsfilter)'}.`);
   if(sm)out.push('<span style="font-size:12px;word-break:break-all">Beispiel: '+esc(JSON.stringify({keys:Object.keys(sm),poi:sm.poi&&{name:sm.poi.name,brands:sm.poi.brands,cat:sm.poi.categories},park:sm.chargingPark?Object.keys(sm.chargingPark):null,conn:sm.chargingPark?.connectors?.slice(0,2),ds:sm.dataSources}).slice(0,600))+'</span>')}
  catch(e){out.push('✗ Suche entlang der Route: '+esc(e.message))}
  ttSt(out.join('<br>'))};

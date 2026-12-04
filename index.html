@@ -16,11 +16,10 @@
    PICTURE: Karte und darunter das Ladestand-Band (SoC über km, Höhenprofil, Ladestopps)
    COLOUR and TYPE: Asphalt-Grau, Weiß, Strom-Türkis als Akzent, Signalrot für Warnungen; Barlow (Verkehrsschild-Anmutung)
    LAYOUT: Eingaben links, Ergebnis rechts; unter 900px gestapelt */
-:root{color-scheme:light dark;
---bg:light-dark(#eef0f1,#101317);--panel:light-dark(#ffffff,#181d23);--ink:light-dark(#14181d,#e8ecef);
---mut:light-dark(#5b6670,#93a0ab);--line:light-dark(#d9dee2,#2a323b);--acc:light-dark(#0b8a86,#2cc7c0);
---acc2:light-dark(#e1f3f2,#12302f);--warn:light-dark(#c83a22,#ff7a5c);--enbw:#0a6ebd;--electra:#7a3fd1;--other:#8a949c}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff;--enbw:#0a6ebd;--electra:#7a3fd1;--other:#8a949c}
+/* Farben ohne light-dark(), damit auch ältere Browser (z. B. Chrome 120 im Auto) sie verstehen */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114}}
+:root[data-theme=light]{color-scheme:light;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff}:root[data-theme=dark]{color-scheme:dark;--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 button,input,select{font-family:inherit}
@@ -44,7 +43,7 @@ input,select{width:100%;font:16px Barlow,sans-serif;padding:10px 11px;border:1px
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 16px Barlow,sans-serif;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;background:var(--acc);color:#fff;text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 16px Barlow,sans-serif;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;background:var(--acc);color:var(--onacc);text-decoration:none}
 .btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.small{padding:6px 10px;min-height:34px;font-size:14px}
 .btn:disabled{opacity:.5}
@@ -107,7 +106,7 @@ details.alt-d{margin-top:6px}details.alt-d summary{cursor:pointer;color:var(--ac
 footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:12px;color:var(--mut)}
 @media(max-width:600px){.bars .b{grid-template-columns:110px 1fr 64px}.row3{grid-template-columns:1fr 1fr}}
 /* Fahrmodus */
-#drive{color-scheme:dark;position:fixed;inset:0;z-index:5000;background:#0d1114;color:#e8ecef;display:flex;flex-direction:column;font-family:Barlow,system-ui,sans-serif;overflow:auto}
+#drive{color-scheme:dark;--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114;position:fixed;inset:0;z-index:5000;background:#0d1114;color:#e8ecef;display:flex;flex-direction:column;font-family:Barlow,system-ui,sans-serif;overflow:auto}
 #drive[hidden]{display:none}
 #drive header{background:#14181d;padding:10px 18px;gap:10px}
 #drive .btn{min-height:52px;font-size:19px}
@@ -134,7 +133,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.8</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.8.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>

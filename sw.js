@@ -25,6 +25,8 @@ self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
+  // Versionsprüfung der Seite: immer direkt ins Netz, nichts speichern
+  if (u.origin === location.origin && u.searchParams.has('chk')) return;
 
   // Seite: zuerst Netz (max. 6 s), sonst gespeicherte Fassung
   if (r.mode === 'navigate' && u.origin === location.origin) {

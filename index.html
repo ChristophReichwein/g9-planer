@@ -202,6 +202,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #dv-trf{cursor:pointer}#dv-trf .dv-tap{color:#2cc7c0;font-size:14px}
 #resume{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7000;width:min(560px,94vw);background:var(--panel);color:var(--ink);border:2px solid var(--acc);border-radius:16px;padding:14px 18px;box-shadow:0 10px 40px #0008}
 #resume .actions{display:flex;gap:10px;margin-top:10px}#resume .btn{flex:1;min-height:52px;font-size:18px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.seg button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 14px;font:600 15px Barlow,sans-serif;cursor:pointer;min-height:38px}.seg button.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile .k{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.tile .v{font:700 24px Barlow,sans-serif;margin-top:2px}.tile .s{font-size:13px;color:var(--mut)}
+.svc td{vertical-align:top}.svc .ok{color:#1a9c55;font-weight:700}.svc .bad{color:var(--warn);font-weight:700}
+#upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6900;width:min(560px,94vw);background:var(--panel);color:var(--ink);border:2px solid var(--acc);border-radius:14px;padding:12px 16px;box-shadow:0 10px 40px #0008;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#upd .t{flex:1;min-width:200px}#news{border:2px solid var(--acc);margin-bottom:16px}
+.news ul{margin:4px 0 10px 18px;padding:0}.news li{margin:3px 0}
 .mp-b{display:flex;flex-direction:column;gap:6px;margin-top:8px}.mp-b .btn{min-height:40px}
 #dv-ask .actions{display:flex;gap:10px}#dv-ask .actions .btn{flex:1;min-height:60px;font-size:19px}
 #dv-add input,#dv-add select{font-size:20px;min-height:52px}
@@ -211,7 +217,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.14</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.15</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -278,6 +284,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </section>
 
 <section class="view" id="v-log">
+ <div class="card" id="chmon-card" hidden style="margin-bottom:16px;border-color:var(--acc)"><h2>⚡ Lademonitor</h2><div id="chmon"></div></div>
+ <div class="card" style="margin-bottom:16px">
+  <h2>Statistik</h2>
+  <div class="seg" id="st-seg"><button type="button" data-r="today" class="on">Heute</button><button type="button" data-r="yday">Gestern</button><button type="button" data-r="week">Woche</button><button type="button" data-r="month">Monat</button><button type="button" data-r="year">Jahr</button></div>
+  <div id="stats"></div>
+ </div>
  <div class="grid">
   <div class="card">
    <h2>Fahrt eintragen</h2>
@@ -296,7 +308,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <label for="t-note">Notiz</label><input id="t-note" placeholder="z. B. A5 Richtung Basel, Regen">
    <button class="btn full" id="t-add">Fahrt speichern</button>
    <div id="abrp-trip" hidden>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-auto" style="width:22px;height:22px;min-height:0"> Fahrten automatisch erfassen (solange der Planer offen ist)</label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-auto" style="width:22px;height:22px;min-height:0"> Fahrten und Ladevorgänge automatisch erfassen (solange der Planer offen ist)</label>
     <div class="note" id="tr-ast"></div>
     <label style="margin-top:10px">Oder von Hand über ABRP</label>
     <div class="actions"><button class="btn sec" type="button" id="tr-start">Fahrtbeginn merken</button><button class="btn sec" type="button" id="tr-end">Fahrtende übernehmen</button></div>
@@ -310,6 +322,11 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <p class="note">Der Faktor vergleicht deinen echten Verbrauch mit dem, was das Rechenmodell für dieselbe Fahrt erwartet. 1,10 heißt: du brauchst 10 % mehr als das Modell. Je mehr Fahrten, desto genauer.</p>
    <div class="scroll" style="margin-top:12px"><table id="trips"></table></div>
   </div>
+ </div>
+ <div class="card" style="margin-top:16px">
+  <h2>Ladevorgänge</h2>
+  <p class="note" style="margin-top:0">Werden über ABRP automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Anbieter und Leistung erkennt die App am Standort; die Kosten rechnet sie mit deinen Ladetarifen. ABRP meldet nur alle paar Minuten – Beginn und Ende sind deshalb auf wenige Minuten genau.</p>
+  <div class="scroll"><table id="charges"></table></div>
  </div>
 </section>
 
@@ -325,7 +342,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <h2>Ladetarife</h2>
   <p class="note" style="margin-top:0">Preise in Cent. Damit rechnet der Planer die Kosten jedes Ladestopps und jeder Route aus. Voreingestellt: EnBW 30,9 ct (mit Collect und Gutscheinen), Electra+ Smart 34 ct, EnBW-Blockiergebühr 10 ct/min ab 4 h. Electra berechnet 40 ct/min erst ab 80 % Ladestand und voller Station – der Planer lädt dort ohnehin meist nur bis 80 %. Eine Blockiergebühr wird ab der angegebenen Minute je Minute aufgeschlagen (0 = keine).</p>
   <div id="tarif"></div>
-  <div class="row" style="max-width:360px"><div><label for="pr-loss">Ladeverluste %</label><input id="pr-loss" type="number" min="0" max="20" step="1"></div></div>
+  <div class="row" style="max-width:520px"><div><label for="pr-loss">Ladeverluste %</label><input id="pr-loss" type="number" min="0" max="20" step="1"></div><div><label for="pr-home">Zuhause / AC ct/kWh</label><input id="pr-home" type="number" min="0" step="0.1" inputmode="decimal"></div></div>
   <div class="note" id="pr-st"></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
@@ -352,6 +369,18 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="row3" id="carf"></div>
   <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönlichen Faktor aus „Mein Verbrauch“ verwenden</label></label>
   <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte zurücksetzen</button></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>Dienste prüfen</h2>
+  <p class="note" style="margin-top:0">Fragt jeden Dienst einmal kurz ab und zeigt, ob er antwortet – und wenn nicht, warum. Darunter: wie oft die App heute jeden Dienst gefragt hat (auf diesem Gerät).</p>
+  <div class="actions"><button class="btn sec" type="button" id="svc-go">Alle Dienste prüfen</button></div>
+  <div class="scroll"><table class="svc" id="svc"></table></div>
+  <h3 style="margin-top:14px">Abfragen heute</h3>
+  <div class="scroll"><table id="cnt"></table></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>Was ist neu</h2>
+  <div class="news" id="news-all"></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>MobiData BW: Live-Belegung</h2>
@@ -428,7 +457,7 @@ const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. In
 const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,prefkw:400,minfree:1,maxoff:10,enbw:true,electra:true,other:false,rtype:'fastest',notoll:false};
 (()=>{let t='';try{t=localStorage.getItem('g9.theme')||''}catch(e){}if(t)document.documentElement.dataset.theme=t;const sel=document.getElementById('theme');if(sel){sel.value=t;sel.onchange=()=>{const v=sel.value;try{localStorage.setItem('g9.theme',v)}catch(e){}if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme}}})();
 let car=load('g9.car',CAR_DEF), plan=load('g9.plan',PLAN_DEF), trips=loadArr('g9.trips');
-const PRICE_DEF={enbw:30.9,electra:34,other:69,enbwMin:10,enbwAfter:240,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6};
+const PRICE_DEF={enbw:30.9,electra:34,other:69,enbwMin:10,enbwAfter:240,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6,home:30};
 let price=load('g9.price',PRICE_DEF);
 const PK=p=>p==='EnBW'?'enbw':p==='Electra'?'electra':'other';
 const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
@@ -446,8 +475,12 @@ const fmtH=h=>{const m=Math.round(h*60);return m<60?m+' min':Math.floor(m/60)+' 
 const fmtT=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const n1=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1});
 const n0=v=>Math.round(v).toLocaleString('de-DE');
+// Abfragezähler je Dienst und Tag (nur auf diesem Gerät)
+const SVC_NAME=h=>/Kartenkacheln/.test(h)?h:/tomtom/.test(h)?'TomTom':/open-meteo/.test(h)?'Open-Meteo':/brightsky/.test(h)?'Bright Sky (DWD)':/opentopodata/.test(h)?'OpenTopoData':/iternio/.test(h)?'ABRP':/mobidata/.test(h)?'MobiData BW':/osrm/.test(h)?'OSRM (Routen ohne TomTom)':/photon/.test(h)?'Photon (Adresssuche)':/overpass/.test(h)?'Overpass (OpenStreetMap)':h;
+function apiHit(h,n=1){try{const d=new Date(),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let o=JSON.parse(localStorage.getItem('g9.cnt')||'null');
+ if(!o||o.d!==day)o={d:day,c:{},prev:o&&o.d?{d:o.d,c:o.c}:o?.prev||null};const k=SVC_NAME(h);o.c[k]=(o.c[k]||0)+n;localStorage.setItem('g9.cnt',JSON.stringify(o))}catch(e){}}
 const status=(t,err)=>{const s=$('#st');s.textContent=t;s.classList.toggle('err',!!err)};
-async function getJSON(url,opt={},ms=45000){const host=url.split('/')[2];const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
+async function getJSON(url,opt={},ms=45000){const host=url.split('/')[2];apiHit(host);const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
  let r;try{r=await fetch(url,{...opt,signal:ac.signal})}catch(e){throw new Error(host+(e.name==='AbortError'?' antwortet nicht (Zeitüberschreitung)':' nicht erreichbar'))}finally{clearTimeout(tm)}
  const t=await r.text();if(!r.ok){let why='';try{const j=JSON.parse(t);why=j.detailedError?.message||j.errorText||j.reason||j.error?.description||j.message||(typeof j.error==='string'?j.error:'')}catch(e){why=t.replace(/<[^>]+>/g,' ')}
   why=String(why).replace(/key=[^&\s"]+/gi,'key=…').replace(/\s+/g,' ').trim().slice(0,140);
@@ -1366,8 +1399,8 @@ function renderTarif(){
   <div><label for="pr-${k}">ct/kWh</label><input id="pr-${k}" type="number" min="0" step="0.1" inputmode="decimal" value="${price[k]}"></div>
   <div><label for="pr-${k}Min">Blockier ct/min</label><input id="pr-${k}Min" type="number" min="0" step="1" value="${price[k+'Min']}"></div>
   <div><label for="pr-${k}After">ab Minute</label><input id="pr-${k}After" type="number" min="0" step="5" value="${price[k+'After']}"></div></div>`).join('');
- $('#pr-loss').value=price.loss;
- $$('#tarif input,#pr-loss').forEach(i=>i.onchange=()=>{const k=i.id.slice(3),v=parseFloat(i.value);if(v>=0){price[k]=v;save('g9.price',price);
+ $('#pr-loss').value=price.loss;$('#pr-home').value=price.home??PRICE_DEF.home;
+ $$('#tarif input,#pr-loss,#pr-home').forEach(i=>i.onchange=()=>{const k=i.id.slice(3),v=parseFloat(i.value);if(v>=0){price[k]=v;save('g9.price',price);
   $('#pr-st').textContent='Gespeichert. Beim nächsten „Routen berechnen“ werden die neuen Preise verwendet.'}})}
 renderTarif();
 /* MobiData-Test */
@@ -1389,8 +1422,8 @@ async function abrpGet(){
  const r=j.result||j,t=r.telemetry||{};if(t.soc==null)throw new Error('ABRP lieferte keinen Ladestand'+(j.status&&j.status!=='ok'?' ('+j.status+')':''));
  const ts=[r.timestamp,t.utc,t.timestamp,r.last_update].map(parseTs).find(Boolean)||null;
  const num=v=>v==null||v===''||isNaN(+v)?null:+v;
- const out={soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts,odo:num(t.odometer),temp:num(t.ext_temp),kwh:num(t.kwh_charged),soh:num(t.soh),bt:num(t.batt_temp),keys:Object.keys(t).filter(k=>t[k]!=null&&t[k]!=='')};
- setTimeout(()=>tripFeed(out),0);return out}
+ const out={soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,chgRaw:t.is_charging==null?null:!!t.is_charging,ts,odo:num(t.odometer),temp:num(t.ext_temp),kwh:num(t.kwh_charged),soh:num(t.soh),bt:num(t.batt_temp),keys:Object.keys(t).filter(k=>t[k]!=null&&t[k]!=='')};
+ setTimeout(()=>{tripFeed(out);chFeed(out)},0);return out}
 /* Automatische Fahrtenerfassung: jede ABRP-Abfrage ist ein Messpunkt. Eine Fahrt endet bei Laden oder >20 min ohne neue Daten. */
 const autoOn=()=>localStorage.getItem('g9.autotrip')!=='0';
 let atrip=null;try{atrip=JSON.parse(localStorage.getItem('g9.atrip'))}catch(e){}
@@ -1448,6 +1481,69 @@ async function tripClose(a,why){const km=a.odo1-a.odo0,dsoc=a.soc0-a.soc1;
   temp:temps.length?Math.round(temps.reduce((x,y)=>x+y)/temps.length):null,note:`automatisch${a.src?' ('+a.src+')':''} · ${fmtT(z)}–${fmtT(new Date(a.t1))} · ${n1(a.soc0)} → ${n1(a.soc1)} % · Ende: ${why}`,auto:true};
  trips.unshift(tr);save('g9.trips',trips);renderTrips();
  atMsg(`Fahrt automatisch gespeichert: ${n1(km)} km, ${n1(per)} kWh/100 km, Ø ${Math.round(v)} km/h.`)}
+/* ---------- Ladevorgänge (ABRP) und Lademonitor ---------- */
+let charges=loadArr('g9.charges'),chg=null,chPrev=null;try{chg=JSON.parse(localStorage.getItem('g9.chg'))}catch(e){}
+const chgSave=()=>{try{chg?localStorage.setItem('g9.chg',JSON.stringify(chg)):localStorage.removeItem('g9.chg')}catch(e){}};
+async function chFeed(d){if(!autoOn()||d.soc==null)return;const t=d.ts?+d.ts:Date.now(),prev=chPrev;chPrev={t,soc:d.soc,odo:d.odo};
+ if(chg&&t<=chg.t1)return;
+ // lädt: laut Auto, oder Ladestand gestiegen ohne gefahrene Kilometer (manche Autos melden „lädt“ nicht)
+ const rising=d.chgRaw==null&&prev&&t-prev.t<45*60e3&&d.soc>=prev.soc+1&&(d.odo==null||prev.odo==null||Math.abs(d.odo-prev.odo)<0.5);
+ if(chg&&t-chg.t1>3*3600e3){await chEnd('keine Daten mehr');}
+ if(d.charging||rising){
+  if(!chg){const st=rising&&!d.charging?prev:null;chg={t0:st?st.t:t,soc0:st?st.soc:d.soc,t1:t,soc1:d.soc,kwh0:d.kwh,kwh1:d.kwh,lat:d.lat,lon:d.lon,pts:st?[[st.t,st.soc],[t,d.soc]]:[[t,d.soc]]};chgSave();chWhere(chg);chUI();return}
+  Object.assign(chg,{t1:t,soc1:Math.max(chg.soc1,d.soc),kwh1:d.kwh??chg.kwh1});chg.pts.push([t,d.soc]);if(chg.pts.length>80)chg.pts.splice(1,1);chgSave();chUI();return}
+ if(chg){if(d.soc>chg.soc1&&t-chg.t1<45*60e3){chg.soc1=d.soc;chg.t1=t;chg.pts.push([t,d.soc])}await chEnd('fertig')}}
+// Anbieter und Ladeleistung am Standort (MobiData, 200 m)
+async function chWhere(c){if(c.lat==null||c.lon==null)return;try{const j=await mdGet(`${MD}?lat=${(+c.lat).toFixed(5)}&lon=${(+c.lon).toFixed(5)}&radius=200&exclude_source_uid=bnetza_api&limit=20`,15000);
+ const cs=(j.items||[]).map(mdConv).filter(Boolean).sort((a,b)=>hav(a.c,[c.lon,c.lat])-hav(b.c,[c.lon,c.lat]));
+ if(cs.length&&chg&&chg.t0===c.t0){chg.prov=cs[0].prov;chg.name=chName(cs[0]);chg.kwSt=cs[0].kw;chg.op=cs[0].op;chgSave();chUI()}}catch(e){}}
+// beobachtete Ladeleistung (kW) aus den letzten Messpunkten
+function chKW(c){const P=c.pts||[];if(P.length<2)return null;let i=P.length-2;while(i>0&&P.at(-1)[0]-P[i][0]<4*60e3)i--;
+ const a=P[i],b=P.at(-1),h=(b[0]-a[0])/3.6e6;if(h<=0||b[1]<=a[1])return null;return (b[1]-a[1])/100*car.cap/h}
+function chRemainH(soc,to,kw){if(soc>=to)return 0;const st=chg?.kwSt||car.peak;let h=chargeTime(soc/100*car.cap,to/100*car.cap,st);
+ if(kw){const exp=Math.min(st,car.peak*curve(soc))*0.95;h/=Math.max(0.25,Math.min(1.3,kw/exp))}return h}
+function chMon(){if(!chg)return null;const kw=chKW(chg),age=Date.now()-chg.t1;
+ const socNow=Math.min(100,chg.soc1+(kw&&age<40*60e3?kw*Math.min(age,20*60e3)/3.6e6/car.cap*100:0));
+ const tgt=D&&D.at&&D.at.to>socNow?Math.round(D.at.to):socNow<80?80:100;
+ return{socNow,kw,tgt,h:chRemainH(socNow,tgt,kw),h100:tgt<100?chRemainH(socNow,100,kw):null,age,mins:(chg.t1-chg.t0)/60e3,kwh:Math.max(0,chg.soc1-chg.soc0)/100*car.cap}}
+function chMonHtml(sub='sub'){const m=chMon();if(!m)return '';
+ return `<div class="tiles"><div class="tile"><div class="k">Ladestand</div><div class="v">${Math.round(m.socNow)} %</div><div class="s">gemeldet ${n1(chg.soc1)} % · ${fmtT(new Date(chg.t1))}</div></div>
+  <div class="tile"><div class="k">Leistung</div><div class="v">${m.kw?Math.round(m.kw)+' kW':'–'}</div><div class="s">${m.kw?'aus den letzten Werten':'noch zu wenig Werte'}${chg.kwSt?' · Säule '+Math.round(chg.kwSt)+' kW':''}</div></div>
+  <div class="tile"><div class="k">bis ${m.tgt} %</div><div class="v">${m.h>0?fmtH(m.h):'erreicht'}</div><div class="s">${m.h>0?'fertig ca. '+fmtT(new Date(Date.now()+m.h*3600e3)):''}${m.h100?' · 100 % in '+fmtH(m.h100):''}</div></div>
+  <div class="tile"><div class="k">Bisher</div><div class="v">${n1(m.kwh)} kWh</div><div class="s">seit ${fmtT(new Date(chg.t0))}${chg.name?' · '+esc(chg.name):''}</div></div></div>`}
+function chMonLine(){const m=chMon();if(!m)return '';return `⚡ Lädt: jetzt ca. ${Math.round(m.socNow)} %${m.kw?' · '+Math.round(m.kw)+' kW':''} · bis ${m.tgt} % ${m.h>0?'noch ca. '+fmtH(m.h):'erreicht'}`}
+async function chEnd(why){const c=chg;chg=null;chgSave();chUI();if(!c)return;const dsoc=c.soc1-c.soc0;if(dsoc<1)return;
+ let kwhB=dsoc/100*car.cap;if(c.kwh0!=null&&c.kwh1!=null){const k=c.kwh1-c.kwh0;if(k>kwhB*0.6&&k<kwhB*1.4)kwhB=k}
+ const h=Math.max(1/60,(c.t1-c.t0)/3.6e6),kw=kwhB/h,prov=c.prov||(kw<=22?'home':'Andere'),k=prov==='home'?'home':PK(prov);
+ const billed=kwhB/(1-price.loss/100),blk=k!=='home'&&price[k+'Min']>0?Math.max(0,h*60-price[k+'After'])*price[k+'Min']:0,eurV=(billed*(price[k]??price.other)+blk)/100;
+ const z=new Date(c.t0),rec={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),t0:c.t0,t1:c.t1,soc0:+c.soc0.toFixed(1),soc1:+c.soc1.toFixed(1),kwh:+kwhB.toFixed(1),billed:+billed.toFixed(1),kw:Math.round(kw),prov,name:c.name||(prov==='home'?'Zuhause / AC':''),eur:+eurV.toFixed(2),auto:true};
+ charges.unshift(rec);save('g9.charges',charges);renderCharges();renderStats();
+ atMsg(`Ladevorgang gespeichert: ${n1(rec.soc0)} → ${n1(rec.soc1)} %, ${n1(rec.kwh)} kWh, Ø ${rec.kw} kW, ca. ${eur(rec.eur)}.`)}
+const provTxt=p=>p==='home'?'Zuhause / AC':p;
+function renderCharges(){const el=$('#charges');if(!el)return;
+ el.innerHTML=charges.length?`<tr><th>Datum</th><th>Ort</th><th class="n">Ladestand</th><th class="n">kWh</th><th class="n">Ø kW</th><th class="n">Kosten</th><th></th></tr>`+
+  charges.map((c,i)=>`<tr><td>${esc(c.date)}<br><span class="sub">${fmtT(new Date(c.t0))}–${fmtT(new Date(c.t1))}</span></td><td>${esc(c.name||provTxt(c.prov))}<br><span class="sub">${esc(provTxt(c.prov))}</span></td><td class="n">${n0(c.soc0)} → ${n0(c.soc1)} %</td><td class="n">${n1(c.kwh)}</td><td class="n">${c.kw}</td><td class="n">${eur(c.eur)}</td><td><button class="btn sec small" type="button" data-cdel="${i}">Löschen</button></td></tr>`).join('')
+  :'<tr><td class="empty">Noch keine Ladevorgänge erfasst.</td></tr>';
+ $$('[data-cdel]').forEach(b=>b.onclick=()=>{charges.splice(+b.dataset.cdel,1);save('g9.charges',charges);renderCharges();renderStats()})}
+function chUI(){const c=$('#chmon-card');if(c){c.hidden=!chg;if(chg)$('#chmon').innerHTML=chMonHtml()}if(D)dvDraw()}
+/* ---------- Statistik ---------- */
+let stR='today';
+function stRange(k){const d=new Date();d.setHours(0,0,0,0);let a=new Date(d),b=new Date(d);b.setDate(b.getDate()+1);
+ if(k==='yday'){a.setDate(a.getDate()-1);b=new Date(d)}else if(k==='week'){a.setDate(a.getDate()-(d.getDay()+6)%7);b=new Date(a);b.setDate(a.getDate()+7)}
+ else if(k==='month'){a.setDate(1);b=new Date(a);b.setMonth(a.getMonth()+1)}else if(k==='year'){a.setMonth(0,1);b=new Date(a);b.setFullYear(a.getFullYear()+1)}return[a,b]}
+function renderStats(){const el=$('#stats');if(!el)return;const[a,b]=stRange(stR),inR=t=>t>=a&&t<b;
+ const T=trips.filter(t=>inR(new Date(t.date+'T12:00').getTime())),C=charges.filter(c=>inR(c.t0));
+ const km=T.reduce((x,t)=>x+(+t.km||0),0),kwh=T.reduce((x,t)=>x+(+t.kwh||0),0),ckwh=C.reduce((x,c)=>x+c.kwh,0),ceur=C.reduce((x,c)=>x+c.eur,0);
+ const est=kwh/(1-price.loss/100)*price.enbw/100,lbl=stR==='today'||stR==='yday'?a.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}):`${a.toLocaleDateString('de-DE')} – ${new Date(b-864e5).toLocaleDateString('de-DE')}`;
+ el.innerHTML=`<p class="note" style="margin-top:0">${esc(lbl)}</p><div class="tiles">
+  <div class="tile"><div class="k">Strecke</div><div class="v">${n0(km)} km</div><div class="s">${T.length} Fahrt${T.length===1?'':'en'}</div></div>
+  <div class="tile"><div class="k">Verbraucht</div><div class="v">${n1(kwh)} kWh</div><div class="s">aus dem Akku</div></div>
+  <div class="tile"><div class="k">Ø Verbrauch</div><div class="v">${km>0?n1(kwh/km*100):'–'}</div><div class="s">kWh/100 km</div></div>
+  <div class="tile"><div class="k">Geladen</div><div class="v">${n1(ckwh)} kWh</div><div class="s">${C.length} ${C.length===1?'Ladevorgang':'Ladevorgänge'}</div></div>
+  <div class="tile"><div class="k">Ladekosten</div><div class="v">${eur(ceur)}</div><div class="s">${C.length?'erfasste Ladevorgänge':'keine erfasst'}</div></div>
+  <div class="tile"><div class="k">Fahrstrom</div><div class="v">${eur(est)}</div><div class="s">${km>0?n1(est/km*100)+' ct/km · ':''}zum EnBW-Preis</div></div></div>
+  ${!T.length&&!C.length?'<p class="note">In diesem Zeitraum ist noch nichts erfasst.</p>':''}`}
+$$('#st-seg button').forEach(b=>b.onclick=()=>{stR=b.dataset.r;$$('#st-seg button').forEach(x=>x.classList.toggle('on',x===b));renderStats()});
 function atMsg(t){try{localStorage.setItem('g9.atmsg',JSON.stringify({t:Date.now(),m:t}))}catch(e){}atUI()}
 function atLine(){if(!autoOn())return '';
  if(gtrip)return `● Fahrt wird erfasst (GPS) seit ${fmtT(new Date(gtrip.t0))}: ${n1(gtrip.km)} km${gtrip.soc0!=null?' · Start '+n1(gtrip.soc0)+' %':''}${gtrip.stopT?' · steht':''}`;
@@ -1809,7 +1905,7 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  if(D.offN>=3)warn.push(D.rerouting?'Abweichung von der Route – neue Route wird berechnet …':'Du bist von der Route abgewichen.');
  let h='';const s=D.at||D.next;
  if(D.at){const a=D.at;h+=`<div class="dv-lbl">Am Ladestopp</div><div class="dv-name">${esc(a.own?a.name:sname(a))}</div>
-   <div class="dv-big">laden auf ${Math.round(a.to)} %</div><div class="dv-line">ca. ${fmtH(a.h)}${soc.src==='auto'?` · jetzt ${Math.round(soc.v)} %${D.abrp?.charging?' · lädt':''}`:''}</div>`}
+   <div class="dv-big">laden auf ${Math.round(a.to)} %</div><div class="dv-line">ca. ${fmtH(a.h)}${soc.src==='auto'?` · jetzt ${Math.round(soc.v)} %${D.abrp?.charging?' · lädt':''}`:''}</div>${chg?`<div class="dv-line" style="color:var(--acc)">${esc(chMonLine())}</div>`:''}`}
  else if(s&&D.nx){const n=D.nx;if(n.arr<P.res)warn.push(`Ladestopp wird knapp: Ankunft mit ${Math.max(0,Math.round(n.arr))} %.`);
   h+=`<div class="dv-lbl">Nächster Ladestopp${D.stops.length>1?` (${D.stops.indexOf(s)+1} von ${D.stops.length})`:''}</div><div class="dv-name"><span class="dot" style="background:${pcol(s.prov)}"></span>${esc(s.own?s.name:sname(s))}</div>
   <div class="dv-big">${n.dk>=10?n0(n.dk):n1(Math.max(0,n.dk))} km</div>
@@ -1866,7 +1962,7 @@ let dvMap=null;
 function navMapInit(){if(!window.L)return;
  if(!dvMap){dvMap=L.map('dv-map',{zoomControl:false,attributionControl:false});$('#dv-attr').textContent=ttKey?'© TomTom':'© OpenStreetMap';
   const url=ttKey?`https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=de-DE`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  L.tileLayer(url,{maxZoom:19,attribution:ttKey?'© TomTom':'© OpenStreetMap'}).addTo(dvMap);if(!ttKey)$('#dv-map').classList.add('osm');
+  L.tileLayer(url,{maxZoom:19,attribution:ttKey?'© TomTom':'© OpenStreetMap'}).on('tileloadstart',()=>{if(ttKey)apiHit('TomTom Kartenkacheln')}).addTo(dvMap);if(!ttKey)$('#dv-map').classList.add('osm');
   const manual=()=>{if(D&&D.follow){D.follow=false;$('#dv-center').hidden=false}};
   dvMap.on('dragstart',manual);dvMap.on('click',e=>dvMapTap(dvLL(e.originalEvent)||e.latlng));const el=$('#dv-map');el.addEventListener('wheel',manual,{passive:true});el.addEventListener('touchstart',e=>{if(e.touches.length>1)manual()},{passive:true})}
  if(D.free)dvMap.setView(D.fix?[D.fix.lat,D.fix.lon]:[51.2,10.4],D.fix?15:6);else dvMap.setView([D.r.rt.geometry.coordinates[0][1],D.r.rt.geometry.coordinates[0][0]],13);setTimeout(()=>dvMap.invalidateSize(),50)}
@@ -1966,6 +2062,7 @@ function dvDrawFree(){
  let h=`<div class="dv-lbl">Freie Fahrt · Akku</div><div class="dv-big">${a?Math.round(a.soc)+' %':'–'}</div>
   <div class="dv-line">${rng!=null?`Reichweite ca. <b>${n0(rng)} km</b> bis ${plan.res??10} %`:abrp.tok?'Ladestand wird geholt …':'Ohne ABRP kein Ladestand'}</div>
   <div class="dv-sub">${a?'vom Auto, '+esc(ago(a.ts))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km</div>${dvBt()}`;
+ if(chg)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(chMonLine())}</div>`;
  {const ln=atLine();if(ln)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(ln)}</div>`;
  else if(abrp.tok&&autoOn())h+='<div class="dv-sub" style="margin-top:10px">Fahrt wird automatisch erfasst, sobald du losfährst (ab 5 km/h).</div>'}
  {const L0=D.chL||[];
@@ -2100,7 +2197,7 @@ $('#app-inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await ins
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 appUI();
 // Sicherung: alles, was gerätübergreifend sinnvoll ist. Gerätesachen (Farben, Kartenmodus, Zoom, Ton) und laufende Aufzeichnungen bleiben am Gerät.
-const BK_DATA=['g9.trips','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip'],BK_KEYS=['g9.tt','g9.abrp'];
+const BK_DATA=['g9.trips','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip'],BK_KEYS=['g9.tt','g9.abrp'];
 $('#bk-save').onclick=async()=>{const data={};for(const k of [...BK_DATA,...($('#bk-keys').checked?BK_KEYS:[])]){const v=localStorage.getItem(k);if(v!=null)data[k]=v}
  const d=new Date(),day=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),name=`g9-sicherung-${day}.json`;
  const blob=new Blob([JSON.stringify({app:'g9-planer',v:1,ts:d.toISOString(),data},null,1)],{type:'application/json'});
@@ -2123,6 +2220,7 @@ $('#bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
  const keys=BK_KEYS.filter(k=>D0[k]);
  if(!confirm(`Sicherung vom ${new Date(j.ts).toLocaleString('de-DE')} einlesen?\n\n• ${add.length} neue Fahrt${add.length===1?'':'en'} (vorhandene bleiben)\n• Favoriten und letzte Ziele werden ergänzt\n• Fahrzeugwerte, Planung und Ladetarife werden übernommen${keys.length?'\n• Zugangsschlüssel werden übernommen':''}`))return;
  save('g9.trips',mt);save('g9.favs',mf);save('g9.recent',mr);
+ {const hv=new Set(charges.map(c=>c.t0)),mc=[...charges,...arr('g9.charges').filter(c=>c&&!hv.has(c.t0))].sort((a,b)=>b.t0-a.t0);save('g9.charges',mc)}
  for(const k of ['g9.car','g9.plan','g9.price','g9.autotrip',...keys])if(D0[k]!=null)localStorage.setItem(k,D0[k]);
  $('#bk-st').textContent=`Eingelesen: ${add.length} neue Fahrten. Die Seite wird neu geladen …`;setTimeout(()=>location.reload(),900)};
 // ---------- Navigation fortsetzen (nach Neustart der App oder Neuladen der Seite) ----------
@@ -2144,6 +2242,56 @@ function navResume(o){
   const done=y=>{clearInterval(tm);b.remove();if(y)navResume(o);else navResClear()};
   const tm=setInterval(()=>{if(--n<=0)done(true);else tk()},1000);$('#res-y').onclick=()=>done(true);$('#res-n').onclick=()=>done(false)}
  else if(o)navResClear()}
+renderCharges();renderStats();chUI();setInterval(()=>{if(chg){chUI();if(abrp.tok&&!(D&&!D.sim))abrpGet().catch(()=>{})}},60e3);
+// ---------- Dienste prüfen ----------
+function cntUI(){const el=$('#cnt');if(!el)return;let o=null;try{o=JSON.parse(localStorage.getItem('g9.cnt'))}catch(e){}
+ const today=o?.c||{},prev=o?.prev?.c||{},keys=[...new Set([...Object.keys(today),...Object.keys(prev)])].sort((a,b)=>(today[b]||0)-(today[a]||0));
+ el.innerHTML=keys.length?`<tr><th>Dienst</th><th class="n">heute</th><th class="n">${o?.prev?esc(new Date(o.prev.d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})):'davor'}</th></tr>`+keys.map(k=>`<tr><td>${esc(k)}</td><td class="n">${today[k]||0}</td><td class="n">${prev[k]||0}</td></tr>`).join('')
+  :'<tr><td class="empty">Heute noch keine Abfragen.</td></tr>'}
+const SVC=[
+ ['TomTom Routen','Routen mit Verkehr',()=>ttKey?getJSON(`https://api.tomtom.com/routing/1/calculateRoute/48.7758,9.1829:48.7800,9.1900/json?key=${encodeURIComponent(ttKey)}&traffic=true`,{},15000).then(j=>j.routes?.length?'Route erhalten':Promise.reject(new Error('keine Route'))):Promise.reject(new Error('kein Schlüssel eingetragen'))],
+ ['TomTom Suche','Ladestationen, Belegung, Ort',()=>ttKey?getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=48.7758&lon=9.1829&radius=2000&categorySet=7309&limit=1`,{},15000).then(j=>(j.results?.length??0)+' Treffer'):Promise.reject(new Error('kein Schlüssel eingetragen'))],
+ ['ABRP','Ladestand und Position vom Auto',()=>abrp.tok?abrpGet().then(d=>`${n1(d.soc)} %${d.ts?' · Stand '+fmtT(d.ts):''}`):Promise.reject(new Error('kein Token eingetragen'))],
+ ['MobiData BW','Ladeparks mit Live-Belegung',()=>getJSON(`${MD}?lat=48.7758&lon=9.1829&radius=2000&limit=1`,{},15000).then(j=>(j.total_count??'?')+' Ladeorte im Umkreis von 2 km')],
+ ['Open-Meteo Wetter','Wetter entlang der Route',()=>omOff()?Promise.reject(new Error('Tageskontingent erschöpft – bis Mitternacht gesperrt, Bright Sky springt ein')):getJSON('https://api.open-meteo.com/v1/forecast?latitude=48.78&longitude=9.18&hourly=temperature_2m&forecast_days=1',{},15000).then(j=>j.hourly?'Vorhersage erhalten':Promise.reject(new Error(j.reason||'keine Daten')))],
+ ['Open-Meteo Höhe','Steigungen',()=>omOff()?Promise.reject(new Error('Tageskontingent erschöpft – OpenTopoData springt ein')):getJSON('https://api.open-meteo.com/v1/elevation?latitude=48.78&longitude=9.18',{},15000).then(j=>j.elevation?Math.round(j.elevation[0])+' m':Promise.reject(new Error(j.reason||'keine Daten')))],
+ ['Bright Sky (DWD)','Ersatz für das Wetter',()=>getJSON('https://api.brightsky.dev/current_weather?lat=48.78&lon=9.18',{},15000).then(j=>j.weather?n1(j.weather.temperature)+' °C in Stuttgart':Promise.reject(new Error('keine Daten')))],
+ ['OpenTopoData','Ersatz für die Höhen',()=>getJSON('https://api.opentopodata.org/v1/eudem25m?locations=48.78,9.18',{},15000).then(j=>j.results?Math.round(j.results[0].elevation)+' m':Promise.reject(new Error(j.error||'keine Daten')))],
+ ['OSRM','Routen ohne TomTom',()=>getJSON('https://router.project-osrm.org/route/v1/driving/9.1829,48.7758;9.19,48.78?overview=false',{},15000).then(j=>j.code==='Ok'?'Route erhalten':Promise.reject(new Error(j.message||j.code)))],
+ ['Photon','Adresssuche',()=>getJSON('https://photon.komoot.io/api/?q=Stuttgart&limit=1&lang=de',{},15000).then(j=>j.features?.length?'Treffer erhalten':Promise.reject(new Error('keine Treffer')))],
+ ['Overpass (OSM)','Ladestationen ohne TomTom',()=>getJSON('https://overpass-api.de/api/interpreter?data='+encodeURIComponent('[out:json][timeout:10];node(48.775,9.18,48.777,9.185)["amenity"="charging_station"];out 1;'),{},20000).then(j=>j.elements?'antwortet':Promise.reject(new Error('keine Daten')))]];
+$('#svc-go').onclick=async()=>{const el=$('#svc'),b=$('#svc-go');b.disabled=true;
+ el.innerHTML='<tr><th>Dienst</th><th>Status</th><th class="n">Zeit</th><th>Ergebnis</th></tr>'+SVC.map(([n,w],i)=>`<tr><td><b>${esc(n)}</b><br><span class="sub">${esc(w)}</span></td><td id="svc-s${i}">…</td><td class="n" id="svc-t${i}"></td><td id="svc-r${i}"></td></tr>`).join('');
+ await Promise.all(SVC.map(async([n,w,f],i)=>{const t0=performance.now();
+  try{const r=await f();$('#svc-s'+i).innerHTML='<span class="ok">✓ ok</span>';$('#svc-r'+i).textContent=r}
+  catch(e){$('#svc-s'+i).innerHTML='<span class="bad">✗ Fehler</span>';$('#svc-r'+i).textContent=e.message}
+  $('#svc-t'+i).textContent=Math.round(performance.now()-t0)+' ms'}));
+ b.disabled=false;cntUI()};
+cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v==='car')cntUI();if(b.dataset.v==='log'){renderStats();chUI()}}));
+// ---------- Was ist neu / Update-Hinweis ----------
+const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
+const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+const NEWS=[
+ ['2.15','Statistik für heute, gestern, Woche, Monat und Jahr (km, kWh, Kosten, Ø Verbrauch)','Ladevorgänge werden über ABRP erfasst – mit kWh, Ø Leistung und Kosten nach deinem Tarif','Lademonitor mit Restzeit bis 80 % bzw. 100 %','„Dienste prüfen“ und Abfragezähler je Dienst (Einstellungen)','Hinweis, wenn eine neue Version bereitliegt, und diese Liste'],
+ ['2.14','Schnelllader am Ziel (EnBW/Electra, 20 km) mit „＋ Stopp“','„⚡ Laden“ in der Navigation: Schnelllader im Umkreis von 25 km mit Belegung','Kartenansicht ohne Ziel zeigt Schnelllader mit Belegung und warnt bei niedrigem Akku','Routenart Schnellste/Kürzeste/Sparsamste und „Mautstraßen meiden“'],
+ ['2.13','Tipp auf die Verkehrs-Kachel prüft sofort die Verkehrslage','Nächstes Zwischenziel mit Ankunftszeit','Navigation läuft nach einem Neustart der App weiter (20 min)','Kartenpunkt antippen → als Ziel oder Zwischenziel','Akkutemperatur in Ampelfarben'],
+ ['2.12','Installierbar als App (iPhone: Teilen → Zum Home-Bildschirm), startet auch ohne Netz','Datensicherung zum Übertragen zwischen Auto und Handy','Ausweichquellen für Wetter und Höhen, wenn Open-Meteo ausgelastet ist']];
+const newsHtml=L0=>L0.map(([v,...it])=>`<b>v${v}</b><ul>${it.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('');
+$('#news-all').innerHTML=newsHtml(NEWS);
+{let seen=null;try{seen=localStorage.getItem('g9.seenv')}catch(e){}
+ const fresh=NEWS.filter(([v])=>vCmp(v,seen||'2.12.4')>0&&vCmp(v,APP_V)<=0);
+ if(fresh.length){const b=document.createElement('div');b.id='news';b.className='card news';b.setAttribute('role','status');
+  b.innerHTML=`<div style="font:700 20px Barlow,sans-serif;margin-bottom:6px">Neu in v${esc(APP_V)}</div>${newsHtml(fresh)}<div class="actions"><button class="btn" type="button" id="news-ok">Alles klar</button></div>`;
+  $('#v-plan').prepend(b);$('#news-ok').onclick=()=>b.remove()}
+ try{localStorage.setItem('g9.seenv',APP_V)}catch(e){}}
+let updV=null,updT=0;
+async function updCheck(){if(location.protocol==='file:'||Date.now()-updT<10*60e3)return;updT=Date.now();
+ try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/Routenplaner<\/b>\s*<small[^>]*>v([\d.]+)</);
+  if(m&&vCmp(m[1],APP_V)>0){updV=m[1];updUI()}}catch(e){}}
+function updUI(){if(!updV||$('#upd')||(D&&!D.free))return;const b=document.createElement('div');b.id='upd';b.setAttribute('role','status');
+ b.innerHTML=`<div class="t"><b>Neue Version v${esc(updV)} verfügbar</b><br><span class="sub">Neu laden, um sie zu verwenden.</span></div><button class="btn" type="button" id="upd-y">Neu laden</button><button class="btn sec" type="button" id="upd-n">Später</button>`;
+ document.body.appendChild(b);$('#upd-y').onclick=()=>location.reload();$('#upd-n').onclick=()=>{b.remove();updT=Date.now()+50*60e3;updV=null}}
+setTimeout(updCheck,20e3);setInterval(()=>{updCheck();updUI()},5*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
 window.driveStart=driveStart;window.g9nav={refresh:()=>navRefresh(),check:()=>dvChargeCheck(),state:()=>D,map:()=>dvMap};
 }
 </script>

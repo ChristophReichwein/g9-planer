@@ -94,7 +94,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .pickrow{display:flex;gap:6px;margin-top:6px}.pickrow select{flex:1;min-width:0}
 .sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
-.sgrid>.card{max-width:none!important;margin:0!important}
+.scol{display:flex;flex-direction:column;gap:16px;min-width:0}.scol>.card{max-width:none!important;margin:0!important}
 .chip{font:500 13px Barlow,sans-serif;padding:5px 10px;border:1px solid var(--line);border-radius:20px;background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
 .chip:hover{background:var(--acc2)}
 .evs{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;width:100%}
@@ -175,7 +175,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.4</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.4.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -268,19 +268,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </section>
 
 <section class="view" id="v-car">
-<div class="sgrid">
+<div class="sgrid"><div class="scol">
  <div class="card" style="max-width:760px;margin-bottom:14px">
   <h2>Darstellung</h2>
   <label for="theme">Farben</label>
   <select id="theme"><option value="">Automatisch (wie das Gerät)</option><option value="dark">Dunkel – empfohlen im Auto</option><option value="light">Hell</option></select>
   <p class="note">Wird nur für dieses Gerät gespeichert – im Auto also unabhängig vom iPhone.</p>
- </div>
- <div class="card" style="max-width:760px">
-  <h2>XPENG G9 Performance – Modellwerte</h2>
-  <p class="note" style="margin-top:0">Startwerte sind Schätzungen. Passe sie an, wenn du genauere Daten hast; der persönliche Faktor gleicht den Rest aus.</p>
-  <div class="row3" id="carf"></div>
-  <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönlichen Faktor aus „Mein Verbrauch“ verwenden</label></label>
-  <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte zurücksetzen</button></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>Ladetarife</h2>
@@ -290,18 +283,26 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="note" id="pr-st"></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
-  <h2>MobiData BW: Live-Belegung</h2>
-  <p class="note" style="margin-top:0">Offene Daten des Landes Baden-Württemberg für ganz Deutschland, ohne Schlüssel: EnBW, Electra, IONITY, Aral pulse, Tesla und viele mehr. Je Ladepunkt ist bekannt, seit wann er frei, belegt oder gestört ist – daraus schätzt der Planer, wann die nächste Säule frei wird.</p>
-  <div class="actions"><button class="btn sec" id="md-test">Verbindung testen</button></div>
-  <div class="note" id="md-st"></div>
- </div>
- <div class="card" style="max-width:760px;margin-top:16px">
   <h2>TomTom: Live-Verkehr</h2>
   <p class="note" style="margin-top:0">Mit einem kostenlosen Schlüssel von developer.tomtom.com plant die App mit aktuellem Verkehr und findet zusätzliche Ladestationen. Belegung kommt bei Stationen ohne MobiData-Daten ebenfalls von TomTom. Der Schlüssel bleibt nur in diesem Browser gespeichert.</p>
   <label for="ttkey">TomTom API Key</label>
   <input id="ttkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
   <div class="actions"><button class="btn" id="tt-save">Speichern und testen</button><button class="btn sec" id="tt-del">Entfernen</button></div>
   <div class="note" id="tt-st"></div>
+ </div>
+</div><div class="scol">
+ <div class="card" style="max-width:760px">
+  <h2>XPENG G9 Performance – Modellwerte</h2>
+  <p class="note" style="margin-top:0">Startwerte sind Schätzungen. Passe sie an, wenn du genauere Daten hast; der persönliche Faktor gleicht den Rest aus.</p>
+  <div class="row3" id="carf"></div>
+  <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönlichen Faktor aus „Mein Verbrauch“ verwenden</label></label>
+  <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte zurücksetzen</button></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>MobiData BW: Live-Belegung</h2>
+  <p class="note" style="margin-top:0">Offene Daten des Landes Baden-Württemberg für ganz Deutschland, ohne Schlüssel: EnBW, Electra, IONITY, Aral pulse, Tesla und viele mehr. Je Ladepunkt ist bekannt, seit wann er frei, belegt oder gestört ist – daraus schätzt der Planer, wann die nächste Säule frei wird.</p>
+  <div class="actions"><button class="btn sec" id="md-test">Verbindung testen</button></div>
+  <div class="note" id="md-st"></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>ABRP: Ladestand vom Auto</h2>
@@ -313,7 +314,8 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="actions"><button class="btn" id="abrp-save">Speichern und testen</button><button class="btn sec" id="abrp-del">Entfernen</button></div>
   <div class="note" id="abrp-st"></div>
  </div>
-</div>
+
+</div></div>
 </section>
 
 </main>

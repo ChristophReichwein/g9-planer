@@ -175,7 +175,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.5</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.6</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1237,7 +1237,37 @@ const autoOn=()=>localStorage.getItem('g9.autotrip')!=='0';
 let atrip=null;try{atrip=JSON.parse(localStorage.getItem('g9.atrip'))}catch(e){}
 const atSave=()=>{try{atrip?localStorage.setItem('g9.atrip',JSON.stringify(atrip)):localStorage.removeItem('g9.atrip')}catch(e){}};
 let atBusy=false;
-async function tripFeed(d){if(!autoOn()||atBusy||d.odo==null||d.soc==null)return;atBusy=true;
+/* GPS-Erkennung: Karte/Navigation offen -> Tempo > 5 km/h startet, 5 min Stillstand beendet. Ladestand vorher/nachher von ABRP. */
+let lastAbrp=null,gtrip=null,gpend=null;try{gtrip=JSON.parse(localStorage.getItem('g9.gtrip'));gpend=JSON.parse(localStorage.getItem('g9.gpend'))}catch(e){}
+const gSave=()=>{try{for(const[k,v]of[['g9.gtrip',gtrip],['g9.gpend',gpend]])v?localStorage.setItem(k,JSON.stringify(v)):localStorage.removeItem(k)}catch(e){}};
+function gpsTrip(){if(!autoOn()||!abrp.tok||!D||D.sim||!D.fix)return;const f=D.fix,now=Date.now(),p=[f.lon,f.lat],fresh=now-f.t<15000;
+ if(f.t!==D.gpT){if(D.gpP&&f.t>D.gpT){const dt=(f.t-D.gpT)/1000;D.gv=hav(D.gpP,p)/dt*3.6}D.gpP=p;D.gpT=f.t}
+ let v=fresh?(f.v??D.gv??null):0;
+ if(gtrip&&gtrip.last&&fresh&&f.t>gtrip.lt){const d=hav(gtrip.last,p),dt=(f.t-gtrip.lt)/1000;if(v==null)v=dt>0?d/dt*3.6:0;
+  if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250){if(d>3)gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t}}
+ v=v??0;
+ if(!gtrip){if(v<=5||!fresh)return;
+  gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null};atrip=null;atSave();
+  const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh}
+  wxTemp(a&&a.temp!=null?a:{lat:f.lat,lon:f.lon}).then(t=>{if(gtrip&&gtrip.temp0==null){gtrip.temp0=t;gSave()}});
+  abrpGet().catch(()=>{});gSave();atUI();return}
+ if(v>5){gtrip.t1=now;gtrip.stopT=null;gtrip.lat1=f.lat;gtrip.lon1=f.lon}else if(!gtrip.stopT)gtrip.stopT=now;
+ else if(now-gtrip.stopT>5*60e3){gtripEnd('Stillstand');return}
+ if(now-(gtrip.sv||0)>10e3){gtrip.sv=now;gSave();atUI()}}
+function gtripEnd(why){if(!gtrip)return;const g=gtrip;gtrip=null;g.why=why;
+ if(g.km<1){gSave();atUI();return}
+ gpend=g;gSave();atUI();abrpGet().catch(()=>{})}
+function gFeed(d){const ts=d.ts?+d.ts:Date.now();
+ if(gtrip){if(d.charging){gtripEnd('Ladestopp')}
+  else{if(ts<=gtrip.t0&&(gtrip.s0t==null||ts>gtrip.s0t)||gtrip.soc0==null){gtrip.soc0=d.soc;gtrip.s0t=ts}
+   if(ts>gtrip.t0){gtrip.sL=d.soc;gtrip.sLt=ts}if(d.soh!=null)gtrip.soh=d.soh;if(d.temp!=null)gtrip.temp1=d.temp;gSave()}}
+ if(gpend){if(!d.charging&&ts>=gpend.t1-3*60e3&&ts<=gpend.t1+20*60e3){gpend.sL=d.soc;gpend.sLt=ts;gFinal()}
+  else if(d.charging||Date.now()-gpend.t1>30*60e3)gFinal()}}
+async function gFinal(){const g=gpend;if(!g)return;gpend=null;gSave();
+ if(g.soc0==null||g.sLt==null||g.sLt<g.t1-15*60e3){atMsg(`Fahrt ${n1(g.km)} km (GPS) nicht gespeichert – vom Auto kam kein aktueller Ladestand für das Fahrtende.`);return}
+ await tripClose({t0:g.t0,t1:g.t1,odo0:0,odo1:g.km,soc0:g.soc0,soc1:g.sL,mov:g.mov,soh:g.soh,temp0:g.temp0,temp1:g.temp1,lat1:g.lat1,lon1:g.lon1,src:'GPS'},g.why)}
+async function tripFeed(d){lastAbrp=d;if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI();return}
+ if(!autoOn()||atBusy||d.odo==null||d.soc==null)return;atBusy=true;
  try{const t=d.ts?+d.ts:Date.now();let a=atrip;
   if(a&&t<=a.t1)return;
   if(a){const gap=t-a.t1,charged=d.charging||d.soc>a.soc1+0.6||d.odo<a.odo1;
@@ -1251,14 +1281,19 @@ async function tripClose(a,why){const km=a.odo1-a.odo0,dsoc=a.soc0-a.soc1;
  if(per<8||per>60||v<5||v>200){atMsg(`Fahrt ${n1(km)} km verworfen – unplausible Werte (${n1(per)} kWh/100 km, Ø ${n0(v)} km/h).`);return}
  let tE=a.temp1;if(tE==null)tE=await wxTemp({lat:a.lat1,lon:a.lon1});const temps=[a.temp0,tE].filter(x=>x!=null);
  const z=new Date(a.t0),tr={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),km:+km.toFixed(1),kwh:+kwh.toFixed(1),v:Math.round(v),
-  temp:temps.length?Math.round(temps.reduce((x,y)=>x+y)/temps.length):null,note:`automatisch · ${fmtT(z)}–${fmtT(new Date(a.t1))} · ${n1(a.soc0)} → ${n1(a.soc1)} % · Ende: ${why}`,auto:true};
+  temp:temps.length?Math.round(temps.reduce((x,y)=>x+y)/temps.length):null,note:`automatisch${a.src?' ('+a.src+')':''} · ${fmtT(z)}–${fmtT(new Date(a.t1))} · ${n1(a.soc0)} → ${n1(a.soc1)} % · Ende: ${why}`,auto:true};
  trips.unshift(tr);save('g9.trips',trips);renderTrips();
  atMsg(`Fahrt automatisch gespeichert: ${n1(km)} km, ${n1(per)} kWh/100 km, Ø ${Math.round(v)} km/h.`)}
 function atMsg(t){try{localStorage.setItem('g9.atmsg',JSON.stringify({t:Date.now(),m:t}))}catch(e){}atUI()}
-function atUI(){const ind=$('#at-ind');if(ind)ind.hidden=!(autoOn()&&atrip&&atrip.odo1>atrip.odo0+0.5);const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
+function atLine(){if(!autoOn())return '';
+ if(gtrip)return `● Fahrt wird erfasst (GPS) seit ${fmtT(new Date(gtrip.t0))}: ${n1(gtrip.km)} km${gtrip.soc0!=null?' · Start '+n1(gtrip.soc0)+' %':''}${gtrip.stopT?' · steht':''}`;
+ if(gpend)return `Fahrt beendet (${n1(gpend.km)} km) – warte auf aktuellen Ladestand vom Auto …`;
+ if(atrip&&atrip.odo1>atrip.odo0+0.5)return `● Fahrt wird erfasst seit ${fmtT(new Date(atrip.t0))}: ${n1(atrip.odo1-atrip.odo0)} km, ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %`;return ''}
+function atUI(){const ind=$('#at-ind'),ln=atLine();if(ind){ind.hidden=!/●/.test(ln);}const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
+ if(autoOn()&&ln){h=esc(ln)}else
  if(!autoOn())h='Aus – Fahrten nur von Hand.';
- else if(atrip&&atrip.odo1>atrip.odo0+0.5)h=`Fahrt läuft seit ${fmtT(new Date(atrip.t0))}: ${n1(atrip.odo1-atrip.odo0)} km, ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %.`;
- else h='Bereit – sobald das Auto fährt und der Planer offen ist (mit oder ohne Navigation), wird die Fahrt mitgeschrieben und am Ende (Laden oder Pause über 20 min) gespeichert.';
+ else h='Bereit. Mit offener Karte oder Navigation startet die Aufzeichnung ab 5 km/h (GPS) und endet nach 5 min Stillstand oder beim Laden. Ist nur die Seite offen, zählt der Kilometerstand vom Auto (Ende bei Laden oder 20 min ohne neue Daten).';
+ if(lastAbrp)h+=`<br>Letzte Daten vom Auto: Stand ${lastAbrp.ts?fmtT(lastAbrp.ts):'?'} · ${n1(lastAbrp.soc)} %${lastAbrp.odo!=null?' · '+fmtKm(lastAbrp.odo):''}`;
  try{const m=JSON.parse(localStorage.getItem('g9.atmsg'));if(m&&Date.now()-m.t<7*864e5)h+=`<br>Zuletzt (${new Date(m.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}): ${esc(m.m)}`}catch(e){}
  el.innerHTML=h}
 async function wxTemp(d){if(d.temp!=null)return d.temp;if(d.lat==null||d.lon==null)return null;
@@ -1284,7 +1319,7 @@ $('#abrptok').value=abrp.tok;$('#abrpkey').value=abrp.key;abrpUI();
 $('#socabrp').onclick=()=>abrpFill(true);
 $('#tr-auto').onchange=e=>{localStorage.setItem('g9.autotrip',e.target.checked?'1':'0');if(!e.target.checked){atrip=null;atSave()}atUI()};
 // außerhalb der Navigation alle 2 min Messpunkt holen (Navigation fragt selbst alle 90 s)
-setInterval(()=>{if(abrp.tok&&autoOn()&&!(D&&!D.sim))abrpGet().catch(()=>{})},90e3);
+setInterval(()=>{if(gtrip&&!D&&Date.now()-gtrip.t1>10*60e3)gtripEnd('Karte geschlossen');if(gpend&&Date.now()-gpend.t1>30*60e3)gFinal();if(abrp.tok&&autoOn()&&!(D&&!D.sim))abrpGet().catch(()=>{})},90e3);
 setTimeout(()=>{if(abrp.tok&&autoOn())abrpGet().catch(()=>{})},3000);
 $('#carpos').onclick=()=>{if(carLoc){pick.from=carLoc;$('#from').value=carLoc.t}};
 $('#abrp-del').onclick=()=>{abrp={tok:'',key:''};$('#abrptok').value='';$('#abrpkey').value='';try{localStorage.removeItem('g9.abrp')}catch(e){}abrpUI();$('#abrp-st').textContent='Entfernt.'};
@@ -1520,6 +1555,7 @@ async function dvAlts(){const s=D.next;if(!s)return;const box=$('#dv-alts');box.
 function dvTick(pos){if(!D)return;
  if(pos){const c=pos.coords;D.fix={lat:c.latitude,lon:c.longitude,acc:c.accuracy??10,v:c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:null,hd:c.heading!=null&&!isNaN(c.heading)?c.heading:null,t:Date.now()}}
  if(!D.fix)return;
+ gpsTrip();
  if(D.free){if(D.fix.hd!=null&&(D.fix.v??0)>8)D.hd=D.fix.hd;dvFreeGeo();dvDraw();navFollow();return}
  if(D.N){const p=navProj(D.fix.lon,D.fix.lat);
   const tol=Math.max(45,Math.min(150,(D.fix.acc||10)*1.5));
@@ -1696,8 +1732,8 @@ function dvDrawFree(){
  let h=`<div class="dv-lbl">Freie Fahrt · Akku</div><div class="dv-big">${a?Math.round(a.soc)+' %':'–'}</div>
   <div class="dv-line">${rng!=null?`Reichweite ca. <b>${n0(rng)} km</b> bis ${plan.res??10} %`:abrp.tok?'Ladestand wird geholt …':'Ohne ABRP kein Ladestand'}</div>
   <div class="dv-sub">${a?'vom Auto, '+esc(ago(a.ts))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km</div>`;
- if(typeof atrip!=='undefined'&&atrip&&atrip.odo1>atrip.odo0+0.5)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">● Fahrt wird erfasst: ${n1(atrip.odo1-atrip.odo0)} km · ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %</div>`;
- else if(abrp.tok&&autoOn())h+='<div class="dv-sub" style="margin-top:10px">Fahrt wird automatisch erfasst, sobald sich der Kilometerstand bewegt.</div>';
+ {const ln=atLine();if(ln)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(ln)}</div>`;
+ else if(abrp.tok&&autoOn())h+='<div class="dv-sub" style="margin-top:10px">Fahrt wird automatisch erfasst, sobald du losfährst (ab 5 km/h).</div>'}
  $('#dv-main').innerHTML=h;
  const v=D.fix?.v,lim=D.lim;
  $('#dv-side').innerHTML=`<div class="dv-row"><div class="dv-box"><div class="dv-lbl">Tempo</div><div class="dv-mid" style="color:${lim&&v>lim+5?'var(--warn)':'inherit'}">${v!=null?Math.round(v):'–'} <small>km/h</small></div></div>
@@ -1747,7 +1783,7 @@ function navSim(){let m=0,wait=0;const N=D.N;if(!N)return;
   if(le!=null&&le<N.cm.at(-1)-1){nm=le;wait=6}m=nm;
   const i=Math.max(0,N.cm.findIndex(c=>c>=m)),p=N.co[i];
   D.fix={lat:p[1],lon:p[0],acc:5,v:wait?0:v*3.6,hd:null,t:Date.now()};dvTick(null)},1000))}
-function driveStop(keep){if(!D)return;dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
+function driveStop(keep){if(!D)return;if(!keep&&gtrip)gtripEnd('Karte beendet');dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
  try{speechSynthesis.cancel()}catch(e){}if(D.lay)D.lay.remove();if(D.me)D.me.remove();D=null;if(!keep){$('#drive').hidden=true;document.body.style.overflow=''}}
 async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvSocNow().v);
  const p=[D.fix.lon,D.fix.lat];

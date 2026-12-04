@@ -106,11 +106,35 @@ details.alt-d{margin-top:6px}details.alt-d summary{cursor:pointer;color:var(--ac
 @media(max-width:600px){.trow{grid-template-columns:1fr 1fr 1fr}.trow b{grid-column:1/-1;padding:8px 0 0}}
 footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:12px;color:var(--mut)}
 @media(max-width:600px){.bars .b{grid-template-columns:110px 1fr 64px}.row3{grid-template-columns:1fr 1fr}}
+/* Fahrmodus */
+#drive{color-scheme:dark;position:fixed;inset:0;z-index:5000;background:#0d1114;color:#e8ecef;display:flex;flex-direction:column;font-family:Barlow,system-ui,sans-serif;overflow:auto}
+#drive[hidden]{display:none}
+#drive header{background:#14181d;padding:10px 18px;gap:10px}
+#drive .btn{min-height:52px;font-size:19px}
+.dv-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}
+#dv-clock{font:700 30px 'Barlow Semi Condensed',Barlow,sans-serif}
+#dv-gps{color:#93a0ab;font-size:17px;margin-right:auto}
+#dv-warn{background:#4a1d12;color:#ffb59e;font:600 22px Barlow,sans-serif;padding:10px 18px}
+#dv-warn[hidden]{display:none}
+.dv-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:16px;padding:16px 18px;flex:1}
+@media (max-width:760px){.dv-wrap{grid-template-columns:1fr}}
+#dv-main{background:#181d23;border:1px solid #2a323b;border-radius:16px;padding:18px 22px}
+#dv-side{display:grid;gap:12px;align-content:start}
+.dv-box{background:#181d23;border:1px solid #2a323b;border-radius:14px;padding:12px 16px}
+.dv-lbl{color:#93a0ab;font-size:17px;text-transform:uppercase;letter-spacing:.5px}
+.dv-name{font:700 34px/1.15 'Barlow Semi Condensed',Barlow,sans-serif;margin:4px 0}
+.dv-big{font:700 96px/1 'Barlow Semi Condensed',Barlow,sans-serif;color:#2cc7c0;margin:10px 0 6px}
+.dv-mid{font:700 44px/1.05 'Barlow Semi Condensed',Barlow,sans-serif}.dv-mid small{font-size:20px;color:#93a0ab}
+.dv-line{font-size:25px;margin:4px 0}
+.dv-av{font:700 32px Barlow,sans-serif;margin-top:12px}
+.dv-sub{color:#93a0ab;font-size:18px}
+.dv-alt{border-top:1px dashed #2a323b;padding:8px 0;font-size:20px}
+#drive .dot{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:10px;vertical-align:middle}
 </style>
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.7</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.8</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -242,6 +266,13 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 
 </main>
 <footer>Ladesäulen- und Belegungsdaten: MobiData BW / OCPDB (u. a. EnBW AG, Eco-Movement, Bundesnetzagentur; CC BY 4.0). Karte, Adressen und Ladestationen: © OpenStreetMap-Mitwirkende. Wetter und Höhe: Open-Meteo. Verkehr: TomTom.</footer>
+<div id="drive" hidden role="dialog" aria-label="Fahrmodus">
+ <header><div class="dv-top"><span id="dv-clock"></span><span id="dv-gps"></span>
+  <button class="btn sec" type="button" id="dv-mute">🔊 Ton an</button><button class="btn sec" type="button" id="dv-rep">Ansage wiederholen</button>
+  <button class="btn sec" type="button" id="dv-replan">Ab hier neu planen</button><button class="btn" type="button" id="dv-end">Beenden</button></div></header>
+ <div id="dv-warn" hidden></div>
+ <div class="dv-wrap"><div id="dv-main"></div><div id="dv-side"></div></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -778,7 +809,8 @@ $('#go').onclick=async()=>{
   const okR=R.filter(r=>r.ok);sel=(okR.length?okR:R).reduce((a,b)=>b.total<a.total?b:a).idx;
   addRecent(pick.to);
   status(`Fertig: ${st.length} Schnelllader entlang der Strecken (${mdN?mdN+' mit Live-Belegung von MobiData BW, ':''}weitere aus ${stSrc}).`+(rts[0].src==='tomtom'?' Fahrzeiten inkl. aktuellem Verkehr (TomTom).':''));render();
- }catch(e){status(e.message||String(e),1)}finally{$('#go').disabled=false}
+  if(window.driveResume){const m=window.driveResume;window.driveResume=null;driveStart(m==='gps'?false:m)}
+ }catch(e){status(e.message||String(e),1)}finally{$('#go').disabled=false;if(window.driveResume){window.driveResume=null;$('#drive').hidden=true;document.body.style.overflow=''}}
 };
 
 /* ---------- Darstellung ---------- */
@@ -833,7 +865,7 @@ function render(){
   <div class="card"><h2>Ladestand entlang der Strecke</h2><div class="fig"><svg id="chart"></svg></div>
    <div class="actions"><a class="btn" href="${gUrl}">Mit Stopps in Google Maps öffnen (inkl. Verkehr)</a></div></div>
   <div class="two">
-   <div class="card"><h2>Fahrplan</h2><ul class="tl">${tl}</ul></div>
+   <div class="card"><h2>Fahrplan</h2><div class="actions" style="margin-bottom:10px"><button class="btn" type="button" id="drive-go">🚗 Fahrmodus starten</button><button class="btn sec small" type="button" id="drive-sim" title="Fährt die Route im Zeitraffer ab – zum Ausprobieren">Probefahrt</button></div><ul class="tl">${tl}</ul></div>
    <div class="card"><h2>Wohin die Energie geht</h2><div class="bars">${bars}</div>
     <p class="note">Gesamt ${n1(r.E)} kWh für ${n0(r.dist)} km (${n1(r.E/r.dist*100)} kWh/100 km). Ø Tempo ${n0(r.dist/r.drive)} km/h, max. ${plan.vmax} km/h.</p>
     <p class="note">Strom für die ganze Fahrt ≈ ${eur(r.E/(1-price.loss/100)*price.enbw/100)} zum EnBW-Preis (${n1(r.E/(1-price.loss/100)*price.enbw/r.dist)} ct/km). An den Ladestopps nachgeladen: ${n1(r.stops.reduce((a,s)=>a+s.cost.kwh,0))} kWh für ${eur(r.cost)}.</p>
@@ -846,6 +878,7 @@ function render(){
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
  drawChart(r);drawMap(r);
  fillAvail(r,++rtok);jamGeo(r,rtok);
+ $('#drive-go').onclick=()=>driveStart(false);$('#drive-sim').onclick=()=>driveStart(60);
 }
 let rtok=0;
 const minsAgo=d=>d?Math.max(0,Math.round((Date.now()-d)/60000)):null;
@@ -1129,6 +1162,142 @@ $('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.
   if(sm)out.push('<span style="font-size:12px;word-break:break-all">Beispiel: '+esc(JSON.stringify({keys:Object.keys(sm),poi:sm.poi&&{name:sm.poi.name,brands:sm.poi.brands,cat:sm.poi.categories},park:sm.chargingPark?Object.keys(sm.chargingPark):null,conn:sm.chargingPark?.connectors?.slice(0,2),ds:sm.dataSources}).slice(0,600))+'</span>')}
  catch(e){out.push('✗ Suche entlang der Route: '+esc(e.message))}
  ttSt(out.join('<br>'))};
+/* ================= Fahrmodus =================
+   Läuft während der Fahrt per GPS mit: nächster Ladestopp, Live-Belegung, Ladestand (ABRP),
+   Stau, Vorwärmen – mit Sprachansagen. Keine Abbiegehinweise (dafür die Navigation des Autos). */
+let D=null;
+const dvMuteKey='g9.mute';
+function dvSay(t,prio){if(!D||D.mute||!('speechSynthesis' in window))return;
+ try{const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;u.rate=1;
+  if(prio)speechSynthesis.cancel();speechSynthesis.speak(u);D.last=t}catch(e){}}
+const dvOnce=(k,t,prio)=>{if(!D.said.has(k)){D.said.add(k);dvSay(t,prio)}};
+const sayKm=km=>km>=10?Math.round(km)+' Kilometern':km>=1?String(Math.round(km*2)/2).replace('.',',')+' Kilometern':Math.round(km*10)*100+' Metern';
+const short=s=>s.own?s.name.split(',')[0]:(s.prov!=='Andere'?s.prov+' ':'')+(s.town||sname(s));
+function dvPrep(r){
+ const co=r.rt.geometry.coordinates,cm=[0];for(let i=1;i<co.length;i++)cm.push(cm[i-1]+hav(co[i-1],co[i]));
+ return{r,co,cm,P:r.P,stops:[...r.stops].sort((a,b)=>a.km-b.km),dist:r.dist}}
+function dvProj(lon,lat){const{co,cm}=D,ky=111320,kx=111320*Math.cos(lat*rad);
+ const scan=(a,b)=>{let best={d:1e12,j:0,t:0};for(let j=Math.max(0,a);j<Math.min(co.length-1,b);j++){
+   const ax=(co[j][0]-lon)*kx,ay=(co[j][1]-lat)*ky,dx=(co[j+1][0]-co[j][0])*kx,dy=(co[j+1][1]-co[j][1])*ky,L=dx*dx+dy*dy;
+   const t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0,px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;if(d<best.d)best={d,j,t}}return best};
+ let b=D.j!=null?scan(D.j-40,D.j+800):null;if(!b||b.d>500*500)b=scan(0,co.length);
+ D.j=b.j;return{km:(cm[b.j]+b.t*(cm[b.j+1]-cm[b.j]))/1000,off:Math.sqrt(b.d)}}
+function dvAt(km,f){const C=D.r.C;const i=C.findIndex(c=>c.km1>=km);if(i<0)return C.at(-1)[f==='e'?'cum':'tEnd'];
+ const c=C[i],fr=Math.max(0,Math.min(1,(km-c.km0)/Math.max(c.km1-c.km0,1e-6)));
+ return f==='e'?(c.cum-c.e)+fr*c.e:(c.tEnd-c.t)+fr*c.t}
+const dvE=(a,b)=>Math.max(0,dvAt(b,'e')-dvAt(a,'e'))/car.cap*100; // Prozent zwischen km a und b
+function dvPlanSoc(km){let soc=D.P.soc0,k0=0;for(const s of D.stops){if(s.km>km)break;soc=soc-dvE(k0,s.km);soc=Math.max(soc,s.to);k0=s.km}return soc-dvE(k0,km)}
+function dvSocNow(){const a=D.abrp;if(a&&a.km!=null&&Date.now()-a.t<20*60e3){
+  const at=D.stops.find(s=>s.km>a.km-0.5&&s.km<D.km+0.5&&Math.abs(s.km-D.km)<0.8); // am Lader: Wert direkt nehmen
+  return{v:at?a.soc:a.soc-dvE(a.km,D.km),src:'auto',age:a.ts}}
+ return{v:dvPlanSoc(D.km),src:'plan'}}
+async function dvAbrp(){if(!abrp.tok||!D||D.sim)return;try{const d=await abrpGet();if(!D)return;D.abrp={soc:d.soc,ts:d.ts,t:Date.now(),km:D.km,charging:d.charging};dvDraw()}catch(e){}}
+async function dvAvail(){const s=D&&D.next;if(!s||s.own)return;try{const v=await avail(s,D.P.minkw);if(D&&D.next===s){D.av={id:s.id,v,t:Date.now()};dvDraw()}}catch(e){}}
+async function dvAlts(){const s=D.next;if(!s)return;const box=$('#dv-alts');box.innerHTML='<div class="dv-sub">Suche Ausweichlader …</div>';
+ const soc=dvSocNow().v,P=D.P,allowed=x=>(P.enbw&&x.prov==='EnBW')||(P.electra&&x.prov==='Electra')||(P.other&&x.prov==='Andere');
+ const list=D.r.S.filter(x=>x.id!==s.id&&allowed(x)&&(x.kw==null||x.kw>=P.minkw)).map(x=>({x,km:D.r.C[x.ci].km1}))
+  .filter(o=>o.km>D.km+2&&soc-dvE(D.km,o.km)>=P.res).sort((a,b)=>Math.abs(a.km-s.km)-Math.abs(b.km-s.km)).slice(0,4);
+ if(!list.length){box.innerHTML='<div class="dv-sub">Kein anderer passender Lader in Reichweite.</div>';return}
+ const rows=await Promise.all(list.map(async o=>{let v=null;try{v=await avail(o.x,P.minkw)}catch(e){}
+  return `<div class="dv-alt"><b>${esc(sname(o.x))}</b> <span class="dv-sub">${n0(o.km-D.km)} km · ${o.x.kw?Math.round(o.x.kw)+' kW':''} · Ankunft ca. ${Math.round(soc-dvE(D.km,o.km))} %</span><br>
+   ${v&&v.total?`<span style="color:${v.free>=Math.max(1,P.minfree)?'var(--acc)':'var(--warn)'}">${v.free} von ${v.total} frei</span>`:'<span class="dv-sub">Belegung unbekannt</span>'}${o.x.addr?` <span class="dv-sub">· ${esc(o.x.addr)}</span>`:''}</div>`}));
+ if(D)box.innerHTML=rows.join('')+'<div class="dv-sub" style="margin-top:6px">„Ab hier neu planen“ meidet volle Lader automatisch.</div>'}
+function dvTick(pos){if(!D)return;const c=pos.coords;D.fix={lat:c.latitude,lon:c.longitude,acc:c.accuracy,v:c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:null,t:Date.now()};
+ const p=dvProj(c.longitude,c.latitude);
+ if(p.off>400&&c.accuracy<150){D.offN=(D.offN||0)+1}else D.offN=0;
+ if(p.off<=400||D.km==null)D.km=Math.max(p.km,D.km!=null&&p.km<D.km-1&&p.km>D.km-3?D.km:p.km);
+ dvLogic();dvDraw()}
+function dvLogic(){const km=D.km,P=D.P;
+ const next=D.stops.find(s=>s.km>km+0.3)||null,atStop=D.stops.find(s=>Math.abs(s.km-km)<=0.3&&(D.fix?.v??0)<8);
+ if(next!==D.next){D.next=next;D.av=null;dvAvail()}
+ D.at=atStop||null;
+ const soc=dvSocNow(),rest=D.dist-km;
+ // Ankunft am Ziel
+ let s2=soc.v,k0=km,tH=0;for(const s of D.stops.filter(s=>s.km>km+0.3)){s2-=dvE(k0,s.km);s2=Math.max(s2,s.to);tH+=s.own?Math.max(s.h,(s.stay||0)/60):s.h;k0=s.km}
+ s2-=dvE(k0,D.dist);
+ D.dest={soc:s2,eta:new Date(Date.now()+(dvAt(D.dist,'t')-dvAt(km,'t'))*1000+tH*3600e3)};
+ if(atStop){dvOnce('at'+atStop.id,`Ladestopp ${short(atStop)} erreicht. Laden auf ${Math.round(atStop.to)} Prozent, etwa ${Math.max(1,Math.round(atStop.h*60))} Minuten.`,1);return}
+ if(rest<1.5)dvOnce('dest',`Ziel bald erreicht. Ankunft mit etwa ${Math.round(s2)} Prozent.`);
+ if(next){const dk=next.km-km,arr=soc.v-dvE(km,next.km),etaMin=(dvAt(next.km,'t')-dvAt(km,'t'))/60;
+  D.nx={dk,arr,eta:new Date(Date.now()+etaMin*60e3),etaMin};
+  const av=D.av&&D.av.id===next.id?D.av.v:null,avT=av&&av.total?` ${av.free} von ${av.total} Ladepunkten frei.`:'';
+  for(const th of[50,20,5,1])if(dk<=th&&dk>th*0.6)dvOnce(next.id+'d'+th,`In ${sayKm(dk)}: Ladestopp ${short(next)}.${avT} Ankunft mit etwa ${Math.round(arr)} Prozent.`);
+  if(next.T<=15&&next.h>0.05&&etaMin<=27&&etaMin>5)dvOnce(next.id+'pre',`Akku jetzt vorwärmen. Ladestopp in ${Math.round(etaMin)} Minuten.`);
+  if(arr<P.res)dvOnce(next.id+'low'+Math.floor(arr/3),`Achtung: Der Ladestopp ${short(next)} wird knapp, Ankunft mit nur ${Math.max(0,Math.round(arr))} Prozent. Langsamer fahren oder ab hier neu planen.`,1);
+  if(av&&av.total&&av.free<Math.max(1,P.minfree)&&etaMin<=75)dvOnce(next.id+'full'+av.free,`Hinweis: Am Ladestopp ${short(next)} ist gerade ${av.free===0?'kein Ladepunkt':'nur '+av.free+' Ladepunkt'} frei. Ausweichlader werden angezeigt.`);
+ }else D.nx=null;
+ if(soc.src==='auto'){const dev=soc.v-dvPlanSoc(km);if(dev<-4)dvOnce('dev'+Math.floor(dev/4),`Der Verbrauch liegt über dem Plan: ${Math.round(-dev)} Prozent weniger Ladestand als erwartet.`)}
+ const jam=(D.r.rt.jams||[]).find(j=>j.km+j.len>km&&j.km-km<=30);
+ if(jam){const d=jam.km-km,w=jam.where?.road?' auf der '+jam.where.road:'';
+  if(d>3)dvOnce('jam'+jam.km,`Achtung, in ${sayKm(d)}${w} ${JAMN[jam.cat]||'Verkehrsbehinderung'}, etwa ${Math.max(1,Math.round(jam.delay/60))} Minuten Verzögerung.`);
+  else if(d>0)dvOnce('jamn'+jam.km,`${JAMN[jam.cat]||'Behinderung'} in ${sayKm(d)}.`)}
+ if(D.offN>=3)dvOnce('off'+Math.floor(km/20),'Du bist von der geplanten Route abgewichen. Bei Bedarf ab hier neu planen.')}
+function dvDraw(){if(!D)return;const km=D.km,P=D.P;
+ const soc=dvSocNow();
+ $('#dv-clock').textContent=fmtT(new Date());
+ $('#dv-gps').innerHTML=D.sim?'<span style="color:var(--warn)">Probefahrt (simuliert)</span>':!D.fix?'Warte auf GPS …':Date.now()-D.fix.t>15000?'<span style="color:var(--warn)">GPS-Signal fehlt</span>':`GPS ±${Math.round(D.fix.acc)} m`;
+ if(km==null){$('#dv-main').innerHTML='<div class="dv-big" style="font-size:40px">Warte auf GPS-Position …</div>';return}
+ const warn=[];
+ if(D.offN>=3)warn.push('Du bist von der geplanten Route abgewichen.');
+ let h='';const s=D.at||D.next;
+ if(D.at){const a=D.at;h+=`<div class="dv-lbl">Am Ladestopp</div><div class="dv-name">${esc(a.own?a.name:sname(a))}</div>
+   <div class="dv-big">laden auf ${Math.round(a.to)} %</div><div class="dv-line">ca. ${fmtH(a.h)}${soc.src==='auto'?` · jetzt ${Math.round(soc.v)} %${D.abrp?.charging?' · lädt':''}`:''}</div>`}
+ else if(s&&D.nx){const n=D.nx;if(n.arr<P.res)warn.push(`Ladestopp wird knapp: Ankunft mit ${Math.max(0,Math.round(n.arr))} %.`);
+  h+=`<div class="dv-lbl">Nächster Ladestopp${D.stops.length>1?` (${D.stops.indexOf(s)+1} von ${D.stops.length})`:''}</div><div class="dv-name"><span class="dot" style="background:${pcol(s.prov)}"></span>${esc(s.own?s.name:sname(s))}</div>
+  ${!s.own&&s.addr?`<div class="dv-sub">${esc(s.addr)}${s.off>300?` · ${n1(s.off/1000)} km neben der Strecke`:''}</div>`:''}
+  <div class="dv-big">${n.dk>=10?n0(n.dk):n1(n.dk)} km</div>
+  <div class="dv-line">Ankunft ${fmtT(n.eta)} · mit <b style="color:${n.arr<P.res?'var(--warn)':'inherit'}">${Math.round(n.arr)} %</b> · laden auf ${Math.round(s.to)} % (ca. ${fmtH(s.h)})</div>
+  ${s.T<=15&&s.h>0.05?`<div class="dv-sub">❄︎ Akku vorwärmen ab ${fmtT(new Date(n.eta.getTime()-25*60e3))}</div>`:''}`;
+  const av=D.av&&D.av.id===s.id?D.av.v:null;
+  if(s.own)h+='';else if(!av)h+='<div class="dv-sub">Belegung wird geprüft …</div>';
+  else if(!av.total)h+='<div class="dv-sub">Keine Belegungsdaten für diese Station</div>';
+  else{const ok=av.free>=Math.max(1,P.minfree);if(!ok&&n.etaMin<=75)warn.push(`Am Ladestopp ist gerade ${av.free===0?'kein':'nur '+av.free} Ladepunkt frei.`);
+   h+=`<div class="dv-av" style="color:${ok?'var(--acc)':'var(--warn)'}">${av.free} von ${av.total} frei</div>${av.ps&&av.ps.known&&av.free?(av.ps.full?`<div class="dv-line">${av.ps.full} Säule${av.ps.full===1?'':'n'} ganz frei – volle Leistung</div>`:'<div class="dv-line" style="color:var(--warn)">Keine Säule ganz frei – du teilst dir die Leistung</div>'):''}<div class="dv-sub">Stand ${fmtT(new Date(D.av.t))}</div>
+   ${!ok?`<button class="btn sec" type="button" id="dv-altb">Ausweichlader zeigen</button><div id="dv-alts"></div>`:''}`}}
+ else h+=`<div class="dv-lbl">Kein Ladestopp mehr</div><div class="dv-big">${n0(Math.max(0,D.dist-km))} km</div><div class="dv-line">bis ${esc(pick.to?.t?.split(',')[0]||'zum Ziel')}</div>`;
+ $('#dv-main').innerHTML=h;
+ const ab=$('#dv-altb');if(ab)ab.onclick=dvAlts;
+ const jam=(D.r.rt.jams||[]).find(j=>j.km+j.len>km);
+ $('#dv-side').innerHTML=`<div class="dv-box"><div class="dv-lbl">Akku jetzt</div><div class="dv-mid">${Math.round(soc.v)} %</div>
+   <div class="dv-sub">${soc.src==='auto'?'vom Auto, '+esc(ago(soc.age)):'geschätzt nach Plan'}${soc.src==='auto'?` · Plan: ${Math.round(dvPlanSoc(km))} %`:''}</div></div>
+  <div class="dv-box"><div class="dv-lbl">Tempo</div><div class="dv-mid">${D.fix?.v!=null?Math.round(D.fix.v):'–'} <small>km/h</small></div></div>
+  <div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dist-km))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %</div></div>
+  <div class="dv-box"><div class="dv-lbl">Verkehr</div>${jam?`<div class="dv-line" style="color:var(--warn)">${JAMN[jam.cat]||'Behinderung'} +${fmtH(jam.delay/3600)}</div><div class="dv-sub">in ${n0(Math.max(0,jam.km-km))} km${jamWhere(jam)}</div>`:`<div class="dv-sub">${D.r.rt.src==='tomtom'?'Keine Störung mehr auf der Strecke (Stand Planung)':'Ohne TomTom-Schlüssel keine Verkehrsdaten'}</div>`}</div>`;
+ $('#dv-warn').innerHTML=warn.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');$('#dv-warn').hidden=!warn.length;
+ $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
+async function dvWake(){try{if(D&&navigator.wakeLock&&document.visibilityState==='visible')D.wl=await navigator.wakeLock.request('screen')}catch(e){}}
+function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine Route berechnen.',1);return}
+ driveStop(true);
+ D={...dvPrep(r),said:new Set(),mute:localStorage.getItem(dvMuteKey)==='1',sim:!!sim,simSpd:sim,km:null,j:null,timers:[]};
+ $('#drive').hidden=false;document.body.style.overflow='hidden';dvDraw();dvWake();
+ if(sim){let km=0;D.timers.push(setInterval(()=>{const C=D.r.C;const c=C.find(c=>c.km1>=km)||C.at(-1);const v=c.d/c.t*3.6;
+   D.simWait??={};const st=D.stops.find(s=>Math.abs(s.km-km)<0.01);
+   if(st&&!D.simWait[st.id])D.simWait[st.id]=Date.now();
+   const wait=st&&Date.now()-D.simWait[st.id]<6000;
+   if(!wait){const nk=Math.min(D.dist,km+Math.max(0.05,v/3.6*sim/1000)),hit=D.stops.find(s=>s.km>km+0.01&&s.km<=nk&&!D.simWait[s.id]);km=hit?hit.km:nk}
+   const i=D.cm.findIndex(m=>m>=km*1000),p=D.co[Math.max(0,i)];
+   dvTick({coords:{latitude:p[1],longitude:p[0],accuracy:5,speed:wait?0:v/3.6}});if(km>=D.dist)clearInterval(D.timers[0])},1000))}
+ else if('geolocation' in navigator)D.watch=navigator.geolocation.watchPosition(dvTick,e=>{if(D){D.gpsErr=e.message;$('#dv-gps').textContent='GPS: '+(e.message||'Fehler')}},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
+ dvAbrp();D.timers.push(setInterval(dvAbrp,90e3),setInterval(dvAvail,180e3),setInterval(()=>{if(D&&D.km!=null){dvLogic();dvDraw()}},15e3));
+ const n=D.stops[0];
+ setTimeout(()=>{if(!D)return;dvSay(n?`Fahrmodus gestartet. Nächster Ladestopp: ${short(n)} nach etwa ${Math.round(n.km)} Kilometern.`:`Fahrmodus gestartet. Kein Ladestopp nötig, Ankunft mit etwa ${Math.round(r.arrSoc)} Prozent.`)},300)}
+function driveStop(keep){if(!D)return;if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
+ try{speechSynthesis.cancel()}catch(e){}D=null;if(!keep){$('#drive').hidden=true;document.body.style.overflow=''}}
+async function driveReplan(){if(!D||!D.fix&&!D.sim)return;const km=D.km??0,soc=Math.round(dvSocNow().v);
+ const p=D.fix?[D.fix.lon,D.fix.lat]:D.co[0];
+ const passed=new Set(D.r.wps.filter(w=>w.km<=km+0.5).map(w=>w.c.join()));
+ for(const v of [...vias])if(pick[v.id]&&passed.has(pick[v.id].c.join())){document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click()}
+ pick.from={t:'Aktueller Standort',c:p};$('#from').value='Aktueller Standort';$('#soc0').value=Math.max(1,Math.min(100,soc));$('#dep').value=nowLocal();
+ $('#dv-main').innerHTML='<div class="dv-big" style="font-size:40px">Plane neu ab hier …</div><div class="dv-sub" id="dv-st"></div>';
+ const sim=D.sim?D.simSpd:0;driveStop(true);window.driveResume=sim||'gps';
+ $('#go').click()}
+$('#dv-end').onclick=()=>driveStop();
+$('#dv-mute').onclick=()=>{if(!D)return;D.mute=!D.mute;localStorage.setItem(dvMuteKey,D.mute?'1':'0');if(D.mute)speechSynthesis.cancel();dvDraw()};
+$('#dv-rep').onclick=()=>{if(!D)return;const m=D.mute;D.mute=false;const n=D.next;
+ dvSay(D.at?`Am Ladestopp. Laden auf ${Math.round(D.at.to)} Prozent.`:n&&D.nx?`Nächster Ladestopp ${short(n)} in ${sayKm(D.nx.dk)}, Ankunft etwa ${fmtT(D.nx.eta)} mit ${Math.round(D.nx.arr)} Prozent.`:`Ziel in ${sayKm(Math.max(0.1,D.dist-(D.km||0)))}, Ankunft mit etwa ${Math.round(D.dest?.soc??0)} Prozent.`,1);D.mute=m};
+$('#dv-replan').onclick=driveReplan;
+document.addEventListener('visibilitychange',()=>{if(D&&document.visibilityState==='visible')dvWake()});
+window.driveStart=driveStart;
 }
 </script>
 </body>

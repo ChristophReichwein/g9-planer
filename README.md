@@ -8,4 +8,6 @@ Seit v1.0: Live-Belegung je Ladepunkt („lädt seit … min“, gestört, frei)
 
 Seit v1.4/1.5: Lader nur bis zu einem einstellbaren Abstand neben der Strecke (Standard 10 km); Raststätten der Gegenrichtung an der Autobahn werden ausgeblendet (Lader in Orten, Gewerbegebieten und Autohöfen bleiben), der Umweg zu Ladern abseits der Strecke wird eingerechnet. Kilometerstand über ABRP (falls das Auto ihn liefert) und Fahrterfassung per „Fahrtbeginn merken“ / „Fahrtende übernehmen“.
 
+Seit v1.8: Fahrmodus für den Auto-Bildschirm – läuft per GPS mit, zeigt nächsten Ladestopp mit Entfernung, Ankunftszeit und -ladestand, Live-Belegung, Ladestand vom Auto (ABRP), Ziel und Stau, mit Sprachansagen (Stopp-Entfernung, Vorwärmen, Belegung, Stau, Verbrauch über Plan) und „Ab hier neu planen“. Probefahrt im Zeitraffer zum Ausprobieren.
+
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

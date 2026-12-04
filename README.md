@@ -16,4 +16,6 @@ Seit v2.2: Verkehr während der Fahrt – alle 3 Minuten (bei Stau voraus alle 9
 
 Seit v2.3: Karte in der Navigation wahlweise in Fahrtrichtung, nach Norden oder als Gesamtansicht der restlichen Route (Auswahl wird gemerkt). Fahrten werden automatisch über ABRP erfasst, solange der Planer offen ist (Messpunkt alle 90 s in der Navigation, sonst alle 2 min); eine Fahrt endet beim Laden oder nach über 20 min ohne neue Daten und wird ab 20 km und 4 % Ladestand gespeichert. Das Ø-Tempo zählt nur Zeit in Bewegung.
 
+Seit v2.4: Start und Ziel per ✕ leeren, Favoriten (☆) und die letzten 10 Ziele als Auswahllisten, Abfahrt zeigt immer die aktuelle Zeit (änderbar, „Jetzt“ setzt zurück), Fahrten werden auch ohne Navigation alle 90 s mitgeschrieben, Einstellungen zweispaltig.
+
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

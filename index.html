@@ -92,6 +92,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .big{font:700 40px/1 'Barlow Semi Condensed',sans-serif;color:var(--acc)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pickrow{display:flex;gap:6px;margin-top:6px}.pickrow select{flex:1;min-width:0}
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}@media(max-width:900px){.sgrid{grid-template-columns:minmax(0,1fr)}}
+.sgrid>.card{max-width:none!important;margin:0!important}
 .chip{font:500 13px Barlow,sans-serif;padding:5px 10px;border:1px solid var(--line);border-radius:20px;background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
 .chip:hover{background:var(--acc2)}
 .evs{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;width:100%}
@@ -172,7 +175,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.3</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.4</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -186,14 +189,15 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="card">
    <h2>Fahrt</h2>
    <label for="from">Start</label>
-   <div class="geo inline"><input id="from" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" id="here" title="Aktueller Standort">Hier</button><button class="btn sec small" id="carpos" title="Standort des Autos (ABRP)" hidden>Auto</button><div class="sug" id="from-s" hidden></div></div>
+   <div class="geo inline"><input id="from" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" id="here" title="Aktueller Standort">Hier</button><button class="btn sec small" id="carpos" title="Standort des Autos (ABRP)" hidden>Auto</button><button class="btn sec small" type="button" id="from-x" title="Start leeren" aria-label="Start leeren">✕</button><div class="sug" id="from-s" hidden></div></div>
    <div id="vias"></div>
    <label for="to">Ziel</label>
-   <div class="geo"><input id="to" autocomplete="off" placeholder="Adresse oder Ort"><div class="sug" id="to-s" hidden></div></div>
-   <div class="chips" id="recent"></div>
+   <div class="geo inline"><input id="to" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" type="button" id="fav-b" title="Ziel als Favorit speichern">☆</button><button class="btn sec small" type="button" id="to-x" title="Ziel leeren" aria-label="Ziel leeren">✕</button><div class="sug" id="to-s" hidden></div></div>
+   <div class="pickrow"><select id="fav-sel" aria-label="Favoriten"></select><select id="recent-sel" aria-label="Letzte Ziele"></select><button class="btn sec small" type="button" id="swap" title="Start und Ziel tauschen">⇄</button></div>
    <button class="btn sec small" id="addvia" type="button" style="margin-top:8px">+ Zwischenziel</button>
    <label for="dep">Abfahrt</label>
-   <input id="dep" type="datetime-local">
+   <div class="inline"><input id="dep" type="datetime-local"><button class="btn sec small" type="button" id="dep-now" hidden>Jetzt</button></div>
+   <div class="note" id="dep-note" style="margin-top:4px">Aktuelle Zeit – zum Vorausplanen einfach ändern.</div>
    <div class="row">
     <div><label for="soc0">Akku bei Start %</label><div class="inline"><input id="soc0" type="number" min="5" max="100"><button class="btn sec small" id="socabrp" title="Ladestand aus ABRP holen" hidden>Auto</button></div><div class="note" id="socinfo" style="margin-top:4px"></div></div>
     <div><label for="socd">Akku am Ziel %</label><input id="socd" type="number" min="5" max="100"></div>
@@ -264,6 +268,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </section>
 
 <section class="view" id="v-car">
+<div class="sgrid">
  <div class="card" style="max-width:760px;margin-bottom:14px">
   <h2>Darstellung</h2>
   <label for="theme">Farben</label>
@@ -308,6 +313,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="actions"><button class="btn" id="abrp-save">Speichern und testen</button><button class="btn sec" id="abrp-del">Entfernen</button></div>
   <div class="note" id="abrp-st"></div>
  </div>
+</div>
 </section>
 
 </main>
@@ -418,13 +424,24 @@ function addVia(x,stay=0,ch=0,before=null){
 }
 $('#addvia').onclick=()=>{addVia();$('#'+vias.at(-1).id).focus()};
 try{(JSON.parse(localStorage.getItem('g9.vias'))||[]).forEach(v=>addVia(v.x,v.stay,v.ch||0))}catch(e){}
-geoBox('from');geoBox('to');
-let recent=loadArr('g9.recent');
-function renderRecent(){$('#recent').innerHTML=`<button class="chip" type="button" data-swap>⇄ Start und Ziel tauschen</button>`+recent.slice(0,6).map((x,i)=>`<button class="chip" type="button" data-rc="${i}" title="${esc(x.t)}">${esc(x.t.split(',')[0])}</button>`).join('')}
-$('#recent').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- if(b.hasAttribute('data-swap')){const f=pick.from,t=pick.to;pick.from=t;pick.to=f;$('#from').value=t?t.t:'';$('#to').value=f?f.t:'';if(pick.from)save('g9.last.from',pick.from);if(pick.to)save('g9.last.to',pick.to);return}
- const x=recent[+b.dataset.rc];if(x){pick.to=x;$('#to').value=x.t;save('g9.last.to',x)}};
-function addRecent(x){if(!x||x.t==='Aktueller Standort'||x.t==='Standort des Autos')return;recent=[x,...recent.filter(r=>r.t!==x.t)].slice(0,8);save('g9.recent',recent);renderRecent()}
+geoBox('from');geoBox('to',true,()=>favUI());
+let recent=loadArr('g9.recent'),favs=loadArr('g9.favs');
+const toPick=x=>{pick.to=x;$('#to').value=x.t;save('g9.last.to',x);favUI()};
+function renderRecent(){
+ $('#recent-sel').innerHTML=`<option value="">🕘 Zuletzt (${Math.min(10,recent.length)})</option>`+recent.slice(0,10).map((x,i)=>`<option value="${i}">${esc(x.t)}</option>`).join('');
+ $('#fav-sel').innerHTML=`<option value="">★ Favoriten (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('');favUI()}
+function favUI(){const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern'}
+$('#recent-sel').onchange=e=>{const x=recent[+e.target.value];if(e.target.value!==''&&x)toPick(x);e.target.value=''};
+$('#fav-sel').onchange=e=>{const x=favs[+e.target.value];if(e.target.value!==''&&x)toPick({t:x.t,c:x.c});e.target.value=''};
+$('#fav-b').onclick=()=>{const x=pick.to;if(!x){status('Bitte zuerst ein Ziel aus der Vorschlagsliste wählen.',1);return}
+ const i=favs.findIndex(f=>f.t===x.t);
+ if(i>=0){if(!confirm(`„${favs[i].name}“ aus den Favoriten entfernen?`))return;favs.splice(i,1)}
+ else{const n=prompt('Name für den Favoriten (z. B. Zuhause, Büro):',x.t.split(',')[0]);if(n===null)return;favs.push({t:x.t,c:x.c,name:n.trim()||x.t.split(',')[0]})}
+ save('g9.favs',favs);renderRecent()};
+$('#swap').onclick=()=>{const f=pick.from,t=pick.to;pick.from=t;pick.to=f;$('#from').value=t?t.t:'';$('#to').value=f?f.t:'';if(pick.from)save('g9.last.from',pick.from);if(pick.to)save('g9.last.to',pick.to);favUI()};
+for(const id of ['from','to'])$('#'+id+'-x').onclick=()=>{pick[id]=null;$('#'+id).value='';$('#'+id+'-s').hidden=true;try{localStorage.removeItem('g9.last.'+id)}catch(e){}favUI();$('#'+id).focus()};
+$('#to').addEventListener('input',favUI);
+function addRecent(x){if(!x||x.t==='Aktueller Standort'||x.t==='Standort des Autos')return;recent=[x,...recent.filter(r=>r.t!==x.t)].slice(0,10);save('g9.recent',recent);renderRecent()}
 renderRecent();
 $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfügbar',1);return}
  status('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{pick.from={c:[p.coords.longitude,p.coords.latitude],t:'Aktueller Standort'};$('#from').value='Aktueller Standort';status('')},()=>status('Standort wurde nicht freigegeben',1),{enableHighAccuracy:true,timeout:15000})};
@@ -433,6 +450,11 @@ $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfü
 const pad=n=>String(n).padStart(2,'0');
 const nowLocal=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 $('#dep').value=nowLocal();
+let depManual=false;
+const depUI=()=>{$('#dep-now').hidden=!depManual;$('#dep-note').textContent=depManual?'Eigene Abfahrtszeit – „Jetzt“ setzt wieder die aktuelle Zeit.':'Aktuelle Zeit – zum Vorausplanen einfach ändern.'};
+$('#dep').addEventListener('input',()=>{depManual=true;depUI()});
+$('#dep-now').onclick=()=>{depManual=false;$('#dep').value=nowLocal();depUI()};
+setInterval(()=>{if(!depManual)$('#dep').value=nowLocal()},15e3);
 for(const k of ['soc0','socd','res','vmax','minkw','minfree','prefkw','maxoff'])$('#'+k).value=plan[k]??PLAN_DEF[k];
 for(const k of ['enbw','electra','other'])$('#p-'+k).checked=plan[k];
 function readPlan(){for(const k of ['soc0','socd','res','vmax','minkw'])plan[k]=+$('#'+k).value||PLAN_DEF[k];plan.minfree=+$('#minfree').value;plan.prefkw=+$('#prefkw').value;plan.maxoff=+$('#maxoff').value||PLAN_DEF.maxoff;
@@ -851,7 +873,7 @@ $('#go').onclick=async()=>{
  if(vv.some(v=>!pick[v.id])){status('Bitte jedes Zwischenziel aus der Vorschlagsliste wählen (oder mit ✕ entfernen).',1);return}
  P.vias=vv.map(v=>({t:pick[v.id].t,c:pick[v.id].c,stay:v.stay,ch:v.ch||0}));
  const pts=[pick.from.c,...P.vias.map(v=>v.c),pick.to.c];
- const dep=new Date($('#dep').value||nowLocal());
+ if(!depManual)$('#dep').value=nowLocal();const dep=new Date($('#dep').value||nowLocal());
  $('#go').disabled=true;
  try{
   status('Routen werden gesucht …');let rts,rnote='';
@@ -1230,10 +1252,10 @@ async function tripClose(a,why){const km=a.odo1-a.odo0,dsoc=a.soc0-a.soc1;
  trips.unshift(tr);save('g9.trips',trips);renderTrips();
  atMsg(`Fahrt automatisch gespeichert: ${n1(km)} km, ${n1(per)} kWh/100 km, Ø ${Math.round(v)} km/h.`)}
 function atMsg(t){try{localStorage.setItem('g9.atmsg',JSON.stringify({t:Date.now(),m:t}))}catch(e){}atUI()}
-function atUI(){const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
+function atUI(){const ind=$('#at-ind');if(ind)ind.hidden=!(autoOn()&&atrip&&atrip.odo1>atrip.odo0+0.5);const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
  if(!autoOn())h='Aus – Fahrten nur von Hand.';
  else if(atrip&&atrip.odo1>atrip.odo0+0.5)h=`Fahrt läuft seit ${fmtT(new Date(atrip.t0))}: ${n1(atrip.odo1-atrip.odo0)} km, ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %.`;
- else h='Bereit – sobald das Auto fährt und der Planer offen ist (z. B. Navigation), wird die Fahrt mitgeschrieben und am Ende (Laden oder Pause über 20 min) gespeichert.';
+ else h='Bereit – sobald das Auto fährt und der Planer offen ist (mit oder ohne Navigation), wird die Fahrt mitgeschrieben und am Ende (Laden oder Pause über 20 min) gespeichert.';
  try{const m=JSON.parse(localStorage.getItem('g9.atmsg'));if(m&&Date.now()-m.t<7*864e5)h+=`<br>Zuletzt (${new Date(m.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}): ${esc(m.m)}`}catch(e){}
  el.innerHTML=h}
 async function wxTemp(d){if(d.temp!=null)return d.temp;if(d.lat==null||d.lon==null)return null;
@@ -1259,7 +1281,8 @@ $('#abrptok').value=abrp.tok;$('#abrpkey').value=abrp.key;abrpUI();
 $('#socabrp').onclick=()=>abrpFill(true);
 $('#tr-auto').onchange=e=>{localStorage.setItem('g9.autotrip',e.target.checked?'1':'0');if(!e.target.checked){atrip=null;atSave()}atUI()};
 // außerhalb der Navigation alle 2 min Messpunkt holen (Navigation fragt selbst alle 90 s)
-setInterval(()=>{if(abrp.tok&&autoOn()&&!(D&&!D.sim))abrpGet().catch(()=>{})},120e3);
+setInterval(()=>{if(abrp.tok&&autoOn()&&!(D&&!D.sim))abrpGet().catch(()=>{})},90e3);
+setTimeout(()=>{if(abrp.tok&&autoOn())abrpGet().catch(()=>{})},3000);
 $('#carpos').onclick=()=>{if(carLoc){pick.from=carLoc;$('#from').value=carLoc.t}};
 $('#abrp-del').onclick=()=>{abrp={tok:'',key:''};$('#abrptok').value='';$('#abrpkey').value='';try{localStorage.removeItem('g9.abrp')}catch(e){}abrpUI();$('#abrp-st').textContent='Entfernt.'};
 $('#abrp-save').onclick=async()=>{abrp={tok:$('#abrptok').value.trim(),key:$('#abrpkey').value.trim()};try{localStorage.setItem('g9.abrp',JSON.stringify(abrp))}catch(e){}abrpUI();
@@ -1692,7 +1715,7 @@ async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvS
  if(opt.to){if(!opt.keep)for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
   pick.to=opt.to;$('#to').value=opt.to.t;save('g9.last.to',opt.to)}
  if(opt.via){const first=vias.find(v=>pick[v.id]);addVia(opt.via,opt.stay||0,opt.ch||0,first?first.id:null);saveVias()}
- pick.from={t:'Aktueller Standort',c:p};$('#from').value='Aktueller Standort';$('#soc0').value=Math.max(1,Math.min(100,soc));$('#dep').value=nowLocal();
+ pick.from={t:'Aktueller Standort',c:p};$('#from').value='Aktueller Standort';$('#soc0').value=Math.max(1,Math.min(100,soc));depManual=false;$('#dep').value=nowLocal();
  dvBanner('Ladeplanung wird ab hier neu berechnet …');
  const sim=D.sim?D.simSpd:0;driveStop(true);window.driveResume=sim||'gps';
  $('#go').click()}

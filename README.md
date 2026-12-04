@@ -18,4 +18,6 @@ Seit v2.3: Karte in der Navigation wahlweise in Fahrtrichtung, nach Norden oder 
 
 Seit v2.4: Start und Ziel per ✕ leeren, Favoriten (☆) und die letzten 10 Ziele als Auswahllisten, Abfahrt zeigt immer die aktuelle Zeit (änderbar, „Jetzt“ setzt zurück), Fahrten werden auch ohne Navigation alle 90 s mitgeschrieben, Einstellungen zweispaltig.
 
+Seit v2.5: „Kartenansicht ohne Ziel“ – mitlaufende Karte ohne Route mit Straße, Ort, Tempolimit, Ladestand und Reichweite; Fahrten werden dabei automatisch erfasst. „＋ Ziel“ startet von dort direkt die Navigation.
+
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

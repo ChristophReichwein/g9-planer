@@ -199,7 +199,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -424,7 +424,7 @@ const n0=v=>Math.round(v).toLocaleString('de-DE');
 const status=(t,err)=>{const s=$('#st');s.textContent=t;s.classList.toggle('err',!!err)};
 async function getJSON(url,opt={},ms=45000){const host=url.split('/')[2];const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
  let r;try{r=await fetch(url,{...opt,signal:ac.signal})}catch(e){throw new Error(host+(e.name==='AbortError'?' antwortet nicht (Zeitüberschreitung)':' nicht erreichbar'))}finally{clearTimeout(tm)}
- const t=await r.text();if(!r.ok){let why='';try{const j=JSON.parse(t);why=j.detailedError?.message||j.errorText||j.error?.description||j.message||j.error||''}catch(e){why=t.replace(/<[^>]+>/g,' ')}
+ const t=await r.text();if(!r.ok){let why='';try{const j=JSON.parse(t);why=j.detailedError?.message||j.errorText||j.reason||j.error?.description||j.message||(typeof j.error==='string'?j.error:'')}catch(e){why=t.replace(/<[^>]+>/g,' ')}
   why=String(why).replace(/key=[^&\s"]+/gi,'key=…').replace(/\s+/g,' ').trim().slice(0,140);
   throw new Error(host+' meldet Fehler '+r.status+(r.status===429?' (zu viele Anfragen)':'')+(why?' – „'+why+'“':''))}
  try{return JSON.parse(t)}catch(e){throw new Error(host+' lieferte keine gültigen Daten')}}
@@ -712,14 +712,23 @@ async function ttStations(routes,P,prog){
  prog&&prog(0,centers.length);await Promise.all([worker(),worker()]);
  const seen=new Set();return out.filter(s=>!seen.has(s.id)&&seen.add(s.id))}
 
-async function elevations(pts){
- const parts=[];for(let i=0;i<pts.length;i+=100)parts.push(pts.slice(i,i+100));
- const res=await Promise.all(parts.map(p=>getJSON('https://api.open-meteo.com/v1/elevation?latitude='+p.map(x=>x[1].toFixed(5)).join(',')+'&longitude='+p.map(x=>x[0].toFixed(5)).join(','))));
- return res.flatMap(j=>j.elevation)}
-async function weather(pts){
- const j=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+pts.map(x=>x[1].toFixed(3)).join(',')+'&longitude='+pts.map(x=>x[0].toFixed(3)).join(',')+
-  '&hourly=temperature_2m,precipitation,snowfall,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days=16');
- return Array.isArray(j)?j:[j]}
+// Open-Meteo: ein zweiter Versuch nach kurzer Pause (Mobilfunk, kurzzeitige Sperren); Höhen bleiben gespeichert, Wetter 20 min
+const retry1=async(f,ms=2500)=>{try{return await f()}catch(e){if(/Fehler 4(00|01|03|04)/.test(e.message))throw e;await new Promise(r=>setTimeout(r,ms));return f()}};
+const ELK=x=>x[1].toFixed(4)+','+x[0].toFixed(4);let elC=null;
+const elLoad=()=>{if(!elC){try{elC=new Map(Object.entries(JSON.parse(localStorage.getItem('g9.elev'))||{}))}catch(e){elC=new Map()}}return elC};
+async function elevations(pts){const M=elLoad(),miss=[...new Set(pts.map(ELK).filter(k=>!M.has(k)))];
+ const parts=[];for(let i=0;i<miss.length;i+=100)parts.push(miss.slice(i,i+100));
+ for(const p of parts){const ll=p.map(k=>k.split(','));
+  const j=await retry1(()=>getJSON('https://api.open-meteo.com/v1/elevation?latitude='+ll.map(x=>x[0]).join(',')+'&longitude='+ll.map(x=>x[1]).join(','),{},20000));
+  if(!Array.isArray(j.elevation)||j.elevation.length!==p.length)throw new Error('api.open-meteo.com lieferte unvollständige Höhen');p.forEach((k,i)=>M.set(k,j.elevation[i]))}
+ if(parts.length){while(M.size>20000)M.delete(M.keys().next().value);try{localStorage.setItem('g9.elev',JSON.stringify(Object.fromEntries(M)))}catch(e){}}
+ return pts.map(x=>M.get(ELK(x)))}
+const wxC=new Map();
+async function weather(pts,until){const days=Math.max(2,Math.min(16,Math.ceil(((until||Date.now())-Date.now())/864e5)+2));
+ const u='https://api.open-meteo.com/v1/forecast?latitude='+pts.map(x=>x[1].toFixed(3)).join(',')+'&longitude='+pts.map(x=>x[0].toFixed(3)).join(',')+
+  '&hourly=temperature_2m,precipitation,snowfall,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days='+days;
+ const c=wxC.get(u);if(c&&Date.now()-c.t<20*60e3)return c.v;
+ const j=await retry1(()=>getJSON(u,{},20000)),v=Array.isArray(j)?j:[j];wxC.set(u,{t:Date.now(),v});return v}
 function provOf(t){const s=[t.operator,t.network,t.brand,t.name,t['operator:short']].join(' ').toLowerCase();return s.includes('enbw')?'EnBW':s.includes('electra')?'Electra':'Andere'}
 function kwOf(t){let m=null;for(const[k,v]of Object.entries(t)){if(!/output|maxpower/.test(k))continue;
   for(const x of String(v).matchAll(/([\d.,]+)\s*(kw|w|kva)?/gi)){let n=parseFloat(x[1].replace(',','.'));if(!n)continue;if((x[2]||'').toLowerCase()==='w'||n>2000)n/=1000;if(n<=1000)m=Math.max(m||0,n)}}return m}
@@ -765,12 +774,12 @@ async function analyse(rt,idx,dep,stP,P){
  const stayH=wps.reduce((s,w)=>s+(w.stay||0),0)/60;
  const notes=[];
  // Höhe
- let el=null;try{el=await elevations([C[0].a,...C.map(c=>c.b)])}catch(e){notes.push('Höhendaten nicht verfügbar – Strecke als flach gerechnet.')}
+ let el=null;try{el=await elevations([C[0].a,...C.map(c=>c.b)])}catch(e){notes.push('Höhendaten nicht verfügbar ('+e.message+') – Strecke als flach gerechnet.')}
  C.forEach((c,i)=>{c.h0=el?el[i]:0;c.h1=el?el[i+1]:0;c.dh=c.h1-c.h0});
  // Wetter: Punkte etwa alle 40 km
  const totalKm=C.at(-1).km1,nW=Math.min(25,Math.max(2,Math.round(totalKm/40)+1));
  const wIdx=[...Array(nW)].map((_,k)=>Math.min(C.length-1,Math.round(k*(C.length-1)/(nW-1))));
- let W=null;try{W=await weather(wIdx.map(i=>C[i].b))}catch(e){notes.push('Wetterdaten nicht verfügbar – 15 °C, windstill angenommen.')}
+ let W=null;try{W=await weather(wIdx.map(i=>C[i].b),dep.getTime()+(C.at(-1)?.tEnd||0)*1000+864e5)}catch(e){notes.push('Wetterdaten nicht verfügbar ('+e.message+') – 15 °C, windstill angenommen.')}
  /* Wetter zur echten Ankunftszeit am Abschnitt (inkl. Aufenthalten und – im 2. Durchgang – Ladepausen) */
  let noFc=false,brk,E;
  const pickW=(c,i)=>{let k=0,best=1e9;wIdx.forEach((wi,j)=>{const d=Math.abs(wi-i);if(d<best){best=d;k=j}});c.wp=k;

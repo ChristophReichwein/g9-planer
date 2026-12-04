@@ -110,7 +110,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.2</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.3</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -345,13 +345,15 @@ catch(e){$('#map').innerHTML='<div class="empty">Karte konnte nicht geladen werd
 
 /* ---------- Energiemodell ---------- */
 function chunkE(c,w,V){ // kWh für einen Abschnitt
- const T=w.T,rho=1.225*288.15/(273.15+T);
+ const T=w.T,rho=(w.pa?w.pa*100:101325)/(287.05*(273.15+T));
  const head=w.wind*0.6*Math.cos((w.wdir-c.brg)*rad); // Wind kommt AUS wdir; Fahrt in Richtung brg
  const va=c.v+head;
  const Fa=0.5*rho*V.cda*va*Math.abs(va);
- const Fr=V.mass*9.81*V.crr*(w.wet?(T<=0?1.4:1.15):1);
+ const Fr=V.mass*9.81*V.crr*(w.snow?1.35:w.wet?(T<=1?1.25:1.15):1);
  const Ew=(Fa+Fr)*c.d+V.mass*9.81*w.dh;
- const Eb=Ew>0?Ew/V.eta:Ew*V.regen;
+ // kalter Akku (Annahme): unter 10 °C etwas schlechterer Wirkungsgrad, unter 5 °C weniger Rekuperation
+ const cold=Math.max(0,10-T),eta=V.eta*(1-Math.min(0.08,0.003*cold)),reg=V.regen*(1-Math.min(0.5,0.02*Math.max(0,5-T)));
+ const Eb=Ew>0?Ew/eta:Ew*reg;
  const aux=V.aux+Math.max(0,20-T)*V.heat;
  return Eb/3.6e6+aux*c.t/3600;
 }
@@ -544,7 +546,7 @@ async function elevations(pts){
  return res.flatMap(j=>j.elevation)}
 async function weather(pts){
  const j=await getJSON('https://api.open-meteo.com/v1/forecast?latitude='+pts.map(x=>x[1].toFixed(3)).join(',')+'&longitude='+pts.map(x=>x[0].toFixed(3)).join(',')+
-  '&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days=16');
+  '&hourly=temperature_2m,precipitation,snowfall,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days=16');
  return Array.isArray(j)?j:[j]}
 function provOf(t){const s=[t.operator,t.network,t.brand,t.name,t['operator:short']].join(' ').toLowerCase();return s.includes('enbw')?'EnBW':s.includes('electra')?'Electra':'Andere'}
 function kwOf(t){let m=null;for(const[k,v]of Object.entries(t)){if(!/output|maxpower/.test(k))continue;
@@ -597,24 +599,29 @@ async function analyse(rt,idx,dep,stP,P){
  const totalKm=C.at(-1).km1,nW=Math.min(25,Math.max(2,Math.round(totalKm/40)+1));
  const wIdx=[...Array(nW)].map((_,k)=>Math.min(C.length-1,Math.round(k*(C.length-1)/(nW-1))));
  let W=null;try{W=await weather(wIdx.map(i=>C[i].b))}catch(e){notes.push('Wetterdaten nicht verfügbar – 15 °C, windstill angenommen.')}
- let noFc=false;
- C.forEach((c,i)=>{let k=0,best=1e9;wIdx.forEach((wi,j)=>{const d=Math.abs(wi-i);if(d<best){best=d;k=j}});c.wp=k;
-  const eta=dep.getTime()/1000+c.tEnd+c.ts;let w={T:15,wind:0,wdir:0,wet:false};
+ /* Wetter zur echten Ankunftszeit am Abschnitt (inkl. Aufenthalten und – im 2. Durchgang – Ladepausen) */
+ let noFc=false,brk,E;
+ const pickW=(c,i)=>{let k=0,best=1e9;wIdx.forEach((wi,j)=>{const d=Math.abs(wi-i);if(d<best){best=d;k=j}});c.wp=k;
+  const eta=dep.getTime()/1000+c.tEnd+c.ts+(c.chs||0);let w={T:15,wind:0,wdir:0,wet:false};
   if(W){const h=W[k].hourly,ts=h.time;let hi=-1,bd=1e12;for(let q=0;q<ts.length;q++){const d=Math.abs(ts[q]-eta);if(d<bd){bd=d;hi=q}}
-   if(hi>=0&&bd<5400)w={T:h.temperature_2m[hi],wind:h.wind_speed_10m[hi],wdir:h.wind_direction_10m[hi],wet:h.precipitation[hi]>0.2,P:h.precipitation[hi]};else noFc=true}
-  c.w=w});
+   if(hi>=0&&bd<5400){const g=(a,q)=>a?.[q]??null,pr=g(h.precipitation,hi)||0,pr1=g(h.precipitation,hi-1)||0,pr2=g(h.precipitation,hi-2)||0,T=h.temperature_2m[hi],sf=g(h.snowfall,hi)||0;
+    // nass: Regen jetzt oder in den 2 Stunden davor (Straße trocknet nicht sofort); Schnee: Schneefall oder Niederschlag bei Frost
+    w={T,wind:h.wind_speed_10m[hi],wdir:h.wind_direction_10m[hi],gust:g(h.wind_gusts_10m,hi),pa:g(h.surface_pressure,hi),P:pr,
+     snow:sf>0.05||(pr>0.2&&T<=0),wet:pr>0.2||pr1>0.3||pr2>0.5}}else noFc=true}
+  c.w=w};
+ const energy=()=>{noFc=false;C.forEach(pickW);
+  const stages=[['Grundbedarf (20 °C, windstill, trocken, flach)',c=>({T:20,wind:0,wdir:0,wet:false,dh:0})],
+   ['Temperatur, Heizung & kalter Akku',c=>({T:c.w.T,pa:c.w.pa,wind:0,wdir:0,wet:false,dh:0})],
+   ['Wind',c=>({T:c.w.T,pa:c.w.pa,wind:c.w.wind,wdir:c.w.wdir,wet:false,dh:0})],
+   ['Nässe / Schnee',c=>({...c.w,dh:0})],
+   ['Höhenmeter',c=>({...c.w,dh:c.dh})]];
+  const sums=stages.map(([,fn])=>C.reduce((s,c)=>s+chunkE(c,fn(c),V),0));
+  brk=stages.map(([n],i)=>({n,v:i?sums[i]-sums[i-1]:sums[0]}));
+  if(f!==1)brk.push({n:'Persönlicher Faktor ×'+f.toFixed(2).replace('.',','),v:sums.at(-1)*(f-1)});
+  let cum=0;C.forEach(c=>{c.e=chunkE(c,{...c.w,dh:c.dh},V)*f;cum+=c.e;c.cum=cum});E=cum};
+ energy();
  if(noFc)notes.push('Für Teile der Fahrt gibt es noch keine Wetterprognose (max. ~16 Tage) – dort 15 °C angenommen.');
- // Energie + Aufschlüsselung
- const stages=[['Grundbedarf (20 °C, windstill, trocken, flach)',c=>({T:20,wind:0,wdir:0,wet:false,dh:0})],
-  ['Temperatur & Heizung',c=>({T:c.w.T,wind:0,wdir:0,wet:false,dh:0})],
-  ['Wind',c=>({T:c.w.T,wind:c.w.wind,wdir:c.w.wdir,wet:false,dh:0})],
-  ['Nässe / Schnee',c=>({...c.w,dh:0})],
-  ['Höhenmeter',c=>({...c.w,dh:c.dh})]];
- const sums=stages.map(([,fn])=>C.reduce((s,c)=>s+chunkE(c,fn(c),V),0));
- const brk=stages.map(([n],i)=>({n,v:i?sums[i]-sums[i-1]:sums[0]}));
- if(f!==1)brk.push({n:'Persönlicher Faktor ×'+f.toFixed(2).replace('.',','),v:sums.at(-1)*(f-1)});
- let cum=0;C.forEach(c=>{c.e=chunkE(c,{...c.w,dh:c.dh},V)*f;cum+=c.e;c.cum=cum});
- const E=cum,dist=totalKm,drive=C.at(-1).tEnd/3600;
+ const dist=totalKm,drive=C.at(-1).tEnd/3600;
  // Stationen auf diese Route abbilden
  const stAll=await stP;
  const S=[];for(const s of stAll){let bi=-1,bd=1e9;for(let i=0;i<C.length;i++){const d=hav(s.c,C[i].b);if(d<bd){bd=d;bi=i}}
@@ -636,7 +643,11 @@ async function analyse(rt,idx,dep,stP,P){
  wps.forEach(w=>{w.ci=Math.max(0,C.findIndex(c=>c.km1>=w.km-0.01));
   if(w.ch){let best=null,bd=600;for(const s of stAll){const d=hav(s.c,w.c);if(d<bd){bd=d;best=s}}w.st=best}});
  const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],blockIds:new Set(),avoid:new Set(),wps,stayH,P};
- return Object.assign(r,simulate(r,P,new Set()));
+ Object.assign(r,simulate(r,P,new Set()));
+ // 2. Durchgang: Ladepausen verschieben die Ankunftszeiten -> Wetter zur tatsächlichen Uhrzeit neu zuordnen und neu planen
+ if(W&&r.stops.length){const chAt=km=>r.stops.filter(s=>s.km<km-0.01).reduce((a,s)=>a+(s.own?Math.max(0,s.h-(s.stay||0)/60):s.h),0)*3600;
+  C.forEach(c=>c.chs=chAt(c.km1));energy();r.E=E;r.brk=brk;Object.assign(r,simulate(r,P,new Set()))}
+ return r;
 }
 /* Bevorzugte Leistung nur, wenn es sich lohnt: beide Pläne rechnen, den mit Vorliebe nehmen, wenn er nicht mehr Stopps und nicht mehr Ladezeit braucht */
 function simulate(r,P,blocked){
@@ -771,7 +782,7 @@ function render(){
  const mx=Math.max(...r.brk.map(b=>Math.abs(b.v)));
  const bars=r.brk.map((b,i)=>`<div class="b"><span>${esc(b.n)}</span><div class="tr"><div class="fl ${i?(b.v<0?'neg':'pos'):''}" style="width:${Math.abs(b.v)/mx*100}%"></div></div><span class="v">${i&&b.v>=0?'+':''}${n1(b.v)} kWh</span></div>`).join('');
  const wrows=r.wIdx.map((ci,k)=>{const c=r.C[ci],w=c.w,head=w.wind*Math.cos((w.wdir-c.brg)*rad);
-  return `<tr><td class="n">${n0(c.km1)}</td><td class="n">${fmtT(new Date(r.dep.getTime()+(c.tEnd+c.ts)*1000))}</td><td class="n">${n1(w.T)} °C</td><td class="n">${n0(Math.abs(head)*3.6)} km/h ${head>0.5?'gegen':head<-0.5?'Rücken':''}</td><td class="n">${w.P!=null?n1(w.P)+' mm':'–'}</td></tr>`}).join('');
+  return `<tr><td class="n">${n0(c.km1)}</td><td class="n">${fmtT(new Date(r.dep.getTime()+(c.tEnd+c.ts+(c.chs||0))*1000))}</td><td class="n">${n1(w.T)} °C</td><td class="n">${n0(Math.abs(head)*3.6)} km/h ${head>0.5?'gegen':head<-0.5?'Rücken':''}</td><td class="n">${w.P==null?'–':w.snow?'❄︎ '+n1(w.P)+' mm':w.P>0.05?n1(w.P)+' mm':w.wet?'nass':'trocken'}</td></tr>`}).join('');
  const wp=[...r.stops.map(s=>({km:s.km,c:s.c})),...r.wps.filter(w=>!w.ch).map(w=>({km:w.km,c:w.c}))].sort((a,b)=>a.km-b.km).map(x=>x.c[1]+','+x.c[0]).join('|');
  const gUrl=`https://www.google.com/maps/dir/?api=1&origin=${pick.from.c[1]},${pick.from.c[0]}&destination=${pick.to.c[1]},${pick.to.c[0]}${wp?'&waypoints='+encodeURIComponent(wp):''}&travelmode=driving`;
  $('#res-wrap').innerHTML=`<div class="alts">${cards}</div>
@@ -786,7 +797,8 @@ function render(){
    <div class="card"><h2>Wohin die Energie geht</h2><div class="bars">${bars}</div>
     <p class="note">Gesamt ${n1(r.E)} kWh für ${n0(r.dist)} km (${n1(r.E/r.dist*100)} kWh/100 km). Ø Tempo ${n0(r.dist/r.drive)} km/h, max. ${plan.vmax} km/h.</p>
     <p class="note">Strom für die ganze Fahrt ≈ ${eur(r.E/(1-price.loss/100)*price.enbw/100)} zum EnBW-Preis (${n1(r.E/(1-price.loss/100)*price.enbw/r.dist)} ct/km). An den Ladestopps nachgeladen: ${n1(r.stops.reduce((a,s)=>a+s.cost.kwh,0))} kWh für ${eur(r.cost)}.</p>
-    <h3>Wetter auf der Strecke</h3><div class="scroll"><table><tr><th class="n">km</th><th class="n">Zeit</th><th class="n">Temp.</th><th class="n">Wind</th><th class="n">Regen</th></tr>${wrows}</table></div>
+    <h3>Wetter auf der Strecke</h3><div class="scroll"><table><tr><th class="n">km</th><th class="n">Zeit</th><th class="n">Temp.</th><th class="n">Wind</th><th class="n">Straße/Nieders.</th></tr>${wrows}</table></div>
+    <p class="note">Prognose von Open-Meteo (in Deutschland v. a. Wettermodell des DWD), stündlich, etwa alle 40 km – jeweils zu der Uhrzeit, zu der du dort bist, Ladepausen eingerechnet. Wind ist auf deine Fahrtrichtung umgerechnet (Gegenwind kostet, Rückenwind spart); Böen bleiben unberücksichtigt.</p>
     ${r.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
     ${r.rt.src==='tomtom'?(r.rt.jams.length?`<h3>Verkehr (TomTom, Stand ${fmtT(new Date())})</h3><ul class="tl">${r.rt.jams.map(j=>`<li><span class="tm">km ${n0(j.km)}</span><div><div class="nm">${j.cat==='JAM'?'Stau':j.cat==='ROAD_WORK'?'Baustelle':j.cat==='ROAD_CLOSURE'?'Sperrung':'Behinderung'} +${fmtH(j.delay/3600)}</div><div class="sub">${n1(j.len)} km lang</div></div></li>`).join('')}</ul>`:'<p class="note">Aktuell keine nennenswerten Verkehrsstörungen (TomTom).</p>')
      :'<p class="note">Verkehr ist nicht eingerechnet. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr.</p>'}</div>

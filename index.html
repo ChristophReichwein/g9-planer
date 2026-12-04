@@ -199,7 +199,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12.3</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12.4</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -715,14 +715,23 @@ async function ttStations(routes,P,prog){
 // Open-Meteo: ein zweiter Versuch nach kurzer Pause (Mobilfunk, kurzzeitige Sperren); Höhen bleiben gespeichert, Wetter 20 min
 const retry1=async(f,ms=2500)=>{try{return await f()}catch(e){if(/Fehler 4(00|01|03|04)/.test(e.message))throw e;await new Promise(r=>setTimeout(r,ms));return f()}};
 const ELK=x=>x[1].toFixed(4)+','+x[0].toFixed(4);let elC=null,elSrc=null;
+// Open-Meteo-Tageslimit merken: bis Mitternacht (UTC) gar nicht mehr fragen, sondern gleich die Ausweichquelle nehmen
+const omOff=()=>{try{return Date.now()<+localStorage.getItem('g9.omblk')}catch(e){return false}};
+const omGet=async(u,ms)=>{if(omOff())throw new Error('Open-Meteo-Tageslimit erreicht');
+ try{return await retry1(()=>getJSON(u,{},ms))}catch(e){if(/Daily API request limit/i.test(e.message)){const d=new Date();d.setUTCHours(24,5,0,0);try{localStorage.setItem('g9.omblk',d.getTime())}catch(x){}}throw e}};
+// OpenTopoData erlaubt höchstens 1 Abfrage pro Sekunde: Abfragen hintereinander mit Abstand, bei 429 einmal nachfassen
+let otQ=Promise.resolve(),otLast=0;
+const otGet=u=>{const run=async()=>{const w=otLast+1150-Date.now();if(w>0)await new Promise(r=>setTimeout(r,w));
+  try{return await getJSON(u,{},25000)}catch(e){if(!/429/.test(e.message))throw e;await new Promise(r=>setTimeout(r,1600));return await getJSON(u,{},25000)}finally{otLast=Date.now()}};
+ const p=otQ.then(run,run);otQ=p.catch(()=>{});return p};
 const elLoad=()=>{if(!elC){try{elC=new Map(Object.entries(JSON.parse(localStorage.getItem('g9.elev'))||{}))}catch(e){elC=new Map()}}return elC};
 async function elevations(pts){elSrc=null;const M=elLoad(),miss=[...new Set(pts.map(ELK).filter(k=>!M.has(k)))];
  const parts=[];for(let i=0;i<miss.length;i+=100)parts.push(miss.slice(i,i+100));
  for(const p of parts){const ll=p.map(k=>k.split(','));
-  let e;try{const j=await retry1(()=>getJSON('https://api.open-meteo.com/v1/elevation?latitude='+ll.map(x=>x[0]).join(',')+'&longitude='+ll.map(x=>x[1]).join(','),{},20000));e=j.elevation}
+  let e;try{const j=await omGet('https://api.open-meteo.com/v1/elevation?latitude='+ll.map(x=>x[0]).join(',')+'&longitude='+ll.map(x=>x[1]).join(','),20000);e=j.elevation}
   catch(err){// Ausweichquelle: OpenTopoData (EU-DEM 25 m) – zählt je Anfrage statt je Punkt
-   try{const j=await getJSON('https://api.opentopodata.org/v1/eudem25m?locations='+ll.map(x=>x[0]+','+x[1]).join('|'),{},25000);e=(j.results||[]).map(r=>r.elevation??0);elSrc='OpenTopoData'}
-   catch(e2){throw err}}
+   try{const j=await otGet('https://api.opentopodata.org/v1/eudem25m?locations='+ll.map(x=>x[0]+','+x[1]).join('|'));e=(j.results||[]).map(r=>r.elevation??0);elSrc='OpenTopoData'}
+   catch(e2){throw new Error(err.message+'; Ausweichquelle: '+e2.message)}}
   if(!Array.isArray(e)||e.length!==p.length)throw new Error('Höhendienst lieferte unvollständige Daten');p.forEach((k,i)=>M.set(k,e[i]))}
  if(parts.length){while(M.size>20000)M.delete(M.keys().next().value);try{localStorage.setItem('g9.elev',JSON.stringify(Object.fromEntries(M)))}catch(e){}}
  return pts.map(x=>M.get(ELK(x)))}
@@ -731,8 +740,8 @@ async function weather(pts,until){const days=Math.max(2,Math.min(16,Math.ceil(((
  const u='https://api.open-meteo.com/v1/forecast?latitude='+pts.map(x=>x[1].toFixed(3)).join(',')+'&longitude='+pts.map(x=>x[0].toFixed(3)).join(',')+
   '&hourly=temperature_2m,precipitation,snowfall,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days='+days;
  const c=wxC.get(u);if(c&&Date.now()-c.t<20*60e3)return c.v;
- let v;try{const j=await retry1(()=>getJSON(u,{},20000));v=Array.isArray(j)?j:[j];v.src='Open-Meteo'}
- catch(err){try{v=await weatherBS(pts,until);v.src='Bright Sky (DWD)'}catch(e2){throw err}}
+ let v;try{const j=await omGet(u,20000);v=Array.isArray(j)?j:[j];v.src='Open-Meteo'}
+ catch(err){try{v=await weatherBS(pts,until);v.src='Bright Sky (DWD)'}catch(e2){throw new Error(err.message+'; Ausweichquelle: '+e2.message)}}
  wxC.set(u,{t:Date.now(),v});return v}
 // Ausweichquelle Wetter: Bright Sky (offene DWD-Daten, ohne Schlüssel), je Punkt eine Abfrage, in das Open-Meteo-Format umgesetzt
 async function weatherBS(pts,until){const from=new Date(Date.now()-3*3600e3).toISOString(),to=new Date(Math.max(until||0,Date.now()+6*3600e3)+3*3600e3).toISOString();
@@ -1373,7 +1382,8 @@ function atUI(){const ind=$('#at-ind'),ln=atLine();if(ind){ind.hidden=!/●/.tes
  try{const m=JSON.parse(localStorage.getItem('g9.atmsg'));if(m&&Date.now()-m.t<7*864e5)h+=`<br>Zuletzt (${new Date(m.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}): ${esc(m.m)}`}catch(e){}
  el.innerHTML=h}
 async function wxTemp(d){if(d.temp!=null)return d.temp;if(d.lat==null||d.lon==null)return null;
- try{const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${(+d.lat).toFixed(3)}&longitude=${(+d.lon).toFixed(3)}&current=temperature_2m`,{},10000);return num0(j.current?.temperature_2m)}catch(e){return null}}
+ try{const j=await omGet(`https://api.open-meteo.com/v1/forecast?latitude=${(+d.lat).toFixed(3)}&longitude=${(+d.lon).toFixed(3)}&current=temperature_2m`,10000);return num0(j.current?.temperature_2m)}
+ catch(e){try{const j=await getJSON(`https://api.brightsky.dev/current_weather?lat=${(+d.lat).toFixed(3)}&lon=${(+d.lon).toFixed(3)}`,{},10000);return num0(j.weather?.temperature)}catch(e2){return null}}}
 const num0=v=>v==null||isNaN(+v)?null:+v;
 const capNow=d=>d.soh>50&&d.soh<=100?car.cap*d.soh/100:car.cap;
 const fmtKm=v=>Math.round(v).toLocaleString('de-DE')+' km';

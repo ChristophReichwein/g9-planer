@@ -110,7 +110,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.5</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.6</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -414,7 +414,8 @@ async function tomtom(pts,dep,vmax){
   for(let i=0;i<n;i++)if(jam[i]==null)dur[i]*=k;
   let km=0;const cum=[0];for(const d of dist)cum.push(km+=d);
   return{src:'tomtom',mw,legM:r.legs.map(l=>l.summary?.lengthInMeters||0),geometry:{coordinates:co},legs:[{annotation:{distance:dist,duration:dur}}],
-   delay:r.summary.trafficDelayInSeconds||0,jams:jams.filter(x=>x.delay>=60).map(x=>({km:cum[x.a0]/1000,len:(cum[x.a1]-cum[x.a0])/1000,delay:x.delay,cat:x.cat}))}})
+   delay:r.summary.trafficDelayInSeconds||0,jams:jams.filter(x=>x.delay>=60).map(x=>{const st=Math.max(1,Math.ceil((x.a1-x.a0)/60));const line=[];for(let i=x.a0;i<x.a1;i+=st)line.push(co[i]);line.push(co[x.a1]);
+    return{km:cum[x.a0]/1000,len:(cum[x.a1]-cum[x.a0])/1000,delay:x.delay,cat:x.cat,v:x.v,c0:co[x.a0],c1:co[x.a1],line}})}})
 }
 /* TomTom-Drossel: Suchanfragen mit Abstand, bei 429 kurz warten und erneut versuchen */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let ttNext=0,ttGap=300;
@@ -829,12 +830,12 @@ function render(){
     <h3>Wetter auf der Strecke</h3><div class="scroll"><table><tr><th class="n">km</th><th class="n">Zeit</th><th class="n">Temp.</th><th class="n">Wind</th><th class="n">Straße/Nieders.</th></tr>${wrows}</table></div>
     <p class="note">Prognose von Open-Meteo (in Deutschland v. a. Wettermodell des DWD), stündlich, etwa alle 40 km – jeweils zu der Uhrzeit, zu der du dort bist, Ladepausen eingerechnet. Wind ist auf deine Fahrtrichtung umgerechnet (Gegenwind kostet, Rückenwind spart); Böen bleiben unberücksichtigt.</p>
     ${r.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
-    ${r.rt.src==='tomtom'?(r.rt.jams.length?`<h3>Verkehr (TomTom, Stand ${fmtT(new Date())})</h3><ul class="tl">${r.rt.jams.map(j=>`<li><span class="tm">km ${n0(j.km)}</span><div><div class="nm">${j.cat==='JAM'?'Stau':j.cat==='ROAD_WORK'?'Baustelle':j.cat==='ROAD_CLOSURE'?'Sperrung':'Behinderung'} +${fmtH(j.delay/3600)}</div><div class="sub">${n1(j.len)} km lang</div></div></li>`).join('')}</ul>`:'<p class="note">Aktuell keine nennenswerten Verkehrsstörungen (TomTom).</p>')
+    ${r.rt.src==='tomtom'?(r.rt.jams.length?`<h3>Verkehr (TomTom, Stand ${fmtT(new Date())})</h3><ul class="tl">${r.rt.jams.map((j,i)=>jamItem(r,j,i)).join('')}</ul>`:'<p class="note">Aktuell keine nennenswerten Verkehrsstörungen (TomTom).</p>')
      :'<p class="note">Verkehr ist nicht eingerechnet. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr.</p>'}</div>
   </div>`;
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
  drawChart(r);drawMap(r);
- fillAvail(r,++rtok);
+ fillAvail(r,++rtok);jamGeo(r,rtok);
 }
 let rtok=0;
 const minsAgo=d=>d?Math.max(0,Math.round((Date.now()-d)/60000)):null;
@@ -901,6 +902,7 @@ $('#res-wrap').addEventListener('click',e=>{const b=e.target.closest('button');i
  if(b.hasAttribute('data-avoid'))avoidStop(b.dataset.avoid,true);
  else if(b.hasAttribute('data-unavoid'))avoidStop(null,false);
  else if(b.hasAttribute('data-take')){const x=r&&r.S.find(s=>s.id===b.dataset.take);if(x)takeStation(x)}
+ else if(b.hasAttribute('data-jam'))showJam(b.dataset.jam);
  else if(b.hasAttribute('data-rf')){avCache.clear();$$('[id^="av-"]').forEach(x=>x.textContent='Belegung wird geprüft …');$$('[id^="alt-"]').forEach(x=>{x.innerHTML='';delete x.dataset.done});$$('details.alt-d').forEach(d=>d.open=false);fillAvail(r,++rtok)}});
 let ro=null;
 function drawChart(r){
@@ -924,6 +926,28 @@ function drawChart(r){
   s.innerHTML=`<path d="${area}" fill="var(--line)" opacity=".7"/>${g}<path d="${line}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>${st}`};
  if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(s);
 }
+/* Staus: wo (Straße, Ort), wann du dort bist, auf der Karte zeigen */
+const JAMN={JAM:'Stau',ROAD_WORK:'Baustelle',ROAD_CLOSURE:'Sperrung'};
+function jamEta(r,j){const c=r.C.find(c=>c.km1>=j.km)||r.C.at(-1);
+ const ch=r.stops.filter(s=>s.km<=j.km).reduce((a,s)=>a+(s.own?Math.max(0,s.h-s.stay/60):s.h),0);
+ return new Date(r.dep.getTime()+(c.tEnd+c.ts)*1000+ch*3600e3)}
+function jamWhere(j){if(!j.where)return '';const w=j.where;
+ return `${w.road?' auf der '+esc(w.road):''}${w.a?' bei '+esc(w.a):''}${w.b&&w.b!==w.a?' bis '+esc(w.b):''}`}
+function jamItem(r,j,i){const eta=jamEta(r,j),mins=(eta-Date.now())/60000;
+ return `<li><span class="tm">km ${n0(j.km)}</span><div><div class="nm">${JAMN[j.cat]||'Behinderung'} +${fmtH(j.delay/3600)}<span id="jw-${i}">${jamWhere(j)}</span></div>
+  <div class="sub">${n1(j.len)} km lang${j.v?` · dort ca. ${Math.round(j.v)} km/h`:''} · du bist ca. ${fmtT(eta)} dort${mins>60?' – bis dahin kann er sich auflösen oder wachsen':''}</div>
+  <button class="btn sec small" type="button" data-jam="${i}" style="margin-top:4px">Auf der Karte zeigen</button></div></li>`}
+async function jamGeo(r,tok){if(!ttKey)return;
+ const name=a=>a?(a.municipalitySubdivision&&a.municipality&&a.municipalitySubdivision!==a.municipality?a.municipality+'-'+a.municipalitySubdivision:a.municipality||a.countrySecondarySubdivision||''):'';
+ const geo=async c=>{try{const j=await ttGet(`https://api.tomtom.com/search/2/reverseGeocode/${c[1].toFixed(5)},${c[0].toFixed(5)}.json?key=${encodeURIComponent(ttKey)}&language=de-DE&returnRoadUse=true`,{},10000);return j.addresses?.[0]?.address||null}catch(e){return null}};
+ for(const [i,j] of r.rt.jams.slice(0,10).entries()){if(!j.where){const [a,b]=await Promise.all([geo(j.c0),geo(j.c1)]);
+   const road=(a?.routeNumbers?.[0]||b?.routeNumbers?.[0]||a?.street||'').replace(/^([ABL])\s?(\d)/,'$1 $2');
+   j.where={road,a:name(a),b:name(b)}}
+  if(tok===rtok&&$('#jw-'+i))$('#jw-'+i).innerHTML=jamWhere(j)}}
+function showJam(i){const r=R[sel],j=r&&r.rt.jams[+i];if(!j||!map)return;
+ $('#map').scrollIntoView({behavior:'smooth',block:'center'});
+ map.fitBounds(L.latLngBounds(j.line.map(c=>[c[1],c[0]])).pad(1.5),{maxZoom:14});
+ layer.eachLayer(l=>{if(l.options?.jam===+i)l.openPopup()})}
 function drawMap(r){
  if(!map)return;layer.clearLayers();
  R.forEach(x=>{if(x.idx!==sel)L.polyline(x.rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#8a949c',weight:4,opacity:.6}).on('click',()=>{sel=x.idx;render()}).addTo(layer)});
@@ -934,6 +958,9 @@ function drawMap(r){
  r.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div style="background:${pcol(s.prov)};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
   .bindPopup(`<b>${esc(s.own?s.name:sname(s))}</b>${!s.own&&s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
  r.wps.filter(w=>!w.ch).forEach(w=>L.marker([w.c[1],w.c[0]],{icon:L.divIcon({className:'',html:'<div style="background:#14181d;border:3px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 1px 4px #0006"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindPopup(`<b>${esc(w.t)}</b><br>Zwischenziel`).addTo(layer));
+ (r.rt.jams||[]).forEach((j,i)=>{const pop=()=>`<b>${JAMN[j.cat]||'Behinderung'} +${fmtH(j.delay/3600)}</b>${jamWhere(j)}<br>du bist ca. ${fmtT(jamEta(r,j))} dort<br>km ${n0(j.km)} · ${n1(j.len)} km lang${j.v?' · ca. '+Math.round(j.v)+' km/h':''}`;
+  L.polyline(j.line.map(c=>[c[1],c[0]]),{color:j.cat==='ROAD_CLOSURE'?'#7a0000':'#e0362c',weight:9,opacity:.9}).bindPopup(pop).addTo(layer);
+  L.marker([j.c0[1],j.c0[0]],{jam:i,icon:L.divIcon({className:'',html:'<div style="background:#e0362c;color:#fff;border:2px solid #fff;border-radius:6px;width:24px;height:22px;display:grid;place-items:center;font:700 14px system-ui;box-shadow:0 1px 4px #0006">!</div>',iconSize:[24,22],iconAnchor:[12,11]})}).bindPopup(pop).addTo(layer)});
  map.fitBounds(pl.getBounds(),{padding:[20,20]});
 }
 

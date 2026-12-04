@@ -6,6 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="G9 Planer">
 <meta name="theme-color" content="#14181d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>G9 Routenplaner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;700&display=swap" rel="stylesheet">
@@ -25,7 +30,7 @@
 button,input,select{font-family:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px max(3vw,14px);background:#14181d;color:#e8ecef}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:calc(14px + env(safe-area-inset-top)) max(3vw,14px,env(safe-area-inset-right)) 14px max(3vw,14px,env(safe-area-inset-left));background:#14181d;color:#e8ecef}
 header h1{font:700 22px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;margin:0;letter-spacing:.2px}
 header h1 b{color:#2cc7c0}
 nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
@@ -122,7 +127,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #drive[hidden]{display:none}
 #drive header{background:#14181d;padding:8px 14px;gap:10px}
 #drive .btn{min-height:50px;font-size:18px}
-.dv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}
+.dv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%}.dv-top .sm{display:none}
+#drive header{padding-top:calc(8px + env(safe-area-inset-top))}
+/* Handy hochkant: Uhr + Status in einer Zeile, darunter alle Knöpfe kompakt in einer Zeile */
+@media(max-width:600px){#drive header{padding:calc(6px + env(safe-area-inset-top)) 10px 6px}.dv-top{gap:6px}
+ #dv-clock{font-size:24px}#dv-gps{font-size:13px;flex:1 1 calc(100% - 110px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #drive .dv-top .btn{min-height:40px;font-size:15px;padding:6px 9px;flex:1 1 auto}.dv-top .lg{display:none}.dv-top .sm{display:inline}}
 #dv-clock{font:700 30px 'Barlow Semi Condensed',Barlow,sans-serif}
 #dv-gps{color:#93a0ab;font-size:16px;margin-right:auto}
 #dv-warn{background:#4a1d12;color:#ffb59e;font:600 21px Barlow,sans-serif;padding:8px 16px}
@@ -189,7 +199,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.11</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -310,6 +320,15 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="actions"><button class="btn" id="tt-save">Speichern und testen</button><button class="btn sec" id="tt-del">Entfernen</button></div>
   <div class="note" id="tt-st"></div>
  </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>App &amp; Datensicherung</h2>
+  <p class="note" style="margin-top:0" id="app-st"></p>
+  <div class="actions" id="app-inst-row" hidden><button class="btn" type="button" id="app-inst">📲 Als App installieren</button></div>
+  <p class="note">Jedes Gerät (Auto, Handy) speichert Fahrten, Favoriten und Einstellungen für sich. Mit der Sicherung überträgst du sie: hier sichern, auf dem anderen Gerät einlesen. Fahrten und Favoriten werden dabei zusammengeführt, nichts wird doppelt.</p>
+  <div class="chk"><label><input type="checkbox" id="bk-keys">Zugangsschlüssel (TomTom, ABRP) mitsichern – Datei dann nicht weitergeben</label></div>
+  <div class="actions"><button class="btn" type="button" id="bk-save">Sicherung speichern</button><button class="btn sec" type="button" id="bk-load">Sicherung einlesen</button><input id="bk-file" type="file" accept=".json,application/json" hidden></div>
+  <div class="note" id="bk-st"></div>
+ </div>
 </div><div class="scol">
  <div class="card" style="max-width:760px">
   <h2>XPENG G9 Performance – Modellwerte</h2>
@@ -343,8 +362,8 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <div id="drive" hidden role="dialog" aria-label="Navigation">
  <header><div class="dv-top"><span id="dv-clock"></span><span id="dv-gps"></span>
   <button class="btn sec" type="button" id="dv-simspd" hidden>Tempo ×20</button>
-  <button class="btn sec" type="button" id="dv-mute">🔊 Ton an</button><button class="btn sec" type="button" id="dv-rep">Ansage wiederholen</button>
-  <button class="btn sec" type="button" id="dv-addb">＋ Ziel</button><button class="btn sec" type="button" id="dv-replan">Neu planen</button><button class="btn" type="button" id="dv-end">Beenden</button></div></header>
+  <button class="btn sec" type="button" id="dv-mute">🔊 Ton an</button><button class="btn sec" type="button" id="dv-rep" aria-label="Ansage wiederholen"><span class="lg">Ansage wiederholen</span><span class="sm">🔁 Ansage</span></button>
+  <button class="btn sec" type="button" id="dv-addb">＋ Ziel</button><button class="btn sec" type="button" id="dv-replan" aria-label="Neu planen"><span class="lg">Neu planen</span><span class="sm">↻ Neu</span></button><button class="btn" type="button" id="dv-end">Beenden</button></div></header>
  <div id="dv-warn" hidden></div>
  <div id="dv-add" hidden>
   <div class="dv-lbl" style="margin-bottom:6px">Neues Ziel oder Zwischenstopp</div>
@@ -1449,7 +1468,7 @@ async function navOsrm(pts){
  const u=`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p[0].toFixed(6)+','+p[1].toFixed(6)).join(';')}?overview=full&geometries=geojson&steps=true`;
  const j=await getJSON(u,{},20000);const r=j.routes?.[0];if(!r)throw new Error('Keine Route gefunden');
  const co=r.geometry.coordinates;let t=0;const ins=[];const legPts=[];
- r.legs.forEach((l,li)=>{l.steps.forEach(st=>{const mv=st.maneuver,d=OS_DIR[mv.modifier]||'',on=st.ref||st.name?' auf '+[st.ref,st.name].filter(Boolean).join(' – '):'';
+ r.legs.forEach((l,li)=>{(l.steps||[]).forEach(st=>{const mv=st.maneuver,d=OS_DIR[mv.modifier]||'',on=st.ref||st.name?' auf '+[st.ref,st.name].filter(Boolean).join(' – '):'';
   const ri=st.destinations?' Richtung '+st.destinations:'';let msg;
   switch(mv.type){case 'depart':msg='Losfahren'+on;break;case 'arrive':msg=li<r.legs.length-1?'Wegpunkt erreicht':'Ziel erreicht';break;
    case 'turn':case 'end of road':msg=(mv.type==='end of road'?'Am Ende der Straße ':'')+(d==='wenden'?'Wenden':(d==='geradeaus'?'Geradeaus weiterfahren':d.charAt(0).toUpperCase()+d.slice(1)+' abbiegen'))+on;break;
@@ -1861,6 +1880,47 @@ $('#dv-simspd').onclick=()=>{if(!D||!D.sim)return;D.simSpd=D.simSpd>=60?2:D.simS
 document.addEventListener('visibilitychange',()=>{if(D&&document.visibilityState==='visible')dvWake()});
 $('#dva-y').onclick=()=>{const o=D&&D.ask;if(!o)return;dvAskClose();o.onYes()};
 $('#dva-n').onclick=()=>{const o=D&&D.ask;if(!o)return;dvAskClose();o.onNo(false)};
+// ---------- App (PWA) und Datensicherung ----------
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let instEv=null;
+function appUI(){const st=$('#app-st');if(!st)return;
+ st.textContent=isApp()?'Läuft als installierte App. Updates kommen automatisch, sobald Netz da ist.'
+  :instEv?'Diese Seite lässt sich als App installieren – mit eigenem Symbol, im Vollbild und mit Start auch ohne Netz.'
+  :isIOS?'Als App auf dem iPhone: in Safari unten auf „Teilen“ (Quadrat mit Pfeil) tippen, dann „Zum Home-Bildschirm“ und „Hinzufügen“.'
+  :'Als App installieren: im Browsermenü (⋮) „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ wählen.';
+ $('#app-inst-row').hidden=!instEv||isApp()}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;appUI()});
+addEventListener('appinstalled',()=>{instEv=null;appUI()});
+$('#app-inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;appUI()};
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+appUI();
+// Sicherung: alles, was gerätübergreifend sinnvoll ist. Gerätesachen (Farben, Kartenmodus, Zoom, Ton) und laufende Aufzeichnungen bleiben am Gerät.
+const BK_DATA=['g9.trips','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip'],BK_KEYS=['g9.tt','g9.abrp'];
+$('#bk-save').onclick=async()=>{const data={};for(const k of [...BK_DATA,...($('#bk-keys').checked?BK_KEYS:[])]){const v=localStorage.getItem(k);if(v!=null)data[k]=v}
+ const d=new Date(),day=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),name=`g9-sicherung-${day}.json`;
+ const blob=new Blob([JSON.stringify({app:'g9-planer',v:1,ts:d.toISOString(),data},null,1)],{type:'application/json'});
+ const n=loadArr('g9.trips').length,msg=`Gesichert: ${n} Fahrt${n===1?'':'en'}, Favoriten, Einstellungen${data['g9.tt']||data['g9.abrp']?' und Zugangsschlüssel':''}.`;
+ // Auf dem Handy über „Teilen“ (Dateien, AirDrop, Mail an dich selbst), sonst als Download
+ const f=typeof File==='function'?new File([blob],name,{type:'application/json'}):null;
+ if(f&&isApp()&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:name});$('#bk-st').textContent=msg;return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ $('#bk-st').textContent=msg};
+$('#bk-load').onclick=()=>$('#bk-file').click();
+$('#bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let j;try{j=JSON.parse(await f.text())}catch(x){$('#bk-st').textContent='Die Datei ist keine gültige Sicherung.';return}
+ if(j?.app!=='g9-planer'||!j.data){$('#bk-st').textContent='Die Datei ist keine Sicherung des G9 Planers.';return}
+ const D0=j.data,arr=k=>{try{return JSON.parse(D0[k]||'[]')||[]}catch(x){return[]}};
+ // Fahrten zusammenführen (gleiche Fahrt = gleiches Datum, km, kWh, Notiz), neueste zuerst
+ const key=t=>[t.date,t.km,t.kwh,t.note].join('|'),have=new Set(trips.map(key)),add=arr('g9.trips').filter(t=>t&&!have.has(key(t)));
+ const mt=[...trips,...add].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const byT=(a,b,max)=>{const out=[...a];for(const x of b)if(x&&!out.some(y=>y.t===x.t))out.push(x);return max?out.slice(0,max):out};
+ const mf=byT(loadArr('g9.favs'),arr('g9.favs')),mr=byT(loadArr('g9.recent'),arr('g9.recent'),10);
+ const keys=BK_KEYS.filter(k=>D0[k]);
+ if(!confirm(`Sicherung vom ${new Date(j.ts).toLocaleString('de-DE')} einlesen?\n\n• ${add.length} neue Fahrt${add.length===1?'':'en'} (vorhandene bleiben)\n• Favoriten und letzte Ziele werden ergänzt\n• Fahrzeugwerte, Planung und Ladetarife werden übernommen${keys.length?'\n• Zugangsschlüssel werden übernommen':''}`))return;
+ save('g9.trips',mt);save('g9.favs',mf);save('g9.recent',mr);
+ for(const k of ['g9.car','g9.plan','g9.price','g9.autotrip',...keys])if(D0[k]!=null)localStorage.setItem(k,D0[k]);
+ $('#bk-st').textContent=`Eingelesen: ${add.length} neue Fahrten. Die Seite wird neu geladen …`;setTimeout(()=>location.reload(),900)};
 window.driveStart=driveStart;window.g9nav={refresh:()=>navRefresh(),check:()=>dvChargeCheck(),state:()=>D};
 }
 </script>

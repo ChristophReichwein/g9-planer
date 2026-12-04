@@ -110,7 +110,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.3</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.4</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -181,6 +181,11 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    </div>
    <label for="t-note">Notiz</label><input id="t-note" placeholder="z. B. A5 Richtung Basel, Regen">
    <button class="btn full" id="t-add">Fahrt speichern</button>
+   <div id="abrp-trip" hidden>
+    <label>Fahrt automatisch über ABRP erfassen</label>
+    <div class="actions"><button class="btn sec" type="button" id="tr-start">Fahrtbeginn merken</button><button class="btn sec" type="button" id="tr-end">Fahrtende übernehmen</button></div>
+    <div class="note" id="tr-st"></div>
+   </div>
    <p class="note">Statt kWh geht auch: Ladestand vorher/nachher × Akkugröße. Die Fahrten bleiben nur in diesem Browser gespeichert.</p>
   </div>
   <div class="card">
@@ -380,7 +385,9 @@ function chunks(rt,vmax){
  for(let i=0;i<dist.length;i++){d+=dist[i];t+=dur[i];
   if(d>=2000||i===dist.length-1){if(d>1){let v=d/Math.max(t,1);const cap=vmax/3.6;if(v>cap){v=cap;t=d/v}
    out.push({a:co[s],b:co[i+1],i0:s,i1:i+1,d,t,v,brg:brg(co[s],co[i+1])})}s=i+1;d=0;t=0}}
- let cd=0,ct=0;for(const c of out){c.km0=cd/1000;cd+=c.d;ct+=c.t;c.km1=cd/1000;c.tEnd=ct}
+ let cd=0,ct=0;for(const c of out){c.km0=cd/1000;cd+=c.d;ct+=c.t;c.km1=cd/1000;c.tEnd=ct;
+  // Autobahnabschnitt? TomTom liefert das je Punkt, sonst am Tempo erkennen (Ø ≥ 85 km/h)
+  if(rt.mw){let m=0;for(let j=c.i0;j<c.i1;j++)if(rt.mw[j])m++;c.mw=m*2>=c.i1-c.i0}else c.mw=c.v>=85/3.6}
  return out}
 /* TomTom: Routen mit Live-Verkehr */
 let ttKey='';try{ttKey=localStorage.getItem('g9.tt')||''}catch(e){}
@@ -404,7 +411,7 @@ async function tomtom(pts,dep,vmax){
   const T=r.summary.travelTimeInSeconds,k=Math.min(1.35,Math.max(0.75,(T-tJam)/Math.max(tFree,1)));
   for(let i=0;i<n;i++)if(jam[i]==null)dur[i]*=k;
   let km=0;const cum=[0];for(const d of dist)cum.push(km+=d);
-  return{src:'tomtom',legM:r.legs.map(l=>l.summary?.lengthInMeters||0),geometry:{coordinates:co},legs:[{annotation:{distance:dist,duration:dur}}],
+  return{src:'tomtom',mw,legM:r.legs.map(l=>l.summary?.lengthInMeters||0),geometry:{coordinates:co},legs:[{annotation:{distance:dist,duration:dur}}],
    delay:r.summary.trafficDelayInSeconds||0,jams:jams.filter(x=>x.delay>=60).map(x=>({km:cum[x.a0]/1000,len:(cum[x.a1]-cum[x.a0])/1000,delay:x.delay,cat:x.cat}))}})
 }
 /* TomTom-Drossel: Suchanfragen mit Abstand, bei 429 kurz warten und erneut versuchen */
@@ -624,8 +631,22 @@ async function analyse(rt,idx,dep,stP,P){
  const dist=totalKm,drive=C.at(-1).tEnd/3600;
  // Stationen auf diese Route abbilden
  const stAll=await stP;
- const S=[];for(const s of stAll){let bi=-1,bd=1e9;for(let i=0;i<C.length;i++){const d=hav(s.c,C[i].b);if(d<bd){bd=d;bi=i}}
-  if(bd<=(s.tt||s.md?4000:1800))S.push({...s,ci:bi,off:bd})}
+ /* Lader nur direkt an der Strecke bis max. 5 km daneben – nie auf der Gegenseite der Autobahn
+    (Rastanlage links der Fahrtrichtung, dicht an der Fahrbahn = Gegenrichtung, außer Autohöfe) */
+ const co=rt.geometry.coordinates,S=[];let nOpp=0;
+ for(const s of stAll){let bi=-1,bd=1e9;for(let i=0;i<C.length;i++){const d=hav(s.c,C[i].b);if(d<bd){bd=d;bi=i}}
+  if(bd>9000)continue;
+  const ky=111320,kx=111320*Math.cos(s.c[1]*rad);let dm=1e12,jm=-1,cr=0;
+  const j0=C[Math.max(0,bi-2)].i0,j1=C[Math.min(C.length-1,bi+2)].i1;
+  for(let j=j0;j<j1&&j<co.length-1;j++){const ax=(co[j][0]-s.c[0])*kx,ay=(co[j][1]-s.c[1])*ky,bx=(co[j+1][0]-s.c[0])*kx,by=(co[j+1][1]-s.c[1])*ky;
+   const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0,px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;
+   if(d<dm){dm=d;jm=j;cr=dx*(-ay-t*dy)-dy*(-ax-t*dx)}}
+  const off=Math.sqrt(dm);if(off>5000||jm<0)continue;
+  let ci=C.findIndex(c=>c.i1>jm);if(ci<0)ci=C.length-1;
+  const left=cr>0;
+  if(C[ci].mw&&left&&off<=350&&!/autohof|truck|tankhof/i.test((s.name||'')+' '+(s.addr||''))){nOpp++;continue}
+  S.push({...s,ci,off,side:left?'links':'rechts'})}
+ if(nOpp)notes.push(`${nOpp} Ladestation${nOpp>1?'en':''} auf Rastanlagen der Gegenrichtung ausgeblendet – dafür müsstest du die Autobahn verlassen und zweimal wenden.`);
  const allowed=s=>(P.enbw&&s.prov==='EnBW')||(P.electra&&s.prov==='Electra')||(P.other&&s.prov==='Andere');
  const okKW=s=>s.kw==null||s.kw>=P.minkw;
  const broken=s=>s.live&&s.live.ev.length&&s.live.ev.every(e=>OOS.has(e.st));
@@ -656,6 +677,8 @@ function simulate(r,P,blocked){
  if(!a.ok)return z;
  if(z.ok&&(a.stops.length>z.stops.length||a.chT>z.chT+1/60))return{...z,prefInfo:`${P.prefkw}-kW-Lader hätten hier ${a.stops.length>z.stops.length?'einen Stopp mehr':'mehr Ladezeit'} gekostet – deshalb der schnellere Plan.`};
  return{...a,prefInfo:a.stops.some(s=>(s.kw||0)>=P.prefkw*0.97)&&a.chT<z.chT-0.5/60?`Mit ${P.prefkw}-kW-Ladern ca. ${Math.round((z.chT-a.chT)*60)} min schneller als ohne.`:''}}
+/* Umweg zu Ladern neben der Strecke: hin und zurück mit ~45 km/h, an der Autobahn plus Ab- und Auffahrt */
+const detourH=(s,C)=>s.off>300?(2*s.off/1000)/45+(C[s.ci]?.mw?3/60:0):0;
 function simPlan(r,P,blocked){
  const {C,E,drive,dep,stayH}=r,cap=car.cap,res=P.res/100*cap,tgt=P.socd/100*cap;
  const cand=r.cand.filter(s=>!blocked.has(s.id));
@@ -675,12 +698,12 @@ function simPlan(r,P,blocked){
    const tiers=P.prefkw?[win.filter(s=>(s.kwEff??s.kw??0)>=P.prefkw*0.97*0.94&&C[s.ci].cum-posE>=eMax*0.7),win]:[win];
    const pref=tiers.map(t=>['EnBW','Electra','Andere'].map(p=>t.filter(s=>s.prov===p)).find(a=>a.length)).find(Boolean)||rc;
    const far=Math.max(...pref.map(s=>C[s.ci].km1));
-   const sc=s=>C[s.ci].km1+((s.pil||0)>=3?8:0)+((s.kwEff||s.kw||0)>=280?3:0)+((s.kwEff||s.kw||0)>=375?3:0)-(s.live&&s.live.ev.some(e=>OOS.has(e.st))?4:0);
+   const sc=s=>C[s.ci].km1-(s.off>300?s.off/1000*4:0)+((s.pil||0)>=3?8:0)+((s.kwEff||s.kw||0)>=280?3:0)+((s.kwEff||s.kw||0)>=375?3:0)-(s.live&&s.live.ev.some(e=>OOS.has(e.st))?4:0);
    const st=pref.filter(s=>far-C[s.ci].km1<=20).reduce((a,b)=>sc(b)>sc(a)?b:a);
    const arr=soc-(C[st.ci].cum-posE),need=endE-C[st.ci].cum+need0+0.03*cap;
    const to=Math.max(arr,Math.min(need,0.8*cap,cap));
-   const kw=st.kwEff||st.kw||P.minkw,h=chargeTime(arr,to,kw)+5/60;
-   stops.push({...st,prevE:posE,prevSoc:soc,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,h,eta:etaAt(st.ci),T:C[st.ci].w.T});
+   const kw=st.kwEff||st.kw||P.minkw,det=detourH(st,C),h=chargeTime(arr,to,kw)+5/60+det;
+   stops.push({...st,det,prevE:posE,prevSoc:soc,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,h,eta:etaAt(st.ci),T:C[st.ci].w.T});
    chT+=h;chSum+=h;soc=to;posE=C[st.ci].cum;pos=st.ci;
   }
   if(!ok||!f)break;
@@ -767,6 +790,7 @@ function render(){
    ${!s.own&&s.addr?`<div class="sub">${esc(s.addr)}</div>`:''}
    <div class="sub">${esc(s.label||s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}${s.pil?' · '+(s.pilKnown?'':'ca. ')+s.pil+' Säule'+(s.pil>1?'n':''):''} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
    ${s.kwWhy?`<div class="sub">⚡ ${esc(s.kwWhy)}.</div>`:''}
+   ${s.det?`<div class="sub">↪ ${n1(s.off/1000)} km neben der Strecke – Umweg ca. ${Math.round(s.det*60)} min (in der Ladezeit enthalten).</div>`:''}
    <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
    <div class="sub">${n1(s.cost.kwh)} kWh ≈ ${eur(s.cost.eur)}${s.cost.blk?' (inkl. '+eur(s.cost.blk)+' Blockiergebühr)':''} · ${PK(s.prov)==='other'?'Preis „Andere“':s.prov+'-Preis'}</div>
    ${s.T<=15&&s.h>0.05?`<div class="sub">❄︎ Akku vorwärmen: um ${fmtT(new Date(s.eta.getTime()-25*60e3))} einschalten (ca. 25 min vor Ankunft, ${n1(s.T)} °C draußen) – dann lädt er von Anfang an schnell.</div>`:''}
@@ -844,7 +868,7 @@ async function fillAlts(r,s,i,tok){
  const rows=await Promise.all(alts.map(async x=>{let av=null;try{av=await avail(x,plan.minkw)}catch(e){}
   const dk=r.C[x.ci].km1-s.km;
   return `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"><div class="nm" style="font-size:15px"><span class="dot" style="background:${pcol(x.prov)}"></span>${esc(sname(x))}</div>
-   <div class="sub">${x.addr?esc(x.addr)+' · ':''}${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'} · ${x.kw?Math.round(x.kw)+' kW':'?'}${x.n?' · '+x.n+' Ladepunkte':''}</div>
+   <div class="sub">${x.addr?esc(x.addr)+' · ':''}${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'}${x.off>300?' · '+n1(x.off/1000)+' km abseits':''} · ${x.kw?Math.round(x.kw)+' kW':'?'}${x.n?' · '+x.n+' Ladepunkte':''}</div>
    <div class="av">${avTxt(av)}</div>
    <div class="actions" style="margin-top:6px"><button class="btn sec small" type="button" data-take="${esc(x.id)}">Stattdessen hier laden</button><a class="btn sec small" href="https://maps.apple.com/?daddr=${x.c[1]},${x.c[0]}">Apple Karten</a></div></div>`}));
  if(tok===rtok&&$('#alt-'+i))box.innerHTML=rows.join('')}
@@ -921,6 +945,30 @@ function renderTrips(){
 $('#t-add').onclick=()=>{const t={date:$('#t-date').value||today(),km:+$('#t-km').value,kwh:+$('#t-kwh').value,v:+$('#t-v').value,temp:$('#t-temp').value===''?null:+$('#t-temp').value,note:$('#t-note').value.trim()};
  if(!(t.km>0&&t.kwh>0&&t.v>0)){$('#csvinfo').textContent='Bitte Strecke, kWh und Ø Tempo angeben.';return}
  trips.unshift(t);save('g9.trips',trips);['t-km','t-kwh','t-v','t-temp','t-note'].forEach(i=>$('#'+i).value='');$('#csvinfo').textContent='Fahrt gespeichert.';renderTrips()};
+/* Fahrt über ABRP: Start-Schnappschuss, am Ende Differenz bilden */
+let trStart=null;try{trStart=JSON.parse(localStorage.getItem('g9.trstart'))}catch(e){}
+function trUI(){$('#abrp-trip').hidden=!abrp.tok;
+ $('#tr-st').innerHTML=trStart?`Fahrtbeginn gemerkt: ${new Date(trStart.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} · ${n1(trStart.soc)} %${trStart.odo!=null?' · '+fmtKm(trStart.odo):''}`:
+  'Vor der Abfahrt „Fahrtbeginn merken“, am Ziel „Fahrtende übernehmen“ – Strecke, Verbrauch, Tempo und Temperatur werden dann eingetragen.'}
+$('#tr-start').onclick=async()=>{$('#tr-st').textContent='Hole Daten vom Auto …';
+ try{const d=await abrpGet();trStart={t:Date.now(),soc:d.soc,odo:d.odo,temp:d.temp,lat:d.lat,lon:d.lon};
+  localStorage.setItem('g9.trstart',JSON.stringify(trStart));trUI();
+  if(d.odo==null)$('#tr-st').innerHTML+='<br>Hinweis: Kein Kilometerstand vom Auto – die Strecke muss am Ende von Hand eingetragen werden.'}
+ catch(e){$('#tr-st').textContent='ABRP: '+e.message}};
+$('#tr-end').onclick=async()=>{if(!trStart){$('#tr-st').textContent='Bitte zuerst „Fahrtbeginn merken“.';return}
+ $('#tr-st').textContent='Hole Daten vom Auto …';
+ try{const d=await abrpGet(),t1=Date.now(),h=(t1-trStart.t)/3.6e6;
+  const km=trStart.odo!=null&&d.odo!=null?d.odo-trStart.odo:null,dsoc=trStart.soc-d.soc,kwh=dsoc*car.cap/100;
+  const msg=[];
+  if(d.charging||dsoc<=0)msg.push('Achtung: Unterwegs wurde offenbar geladen – der Verbrauch aus dem Ladestand stimmt dann nicht. Bitte kWh von Hand korrigieren (z. B. geladene kWh addieren).');
+  if(km!=null&&km>0){$('#t-km').value=km.toFixed(1);if(h>=0.05&&km/h<=200)$('#t-v').value=Math.round(km/h);else msg.push('Ø Tempo bitte von Hand eintragen.')}else msg.push('Strecke bitte von Hand eintragen (kein Kilometerstand).');
+  if(kwh>0)$('#t-kwh').value=n1(kwh).replace(',','.');
+  const temps=[trStart.temp,d.temp].filter(x=>x!=null);if(temps.length)$('#t-temp').value=Math.round(temps.reduce((a,b)=>a+b)/temps.length);
+  {const z=new Date(trStart.t);$('#t-date').value=new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+  msg.unshift(`Übernommen: ${km!=null?n1(km)+' km, ':''}${n1(dsoc)} % Ladestand = ${n1(kwh)} kWh (bei ${car.cap} kWh Akku), Dauer ${Math.floor(h)} h ${Math.round(h%1*60)} min.`);
+  msg.push('Ø Tempo enthält Pausen und Staus – bei längeren Pausen bitte anpassen. Dann „Fahrt speichern“.');
+  $('#tr-st').innerHTML=msg.map(esc).join('<br>');trStart=null;localStorage.removeItem('g9.trstart')}
+ catch(e){$('#tr-st').textContent='ABRP: '+e.message}};
 $('#csv').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  try{const r=parseCarScanner(await f.text());
   $('#csvinfo').innerHTML=`Erkannt: ${r.found.map(esc).join(', ')||'keine bekannten Werte'}.<br>${esc(r.msg)}`;
@@ -982,7 +1030,9 @@ async function abrpGet(){
  else j=await getJSON(u,{},15000);
  const r=j.result||j,t=r.telemetry||{};if(t.soc==null)throw new Error('ABRP lieferte keinen Ladestand'+(j.status&&j.status!=='ok'?' ('+j.status+')':''));
  const ts=[r.timestamp,t.utc,t.timestamp,r.last_update].map(parseTs).find(Boolean)||null;
- return{soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts}}
+ const num=v=>v==null||v===''||isNaN(+v)?null:+v;
+ return{soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts,odo:num(t.odometer),temp:num(t.ext_temp),kwh:num(t.kwh_charged),keys:Object.keys(t).filter(k=>t[k]!=null&&t[k]!=='')}}
+const fmtKm=v=>Math.round(v).toLocaleString('de-DE')+' km';
 function parseTs(v){if(v==null||v==='')return null;
  if(typeof v==='number'||/^\d+(\.\d+)?$/.test(v)){const n=+v;const d=new Date(n>1e12?n:n*1000);return isNaN(d)?null:d}
  let x=String(v).trim().replace(' ','T');if(!/[zZ]|[+-]\d\d:?\d\d$/.test(x))x+='Z';const d=new Date(x);return isNaN(d)||d.getFullYear()<2015?null:d}
@@ -991,10 +1041,10 @@ let carLoc=null;
 async function abrpFill(manual){
  if(!abrp.tok)return;$('#socinfo').textContent='Ladestand wird aus ABRP geholt …';
  try{const d=await abrpGet();$('#soc0').value=Math.round(d.soc);
-  $('#socinfo').textContent=`Vom Auto: ${n1(d.soc)} % (${ago(d.ts)}${d.charging?', lädt gerade':''})`;
+  $('#socinfo').textContent=`Vom Auto: ${n1(d.soc)} % (${ago(d.ts)}${d.charging?', lädt gerade':''})${d.odo!=null?' · Kilometerstand '+fmtKm(d.odo):''}`;
   if(d.lat!=null&&d.lon!=null){carLoc={c:[+d.lon,+d.lat],t:'Standort des Autos'};$('#carpos').hidden=false}}
  catch(e){$('#socinfo').textContent=manual?'ABRP: '+e.message:''}}
-const abrpUI=()=>{$('#socabrp').hidden=!abrp.tok;if(!abrp.tok)$('#carpos').hidden=true};
+const abrpUI=()=>{$('#socabrp').hidden=!abrp.tok;if(!abrp.tok)$('#carpos').hidden=true;trUI()};
 $('#abrptok').value=abrp.tok;$('#abrpkey').value=abrp.key;abrpUI();
 $('#socabrp').onclick=()=>abrpFill(true);
 $('#carpos').onclick=()=>{if(carLoc){pick.from=carLoc;$('#from').value=carLoc.t}};
@@ -1002,7 +1052,9 @@ $('#abrp-del').onclick=()=>{abrp={tok:'',key:''};$('#abrptok').value='';$('#abrp
 $('#abrp-save').onclick=async()=>{abrp={tok:$('#abrptok').value.trim(),key:$('#abrpkey').value.trim()};try{localStorage.setItem('g9.abrp',JSON.stringify(abrp))}catch(e){}abrpUI();
  if(!abrp.tok){$('#abrp-st').textContent='Bitte den Telemetrie-Token eintragen.';return}
  $('#abrp-st').textContent='Teste Verbindung zu ABRP …';
- try{const d=await abrpGet();$('#abrp-st').innerHTML=`✓ Verbindung klappt: Ladestand ${n1(d.soc)} % (${esc(ago(d.ts))})${d.lat!=null?', Standort vorhanden':''}.`;abrpFill()}
+ try{const d=await abrpGet();$('#abrp-st').innerHTML=`✓ Verbindung klappt: Ladestand ${n1(d.soc)} % (${esc(ago(d.ts))})${d.lat!=null?', Standort vorhanden':''}.<br>`+
+  (d.odo!=null?`Kilometerstand: <b>${fmtKm(d.odo)}</b>`:'Kilometerstand: <b>wird nicht geliefert</b> (Enode/ABRP gibt für dein Auto keinen Wert „odometer“ weiter).')+
+  (d.temp!=null?` · Außentemperatur ${n1(d.temp)} °C`:'')+`<br><span class="sub">Vom Auto geliefert: ${esc(d.keys.join(', '))}</span>`;abrpFill()}
  catch(e){$('#abrp-st').innerHTML='✗ '+esc(e.message)+(/nicht erreichbar/.test(e.message)?' – vermutlich lässt ABRP Abfragen direkt aus dem Browser nicht zu. Schick Claude einen Screenshot, dann bauen wir einen Umweg.':/40[13]/.test(e.message)?' – Token oder API-Schlüssel stimmen nicht.':'')}};
 abrpFill();
 const ttSt=t=>$('#tt-st').innerHTML=t;

@@ -109,7 +109,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.0</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.0.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -199,7 +199,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>Ladetarife</h2>
-  <p class="note" style="margin-top:0">Preise in Cent. Damit rechnet der Planer die Kosten jedes Ladestopps und jeder Route aus. Die Startwerte sind nur Beispiele – bitte deine eigenen Preise eintragen. Eine Blockiergebühr wird ab der angegebenen Minute je Minute aufgeschlagen (0 = keine).</p>
+  <p class="note" style="margin-top:0">Preise in Cent. Damit rechnet der Planer die Kosten jedes Ladestopps und jeder Route aus. Voreingestellt: EnBW 30,9 ct (mit Collect und Gutscheinen), Electra+ Smart 34 ct, EnBW-Blockiergebühr 10 ct/min ab 4 h. Electra berechnet 40 ct/min erst ab 80 % Ladestand und voller Station – der Planer lädt dort ohnehin meist nur bis 80 %. Eine Blockiergebühr wird ab der angegebenen Minute je Minute aufgeschlagen (0 = keine).</p>
   <div id="tarif"></div>
   <div class="row" style="max-width:360px"><div><label for="pr-loss">Ladeverluste %</label><input id="pr-loss" type="number" min="0" max="20" step="1"></div></div>
   <div class="note" id="pr-st"></div>
@@ -249,7 +249,7 @@ const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. In
  ['aux','Grundlast (Elektronik)','kW',0.1],['heat','Heizung je °C unter 20 °C','kW',0.01],['peak','Max. Ladeleistung','kW',10]];
 const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,minfree:1,enbw:true,electra:true,other:false};
 let car=load('g9.car',CAR_DEF), plan=load('g9.plan',PLAN_DEF), trips=loadArr('g9.trips');
-const PRICE_DEF={enbw:59,electra:44,other:69,enbwMin:0,enbwAfter:0,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6};
+const PRICE_DEF={enbw:30.9,electra:34,other:69,enbwMin:10,enbwAfter:240,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6};
 let price=load('g9.price',PRICE_DEF);
 const PK=p=>p==='EnBW'?'enbw':p==='Electra'?'electra':'other';
 const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
@@ -895,7 +895,7 @@ renderCar();
 /* Ladetarife */
 function renderTarif(){
  $('#tarif').innerHTML=[['enbw','EnBW'],['electra','Electra'],['other','Andere']].map(([k,n])=>`<div class="trow"><b>${n}</b>
-  <div><label for="pr-${k}">ct/kWh</label><input id="pr-${k}" type="number" min="0" step="1" value="${price[k]}"></div>
+  <div><label for="pr-${k}">ct/kWh</label><input id="pr-${k}" type="number" min="0" step="0.1" inputmode="decimal" value="${price[k]}"></div>
   <div><label for="pr-${k}Min">Blockier ct/min</label><input id="pr-${k}Min" type="number" min="0" step="1" value="${price[k+'Min']}"></div>
   <div><label for="pr-${k}After">ab Minute</label><input id="pr-${k}After" type="number" min="0" step="5" value="${price[k+'After']}"></div></div>`).join('');
  $('#pr-loss').value=price.loss;

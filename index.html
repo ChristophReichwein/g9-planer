@@ -253,7 +253,7 @@ const loadArr=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 /* ---------- Einstellungen ---------- */
-const CAR_DEF={cap:90,mass:2550,cda:0.76,crr:0.0095,eta:0.88,regen:0.65,aux:0.4,heat:0.08,peak:525,usefac:true};
+const CAR_DEF={cap:92.2,mass:2550,cda:0.76,crr:0.0095,eta:0.88,regen:0.65,aux:0.4,heat:0.08,peak:525,usefac:true};
 const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. Insassen','kg',10],['cda','Luftwiderstand cw·A','m²',0.01],
  ['crr','Rollwiderstand','',0.0005],['eta','Antriebswirkungsgrad','0–1',0.01],['regen','Rekuperation','0–1',0.01],
  ['aux','Grundlast (Elektronik)','kW',0.1],['heat','Heizung je °C unter 20 °C','kW',0.01],['peak','Max. Ladeleistung','kW',10]];

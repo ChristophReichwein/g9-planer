@@ -22,4 +22,6 @@ Seit v2.5: „Kartenansicht ohne Ziel“ – mitlaufende Karte ohne Route mit St
 
 Seit v2.6: Fahrterkennung per GPS, solange Karte oder Navigation offen ist – Start ab 5 km/h, Ende nach 5 min Stillstand, beim Laden oder beim Beenden; Strecke und Fahrzeit aus GPS, Ladestand vorher/nachher von ABRP. Ohne Karte weiter über den Kilometerstand.
 
+Seit v2.8: Die GPS-Fahrterkennung läuft unabhängig von Karte und Navigation weiter, solange die Seite offen ist – Wechsel zwischen Planen und Karte beginnen keine neue Fahrt.
+
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

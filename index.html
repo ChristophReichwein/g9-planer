@@ -183,7 +183,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.7</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.8</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1254,9 +1254,14 @@ let atBusy=false;
 /* GPS-Erkennung: Karte/Navigation offen -> Tempo > 5 km/h startet, 5 min Stillstand beendet. Ladestand vorher/nachher von ABRP. */
 let lastAbrp=null,gtrip=null,gpend=null;try{gtrip=JSON.parse(localStorage.getItem('g9.gtrip'));gpend=JSON.parse(localStorage.getItem('g9.gpend'))}catch(e){}
 const gSave=()=>{try{for(const[k,v]of[['g9.gtrip',gtrip],['g9.gpend',gpend]])v?localStorage.setItem(k,JSON.stringify(v)):localStorage.removeItem(k)}catch(e){}};
-function gpsTrip(){if(!autoOn()||!abrp.tok||!D||D.sim||!D.fix)return;const f=D.fix,now=Date.now(),p=[f.lon,f.lat],fresh=now-f.t<15000;
- if(f.t!==D.gpT){if(D.gpP&&f.t>D.gpT){const dt=(f.t-D.gpT)/1000;D.gv=hav(D.gpP,p)/dt*3.6}D.gpP=p;D.gpT=f.t}
- let v=fresh?(f.v??D.gv??null):0;
+// eigener GPS-Empfang für die Fahrterkennung – läuft unabhängig von Karte/Navigation weiter, solange die Seite offen ist
+let gW=null,gFix=null;const G={};
+function gpsWatch(){if(gW!=null||!('geolocation' in navigator)||!autoOn()||!abrp.tok)return;
+ gW=navigator.geolocation.watchPosition(q=>{const c=q.coords;gFix={lat:c.latitude,lon:c.longitude,acc:c.accuracy??10,v:c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:null,t:Date.now()};gpsTrip()},()=>{},{enableHighAccuracy:true,maximumAge:2000,timeout:30000})}
+function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFix,now=Date.now(),p=[f.lon,f.lat],fresh=now-f.t<15000;
+ if(gtrip&&now-gtrip.lt>10*60e3){gtripEnd('Unterbrechung');return} // lange keine Position (Seite zu) -> Fahrt bis dahin abschließen
+ if(f.t!==G.t){if(G.p&&f.t>G.t){const dt=(f.t-G.t)/1000;G.v=hav(G.p,p)/dt*3.6}G.p=p;G.t=f.t}
+ let v=fresh?(f.v??G.v??null):0;
  if(gtrip&&gtrip.last&&fresh&&f.t>gtrip.lt){const d=hav(gtrip.last,p),dt=(f.t-gtrip.lt)/1000;if(v==null)v=dt>0?d/dt*3.6:0;
   if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250){if(d>3)gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t}}
  v=v??0;
@@ -1306,7 +1311,7 @@ function atLine(){if(!autoOn())return '';
 function atUI(){const ind=$('#at-ind'),ln=atLine();if(ind){ind.hidden=!/●/.test(ln);}const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
  if(autoOn()&&ln){h=esc(ln)}else
  if(!autoOn())h='Aus – Fahrten nur von Hand.';
- else h='Bereit. Mit offener Karte oder Navigation startet die Aufzeichnung ab 5 km/h (GPS) und endet nach 5 min Stillstand oder beim Laden. Ist nur die Seite offen, zählt der Kilometerstand vom Auto (Ende bei Laden oder 20 min ohne neue Daten).';
+ else h='Bereit. Solange die Seite offen ist (Planen, Karte oder Navigation), startet die Aufzeichnung ab 5 km/h (GPS) und endet nach 5 min Stillstand oder beim Laden. Wechsel zwischen Planen und Karte unterbrechen sie nicht. Ohne GPS-Freigabe zählt der Kilometerstand vom Auto.';
  if(lastAbrp)h+=`<br>Letzte Daten vom Auto: Stand ${lastAbrp.ts?fmtT(lastAbrp.ts):'?'} · ${n1(lastAbrp.soc)} %${lastAbrp.odo!=null?' · '+fmtKm(lastAbrp.odo):''}`;
  try{const m=JSON.parse(localStorage.getItem('g9.atmsg'));if(m&&Date.now()-m.t<7*864e5)h+=`<br>Zuletzt (${new Date(m.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}): ${esc(m.m)}`}catch(e){}
  el.innerHTML=h}
@@ -1333,7 +1338,10 @@ $('#abrptok').value=abrp.tok;$('#abrpkey').value=abrp.key;abrpUI();
 $('#socabrp').onclick=()=>abrpFill(true);
 $('#tr-auto').onchange=e=>{localStorage.setItem('g9.autotrip',e.target.checked?'1':'0');if(!e.target.checked){atrip=null;atSave()}atUI()};
 // außerhalb der Navigation alle 2 min Messpunkt holen (Navigation fragt selbst alle 90 s)
-setInterval(()=>{if(gtrip&&!D&&Date.now()-gtrip.t1>10*60e3)gtripEnd('Karte geschlossen');if(gpend&&Date.now()-gpend.t1>30*60e3)gFinal();if(abrp.tok&&autoOn()&&!(D&&!D.sim))abrpGet().catch(()=>{})},90e3);
+setInterval(()=>{if(gtrip)gpsTrip()},5e3);
+// GPS für die Fahrterkennung gleich starten, wenn der Standort schon freigegeben ist (sonst beim Öffnen von Karte/Navigation)
+try{if(gtrip)gpsWatch();else navigator.permissions?.query({name:'geolocation'}).then(r=>{if(r.state==='granted')gpsWatch()}).catch(()=>{})}catch(e){}
+setInterval(()=>{if(gpend&&Date.now()-gpend.t1>30*60e3)gFinal();if(abrp.tok&&autoOn()&&!(D&&!D.sim))abrpGet().catch(()=>{})},90e3);
 setTimeout(()=>{if(abrp.tok&&autoOn())abrpGet().catch(()=>{})},3000);
 $('#carpos').onclick=()=>{if(carLoc){pick.from=carLoc;$('#from').value=carLoc.t}};
 $('#abrp-del').onclick=()=>{abrp={tok:'',key:''};$('#abrptok').value='';$('#abrpkey').value='';try{localStorage.removeItem('g9.abrp')}catch(e){}abrpUI();$('#abrp-st').textContent='Entfernt.'};
@@ -1569,7 +1577,6 @@ async function dvAlts(){const s=D.next;if(!s)return;const box=$('#dv-alts');box.
 function dvTick(pos){if(!D)return;
  if(pos){const c=pos.coords;D.fix={lat:c.latitude,lon:c.longitude,acc:c.accuracy??10,v:c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:null,hd:c.heading!=null&&!isNaN(c.heading)?c.heading:null,t:Date.now()}}
  if(!D.fix)return;
- gpsTrip();
  if(D.free){if(D.fix.hd!=null&&(D.fix.v??0)>8)D.hd=D.fix.hd;dvFreeGeo();dvDraw();navFollow();return}
  if(D.N){const p=navProj(D.fix.lon,D.fix.lat);
   const tol=Math.max(45,Math.min(150,(D.fix.acc||10)*1.5));
@@ -1757,7 +1764,7 @@ function dvDrawFree(){
 async function driveFree(){driveStop(true);
  D={free:true,said:new Set(),reached:new Set(),stops:[],wp:[],mute:localStorage.getItem(dvMuteKey)==='1',sim:false,km:null,m:null,j:0,timers:[],follow:true};
  $('#drive').hidden=false;document.body.style.overflow='hidden';$('#dv-center').hidden=true;$('#dv-simspd').hidden=true;$('#dv-replan').hidden=true;$('[data-mm=all]').hidden=true;
- navMapInit();navDrawRoute();dvModeUI();dvWake();dvDraw();
+ navMapInit();navDrawRoute();dvModeUI();dvWake();dvDraw();gpsWatch();
  if('geolocation' in navigator)D.watch=navigator.geolocation.watchPosition(p=>dvTick(p),e=>{if(D)$('#dv-gps').textContent='GPS: '+(e.message||'Fehler')},{enableHighAccuracy:true,maximumAge:2000,timeout:30000});
  dvAbrp();D.timers.push(setInterval(dvAbrp,90e3),setInterval(()=>{if(D&&D.fix)dvTick(null)},5e3))}
 window.driveFree=driveFree;
@@ -1769,7 +1776,7 @@ async function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine R
  D={...dvPrep(r),said:new Set(),reached:new Set(),mute:localStorage.getItem(dvMuteKey)==='1',sim:!!sim,simSpd:sim||0,km:null,m:null,j:0,timers:[],follow:true};
  const wpv=r.wps.filter(w=>!w.ch).map(w=>({id:'v'+w.km.toFixed(2),c:w.c,km:w.km}));
  D.wp=[...D.stops.map(s=>({id:s.id,c:s.c,km:s.km,stop:true})),...wpv].sort((a,b)=>a.km-b.km).concat([{id:'ziel',c:pick.to?.c||r.rt.geometry.coordinates.at(-1),km:r.dist}]);
- $('#drive').hidden=false;document.body.style.overflow='hidden';$('#dv-center').hidden=true;$('#dv-simspd').hidden=!sim;$('#dv-replan').hidden=false;$('[data-mm=all]').hidden=false;
+ $('#drive').hidden=false;document.body.style.overflow='hidden';$('#dv-center').hidden=true;$('#dv-simspd').hidden=!sim;if(!sim)gpsWatch();$('#dv-replan').hidden=false;$('[data-mm=all]').hidden=false;
  navMapInit();navDrawRoute();dvDraw();dvWake();dvModeUI();
  // Startposition: Simulation am Routenanfang, sonst erste GPS-Position (max. 15 s warten)
  let from=r.rt.geometry.coordinates[0],hd=null;
@@ -1797,7 +1804,7 @@ function navSim(){let m=0,wait=0;const N=D.N;if(!N)return;
   if(le!=null&&le<N.cm.at(-1)-1){nm=le;wait=6}m=nm;
   const i=Math.max(0,N.cm.findIndex(c=>c>=m)),p=N.co[i];
   D.fix={lat:p[1],lon:p[0],acc:5,v:wait?0:v*3.6,hd:null,t:Date.now()};dvTick(null)},1000))}
-function driveStop(keep){if(!D)return;if(!keep&&gtrip)gtripEnd('Karte beendet');dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
+function driveStop(keep){if(!D)return;dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
  try{speechSynthesis.cancel()}catch(e){}if(D.lay)D.lay.remove();if(D.me)D.me.remove();D=null;if(!keep){$('#drive').hidden=true;document.body.style.overflow=''}}
 async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvSocNow().v);
  const p=[D.fix.lon,D.fix.lat];

@@ -110,7 +110,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.4.1</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.5</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -150,6 +150,8 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <select id="minkw"><option value="50">ab 50 kW</option><option value="100">ab 100 kW</option><option value="150">ab 150 kW</option><option value="250">ab 250 kW</option></select>
    <label for="prefkw">Bevorzugte Ladeleistung</label>
    <select id="prefkw"><option value="0">keine Vorliebe</option><option value="300">300 kW und mehr bevorzugen</option><option value="400">400 kW und mehr bevorzugen</option></select>
+   <label for="maxoff">Lader höchstens so weit neben der Strecke</label>
+   <select id="maxoff"><option value="2">2 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select>
    <label for="minfree">Mindestens frei am Ladestopp</label>
    <select id="minfree"><option value="0">egal (Belegung nur anzeigen)</option><option value="1">1 Säule</option><option value="2">2 Säulen</option><option value="4">4 Säulen</option></select>
    <button class="btn full" id="go">Routen berechnen</button>
@@ -255,7 +257,7 @@ const CAR_DEF={cap:90,mass:2550,cda:0.76,crr:0.0095,eta:0.88,regen:0.65,aux:0.4,
 const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. Insassen','kg',10],['cda','Luftwiderstand cw·A','m²',0.01],
  ['crr','Rollwiderstand','',0.0005],['eta','Antriebswirkungsgrad','0–1',0.01],['regen','Rekuperation','0–1',0.01],
  ['aux','Grundlast (Elektronik)','kW',0.1],['heat','Heizung je °C unter 20 °C','kW',0.01],['peak','Max. Ladeleistung','kW',10]];
-const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,prefkw:400,minfree:1,enbw:true,electra:true,other:false};
+const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,prefkw:400,minfree:1,maxoff:10,enbw:true,electra:true,other:false};
 let car=load('g9.car',CAR_DEF), plan=load('g9.plan',PLAN_DEF), trips=loadArr('g9.trips');
 const PRICE_DEF={enbw:30.9,electra:34,other:69,enbwMin:10,enbwAfter:240,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6};
 let price=load('g9.price',PRICE_DEF);
@@ -334,9 +336,9 @@ $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfü
 const pad=n=>String(n).padStart(2,'0');
 const nowLocal=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
 $('#dep').value=nowLocal();
-for(const k of ['soc0','socd','res','vmax','minkw','minfree','prefkw'])$('#'+k).value=plan[k];
+for(const k of ['soc0','socd','res','vmax','minkw','minfree','prefkw','maxoff'])$('#'+k).value=plan[k]??PLAN_DEF[k];
 for(const k of ['enbw','electra','other'])$('#p-'+k).checked=plan[k];
-function readPlan(){for(const k of ['soc0','socd','res','vmax','minkw'])plan[k]=+$('#'+k).value||PLAN_DEF[k];plan.minfree=+$('#minfree').value;plan.prefkw=+$('#prefkw').value;
+function readPlan(){for(const k of ['soc0','socd','res','vmax','minkw'])plan[k]=+$('#'+k).value||PLAN_DEF[k];plan.minfree=+$('#minfree').value;plan.prefkw=+$('#prefkw').value;plan.maxoff=+$('#maxoff').value||PLAN_DEF.maxoff;
  for(const k of ['enbw','electra','other'])plan[k]=$('#p-'+k).checked;save('g9.plan',plan);return plan}
 
 /* ---------- Karte ---------- */
@@ -483,17 +485,17 @@ let mdDiag={calls:0,sites:0};
 /* EnBW in Rasterzellen entlang aller Routen, Electra in einem Rutsch (deutschlandweit wenige Standorte) */
 async function mdCorridor(routes,P,prog){
  const ops=[];if(P.enbw)ops.push('ENBW');if(P.electra)ops.push('Electra');if(!ops.length)return[];
- const DY=0.3,DX=0.45,cells=new Set();let la0=90,la1=-90,lo0=180,lo1=-180;
+ const DY=0.3,DX=0.45,cells=new Set(),py=((P.maxoff||10)+1)/111,px=py*1.6;let la0=90,la1=-90,lo0=180,lo1=-180;
  for(const r of routes){const co=r.geometry.coordinates;let d=1e9;
   for(let i=0;i<co.length;i++){if(i)d+=hav(co[i-1],co[i]);if(d<1500&&i<co.length-1)continue;d=0;const[lo,la]=co[i];
    la0=Math.min(la0,la);la1=Math.max(la1,la);lo0=Math.min(lo0,lo);lo1=Math.max(lo1,lo);
-   for(const[dy,dx]of[[0,0],[.04,.06],[-.04,-.06],[.04,-.06],[-.04,.06]])cells.add(Math.floor((la+dy)/DY)+':'+Math.floor((lo+dx)/DX))}}
+   for(const[dy,dx]of[[0,0],[py,px],[-py,-px],[py,-px],[-py,px]])cells.add(Math.floor((la+dy)/DY)+':'+Math.floor((lo+dx)/DX))}}
  const rows={};for(const c of cells){const[y,x]=c.split(':').map(Number);(rows[y]??=[]).push(x)}
  const jobs=[];
  if(ops.includes('ENBW'))for(const[y,xs]of Object.entries(rows)){xs.sort((a,b)=>a-b);let a=xs[0],b=xs[0];
   const push=()=>jobs.push(`operator_name=ENBW&lat_min=${(y*DY).toFixed(2)}&lat_max=${((+y+1)*DY).toFixed(2)}&lon_min=${(a*DX).toFixed(2)}&lon_max=${((b+1)*DX).toFixed(2)}`);
   for(const x of xs.slice(1)){if(x===b+1&&b-a<3)b=x;else{push();a=b=x}}push()}
- if(ops.includes('Electra'))jobs.push(`operator_name=Electra&exclude_source_uid=bnetza_api&lat_min=${(la0-.1).toFixed(2)}&lat_max=${(la1+.1).toFixed(2)}&lon_min=${(lo0-.15).toFixed(2)}&lon_max=${(lo1+.15).toFixed(2)}`);
+ if(ops.includes('Electra'))jobs.push(`operator_name=Electra&exclude_source_uid=bnetza_api&lat_min=${(la0-py).toFixed(2)}&lat_max=${(la1+py).toFixed(2)}&lon_min=${(lo0-px).toFixed(2)}&lon_max=${(lo1+px).toFixed(2)}`);
  mdDiag={calls:jobs.length,sites:0};let done=0;prog&&prog(0,jobs.length);
  const res=await Promise.all(jobs.map(q=>mdPaged(q).then(x=>{prog&&prog(++done,jobs.length);return x})));
  const seen=new Set(),out=[];
@@ -632,19 +634,22 @@ async function analyse(rt,idx,dep,stP,P){
  // Stationen auf diese Route abbilden
  const stAll=await stP;
  /* Lader nur direkt an der Strecke bis max. 5 km daneben – nie auf der Gegenseite der Autobahn
-    (Rastanlage links der Fahrtrichtung, dicht an der Fahrbahn = Gegenrichtung, außer Autohöfe) */
+    Gegenrichtung = Rastanlage/Raststätte links der Fahrtrichtung dicht an der Fahrbahn. Lader in Orten, Gewerbegebieten
+    und Autohöfen erreicht man über die Ausfahrt aus beiden Richtungen – die bleiben drin. */
+ const MAXOFF=(P.maxoff||10)*1000,RAST=/rastst|raststätte|rastanlage|rasthof|rastplatz|tank\s*(&|und)?\s*rast|serways|autobahn|\bBAB\s?\d|^\s*A\s?\d{1,3}\b|,\s*A\s?\d{1,3}\b|parkplatz|\b(nord|süd|sued|ost|west)\s*$/i;
  const co=rt.geometry.coordinates,S=[];let nOpp=0;
  for(const s of stAll){let bi=-1,bd=1e9;for(let i=0;i<C.length;i++){const d=hav(s.c,C[i].b);if(d<bd){bd=d;bi=i}}
-  if(bd>9000)continue;
+  if(bd>MAXOFF+5000)continue;
   const ky=111320,kx=111320*Math.cos(s.c[1]*rad);let dm=1e12,jm=-1,cr=0;
   const j0=C[Math.max(0,bi-2)].i0,j1=C[Math.min(C.length-1,bi+2)].i1;
   for(let j=j0;j<j1&&j<co.length-1;j++){const ax=(co[j][0]-s.c[0])*kx,ay=(co[j][1]-s.c[1])*ky,bx=(co[j+1][0]-s.c[0])*kx,by=(co[j+1][1]-s.c[1])*ky;
    const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0,px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;
    if(d<dm){dm=d;jm=j;cr=dx*(-ay-t*dy)-dy*(-ax-t*dx)}}
-  const off=Math.sqrt(dm);if(off>5000||jm<0)continue;
+  const off=Math.sqrt(dm);if(off>MAXOFF||jm<0)continue;
   let ci=C.findIndex(c=>c.i1>jm);if(ci<0)ci=C.length-1;
   const left=cr>0;
-  if(C[ci].mw&&left&&off<=350&&!/autohof|truck|tankhof/i.test((s.name||'')+' '+(s.addr||''))){nOpp++;continue}
+  const lbl=(s.name||'')+' '+(s.addr||'');
+  if(C[ci].mw&&left&&off<=450&&RAST.test(lbl)&&!/autohof|truck|tankhof/i.test(lbl)){nOpp++;continue}
   S.push({...s,ci,off,side:left?'links':'rechts'})}
  if(nOpp)notes.push(`${nOpp} Ladestation${nOpp>1?'en':''} auf Rastanlagen der Gegenrichtung ausgeblendet – dafür müsstest du die Autobahn verlassen und zweimal wenden.`);
  const allowed=s=>(P.enbw&&s.prov==='EnBW')||(P.electra&&s.prov==='Electra')||(P.other&&s.prov==='Andere');

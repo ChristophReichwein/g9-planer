@@ -33,6 +33,14 @@ nav button{background:transparent;color:#c5ced5;border:1px solid #333c45;border-
 nav button.on{background:#2cc7c0;color:#0d1114;border-color:#2cc7c0}
 main{max-width:1400px;margin:0 auto;padding:16px max(2vw,10px)}
 .view{display:none}.view.on{display:block}
+.fgrid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:0 24px;align-items:start}
+.fgrid .row{gap:10px}.fgrid select{width:100%}
+.gorow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.gorow .btn{min-width:240px}.gorow .status{flex:1;margin:0}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.mapcol{position:sticky;top:10px}
+#res-side .alts{margin-top:0}#res-more .two{margin-top:16px}
+@media(max-width:1000px){.fgrid{grid-template-columns:1fr 1fr}.fgrid .fcol:first-child{grid-column:1/-1}}
+@media(max-width:700px){.gorow .btn,.gorow .status{flex:1 1 100%}.fgrid,.pgrid{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}#map{height:55vh}}
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -58,7 +66,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .inline{display:flex;gap:6px}.inline input{flex:1}.inline select{width:auto;flex:none;padding:8px 6px}
 .status{margin-top:12px;font-size:14px;color:var(--mut);min-height:20px}
 .status.err{color:var(--warn)}
-#map{height:min(52vh,460px);border-radius:12px;border:1px solid var(--line);z-index:0}
+#map{height:calc(100vh - 100px);max-height:820px;min-height:320px;border-radius:12px;border:1px solid var(--line);z-index:0}
 .alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
 .alt{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ink);font:15px Barlow,sans-serif}
 .alt.on{border-color:var(--acc);background:var(--acc2)}
@@ -175,7 +183,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.6</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.7</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -185,9 +193,10 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <main>
 
 <section class="view on" id="v-plan">
- <div class="grid">
-  <div class="card">
-   <h2>Fahrt</h2>
+ <div class="card">
+  <h2>Fahrt</h2>
+  <div class="fgrid">
+   <div class="fcol">
    <label for="from">Start</label>
    <div class="geo inline"><input id="from" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" id="here" title="Aktueller Standort">Hier</button><button class="btn sec small" id="carpos" title="Standort des Autos (ABRP)" hidden>Auto</button><button class="btn sec small" type="button" id="from-x" title="Start leeren" aria-label="Start leeren">✕</button><div class="sug" id="from-s" hidden></div></div>
    <div id="vias"></div>
@@ -195,6 +204,8 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <div class="geo inline"><input id="to" autocomplete="off" placeholder="Adresse oder Ort"><button class="btn sec small" type="button" id="fav-b" title="Ziel als Favorit speichern">☆</button><button class="btn sec small" type="button" id="to-x" title="Ziel leeren" aria-label="Ziel leeren">✕</button><div class="sug" id="to-s" hidden></div></div>
    <div class="pickrow"><select id="fav-sel" aria-label="Favoriten"></select><select id="recent-sel" aria-label="Letzte Ziele"></select><button class="btn sec small" type="button" id="swap" title="Start und Ziel tauschen">⇄</button></div>
    <button class="btn sec small" id="addvia" type="button" style="margin-top:8px">+ Zwischenziel</button>
+   </div>
+   <div class="fcol">
    <label for="dep">Abfahrt</label>
    <div class="inline"><input id="dep" type="datetime-local"><button class="btn sec small" type="button" id="dep-now" hidden>Jetzt</button></div>
    <div class="note" id="dep-note" style="margin-top:4px">Aktuelle Zeit – zum Vorausplanen einfach ändern.</div>
@@ -206,29 +217,31 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
     <div><label for="res">Reserve am Lader %</label><input id="res" type="number" min="3" max="40"></div>
     <div><label for="vmax">Max. Tempo km/h</label><input id="vmax" type="number" min="80" max="200" step="5"></div>
    </div>
+   </div>
+   <div class="fcol">
    <label>Ladeanbieter</label>
    <div class="chk">
     <label><input type="checkbox" id="p-enbw"><span class="dot" style="background:var(--enbw)"></span>EnBW</label>
     <label><input type="checkbox" id="p-electra"><span class="dot" style="background:var(--electra)"></span>Electra</label>
     <label><input type="checkbox" id="p-other"><span class="dot" style="background:var(--other)"></span>Andere</label>
    </div>
-   <label for="minkw">Mindestleistung Lader</label>
-   <select id="minkw"><option value="50">ab 50 kW</option><option value="100">ab 100 kW</option><option value="150">ab 150 kW</option><option value="250">ab 250 kW</option></select>
-   <label for="prefkw">Bevorzugte Ladeleistung</label>
-   <select id="prefkw"><option value="0">keine Vorliebe</option><option value="300">300 kW und mehr bevorzugen</option><option value="400">400 kW und mehr bevorzugen</option></select>
-   <label for="maxoff">Lader höchstens so weit neben der Strecke</label>
-   <select id="maxoff"><option value="2">2 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select>
-   <label for="minfree">Mindestens frei am Ladestopp</label>
-   <select id="minfree"><option value="0">egal (Belegung nur anzeigen)</option><option value="1">1 Säule</option><option value="2">2 Säulen</option><option value="4">4 Säulen</option></select>
-   <button class="btn full" id="go">Routen berechnen</button>
-   <button class="btn sec full" id="free" type="button" style="margin-top:8px">🗺 Kartenansicht ohne Ziel</button>
-   <div class="status" id="st"></div>
-   <p class="note">Bei der Stoppwahl kommen zuerst Lader mit der bevorzugten Leistung (z. B. 400 kW) dran, sofern einer sinnvoll in Reichweite liegt; dann EnBW vor Electra. Teilen sich zwei Autos eine Säule, halbiert sich die Leistung – das rechnet der Planer mit ein (kleine Parks vorsichtiger, in der nächsten Stunde nach Live-Belegung). Live-Belegung kommt kostenlos von MobiData BW: Ladeparks, die komplett gestört sind, werden nicht eingeplant, und Ladestopps der nächsten 2 Stunden werden gemieden, wenn dort gerade zu wenige Säulen frei sind. Am Ziel kommst du mit dem eingestellten Ladestand an, weil du zu Hause nicht laden kannst.</p>
+   <div class="row"><div><label for="minkw">Mindestleistung Lader</label>
+   <select id="minkw"><option value="50">ab 50 kW</option><option value="100">ab 100 kW</option><option value="150">ab 150 kW</option><option value="250">ab 250 kW</option></select></div><div><label for="prefkw">Bevorzugte Ladeleistung</label>
+   <select id="prefkw"><option value="0">keine Vorliebe</option><option value="300">300 kW und mehr bevorzugen</option><option value="400">400 kW und mehr bevorzugen</option></select></div></div>
+   <div class="row"><div><label for="maxoff">Lader höchstens so weit neben der Strecke</label>
+   <select id="maxoff"><option value="2">2 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="15">15 km</option></select></div><div><label for="minfree">Mindestens frei am Ladestopp</label>
+   <select id="minfree"><option value="0">egal (Belegung nur anzeigen)</option><option value="1">1 Säule</option><option value="2">2 Säulen</option><option value="4">4 Säulen</option></select></div></div>
+   </div>
   </div>
-  <div>
-   <div id="map"></div>
-   <div id="res-wrap"><div class="empty card" style="margin-top:14px">Start und Ziel eingeben, dann vergleiche ich bis zu drei Routen mit Verbrauch, Wetter und Ladestopps.</div></div>
+  <div class="gorow"><button class="btn" id="go">Routen berechnen</button><button class="btn sec" id="free" type="button">🗺 Kartenansicht ohne Ziel</button><div class="status" id="st"></div></div>
+   <details class="note" style="margin-top:8px"><summary style="cursor:pointer">Wie wählt der Planer die Ladestopps?</summary>Bei der Stoppwahl kommen zuerst Lader mit der bevorzugten Leistung (z. B. 400 kW) dran, sofern einer sinnvoll in Reichweite liegt; dann EnBW vor Electra. Teilen sich zwei Autos eine Säule, halbiert sich die Leistung – das rechnet der Planer mit ein (kleine Parks vorsichtiger, in der nächsten Stunde nach Live-Belegung). Live-Belegung kommt kostenlos von MobiData BW: Ladeparks, die komplett gestört sind, werden nicht eingeplant, und Ladestopps der nächsten 2 Stunden werden gemieden, wenn dort gerade zu wenige Säulen frei sind. Am Ziel kommst du mit dem eingestellten Ladestand an, weil du zu Hause nicht laden kannst.</details>
+ </div>
+ <div id="res-wrap">
+  <div class="pgrid">
+   <div class="mapcol"><div id="map"></div></div>
+   <div id="res-side"><div class="empty card">Start und Ziel eingeben, dann vergleiche ich bis zu drei Routen mit Verbrauch, Wetter und Ladestopps.</div></div>
   </div>
+  <div id="res-more"></div>
  </div>
 </section>
 
@@ -951,13 +964,14 @@ function render(){
   return `<tr><td class="n">${n0(c.km1)}</td><td class="n">${fmtT(new Date(r.dep.getTime()+(c.tEnd+c.ts+(c.chs||0))*1000))}</td><td class="n">${n1(w.T)} °C</td><td class="n">${n0(Math.abs(head)*3.6)} km/h ${head>0.5?'gegen':head<-0.5?'Rücken':''}</td><td class="n">${w.P==null?'–':w.snow?'❄︎ '+n1(w.P)+' mm':w.P>0.05?n1(w.P)+' mm':w.wet?'nass':'trocken'}</td></tr>`}).join('');
  const wp=[...r.stops.map(s=>({km:s.km,c:s.c})),...r.wps.filter(w=>!w.ch).map(w=>({km:w.km,c:w.c}))].sort((a,b)=>a.km-b.km).map(x=>x.c[1]+','+x.c[0]).join('|');
  const gUrl=`https://www.google.com/maps/dir/?api=1&origin=${pick.from.c[1]},${pick.from.c[0]}&destination=${pick.to.c[1]},${pick.to.c[0]}${wp?'&waypoints='+encodeURIComponent(wp):''}&travelmode=driving`;
- $('#res-wrap').innerHTML=`<div class="alts">${cards}</div>
+ $('#res-side').innerHTML=`<div class="alts">${cards}</div>
   ${r.msg?`<div class="card" style="border-color:var(--warn);color:var(--warn);margin-bottom:14px">${esc(r.msg)}</div>`:''}
   ${r.prefInfo?`<p class="note" style="margin:-4px 0 12px">⚡ ${esc(r.prefInfo)}</p>`:''}
   ${r.avoid.size?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Von dir gemieden:</b> ${[...r.avoid].map(id=>esc(sname(r.S.find(x=>x.id===id)||{name:'Ladestation'}))).join(', ')} <button class="btn sec small" type="button" data-unavoid>Zurücksetzen</button></div>`:''}
   ${r.blocked.length?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Umgeplant wegen Belegung:</b> ${r.blocked.map(b=>`${esc(b.name)} (km ${n0(b.km)}, ${b.free} von ${b.total} frei)`).join(', ')} – stattdessen andere Ladestopps gewählt.</div>`:''}
   <div class="card"><h2>Ladestand entlang der Strecke</h2><div class="fig"><svg id="chart"></svg></div>
-   <div class="actions"><a class="btn" href="${gUrl}">Mit Stopps in Google Maps öffnen (inkl. Verkehr)</a></div></div>
+   <div class="actions"><a class="btn" href="${gUrl}">Mit Stopps in Google Maps öffnen (inkl. Verkehr)</a></div></div>`;
+ $('#res-more').innerHTML=`
   <div class="two">
    <div class="card"><h2>Fahrplan</h2><div class="actions" style="margin-bottom:10px"><button class="btn" type="button" id="drive-go">🧭 Navigation starten</button><button class="btn sec small" type="button" id="drive-sim" title="Fährt die Route im Zeitraffer ab – zum Ausprobieren">Simulation</button></div><ul class="tl">${tl}</ul></div>
    <div class="card"><h2>Wohin die Energie geht</h2><div class="bars">${bars}</div>

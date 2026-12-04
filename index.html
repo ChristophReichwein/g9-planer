@@ -110,7 +110,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.6</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.7</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -669,7 +669,7 @@ async function analyse(rt,idx,dep,stP,P){
  if(nBroken)notes.push(`${nBroken} Ladepark${nBroken>1?'s':''} an der Strecke ${nBroken>1?'sind':'ist'} laut MobiData gerade komplett gestört und wurde${nBroken>1?'n':''} nicht eingeplant.`);
  wps.forEach(w=>{w.ci=Math.max(0,C.findIndex(c=>c.km1>=w.km-0.01));
   if(w.ch){let best=null,bd=600;for(const s of stAll){const d=hav(s.c,w.c);if(d<bd){bd=d;best=s}}w.st=best}});
- const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],blockIds:new Set(),avoid:new Set(),wps,stayH,P};
+ const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],blockIds:new Set(),avoid:new Set(),ovr:new Map(),wps,stayH,P};
  Object.assign(r,simulate(r,P,new Set()));
  // 2. Durchgang: Ladepausen verschieben die Ankunftszeiten -> Wetter zur tatsächlichen Uhrzeit neu zuordnen und neu planen
  if(W&&r.stops.length){const chAt=km=>r.stops.filter(s=>s.km<km-0.01).reduce((a,s)=>a+(s.own?Math.max(0,s.h-(s.stay||0)/60):s.h),0)*3600;
@@ -707,18 +707,18 @@ function simPlan(r,P,blocked){
    const sc=s=>C[s.ci].km1-(s.off>300?s.off/1000*4:0)+((s.pil||0)>=3?8:0)+((s.kwEff||s.kw||0)>=280?3:0)+((s.kwEff||s.kw||0)>=375?3:0)-(s.live&&s.live.ev.some(e=>OOS.has(e.st))?4:0);
    const st=pref.filter(s=>far-C[s.ci].km1<=20).reduce((a,b)=>sc(b)>sc(a)?b:a);
    const arr=soc-(C[st.ci].cum-posE),need=endE-C[st.ci].cum+need0+0.03*cap;
-   const to=Math.max(arr,Math.min(need,0.8*cap,cap));
+   const ov=r.ovr?.get(st.id),auto=Math.max(arr,Math.min(need,0.8*cap,cap)),to=ov!=null?Math.max(arr,ov/100*cap):auto;
    const kw=st.kwEff||st.kw||P.minkw,det=detourH(st,C),h=chargeTime(arr,to,kw)+5/60+det;
-   stops.push({...st,det,prevE:posE,prevSoc:soc,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,h,eta:etaAt(st.ci),T:C[st.ci].w.T});
+   stops.push({...st,det,prevE:posE,prevSoc:soc,km:C[st.ci].km1,arr:arr/cap*100,to:to/cap*100,auto:auto/cap*100,ov:ov!=null,h,eta:etaAt(st.ci),T:C[st.ci].w.T});
    chT+=h;chSum+=h;soc=to;posE=C[st.ci].cum;pos=st.ci;
   }
   if(!ok||!f)break;
   // eigener Ladestopp am Zwischenziel
   const arr=soc-(endE-posE);
   if(arr<0){ok=false;msg=`${f.t} wird mit diesem Ladestand nicht erreicht.`;break}
-  const to=Math.max(arr,f.ch/100*cap),kw=f.st?.kw||150,h=to>arr?chargeTime(arr,to,kw)+5/60:0,stayH1=(f.stay||0)/60;
+  const fov=r.ovr?.get('own'+f.ci),fauto=Math.max(arr,f.ch/100*cap),to=fov!=null?Math.max(arr,fov/100*cap):fauto,kw=f.st?.kw||150,h=to>arr?chargeTime(arr,to,kw)+5/60:0,stayH1=(f.stay||0)/60;
   stops.push({id:'own'+f.ci,own:true,name:f.t,c:f.c,prov:f.st?.prov||'Andere',label:f.st?null:'Eigener Ladepunkt',mdId:f.st?.mdId,op:f.st?.op||'',kw:f.st?.kw||null,avId:f.st?.avId||null,
-   prevE:posE,prevSoc:soc,km:C[f.ci].km1,arr:arr/cap*100,to:to/cap*100,h,stay:f.stay||0,eta:etaAt(f.ci),T:C[f.ci].w.T});
+   prevE:posE,prevSoc:soc,km:C[f.ci].km1,arr:arr/cap*100,to:to/cap*100,auto:fauto/cap*100,ov:fov!=null,h,stay:f.stay||0,eta:etaAt(f.ci),T:C[f.ci].w.T});
   const extra=Math.max(0,h-stayH1);chT+=extra;chSum+=h;soc=to;posE=endE;pos=f.ci;
  }
  stops.forEach(s=>s.cost=stopCost(s));const cost=stops.reduce((a,s)=>a+s.cost.eur,0);
@@ -784,6 +784,16 @@ $('#go').onclick=async()=>{
 /* ---------- Darstellung ---------- */
 const sname=s=>{const n=s.name||'Ladestation';return s.town&&n.length<=14&&!n.toLowerCase().includes(s.town.toLowerCase())?n+' '+s.town:n};
 const pcol=p=>p==='EnBW'?'#0a6ebd':p==='Electra'?'#7a3fd1':'#8a949c';
+/* Ladeziel je Stopp selbst wählen (z. B. spontan voll laden) – danach wird der Rest neu geplant */
+function toSel(s,i){const a=Math.round(s.auto??s.to),cur=Math.round(s.to);
+ const opts=[...new Set([a,...[50,60,70,80,90,100].filter(v=>v>Math.round(s.arr))])].sort((x,y)=>x-y);
+ return `<select data-to="${esc(s.id)}" aria-label="Ladeziel Stopp ${i+1}" style="width:auto;display:inline-block;padding:2px 6px;min-height:0;font:inherit">${opts.map(v=>`<option value="${v===a?'':v}"${v===cur?' selected':''}>${v} %${v===a?' (Planer)':''}</option>`).join('')}</select>${s.ov?' <span class="sub">· von dir gewählt</span>':''}`}
+function setTo(id,v){const r=R[sel];if(!r)return;
+ if(v==='')r.ovr.delete(id);else r.ovr.set(id,+v);
+ const nx=simulate(r,r.P,new Set([...r.blockIds,...r.avoid]));
+ if(!nx.ok){r.ovr.delete(id);status('Mit diesem Ladeziel klappt der Plan nicht: '+nx.msg,1);render();return}
+ Object.assign(r,nx);render();
+ status(v===''?'Ladeziel wieder vom Planer – Rest neu berechnet.':`Laden auf ${v} % übernommen – Ladezeit, Kosten und weitere Stopps neu berechnet.`)}
 function render(){
  const r=R[sel],fast=Math.min(...R.map(x=>x.total));
  const cards=R.map(x=>`<button class="alt ${x.idx===sel?'on':''}" data-i="${x.idx}">
@@ -797,7 +807,7 @@ function render(){
    <div class="sub">${esc(s.label||s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}${s.pil?' · '+(s.pilKnown?'':'ca. ')+s.pil+' Säule'+(s.pil>1?'n':''):''} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
    ${s.kwWhy?`<div class="sub">⚡ ${esc(s.kwWhy)}.</div>`:''}
    ${s.det?`<div class="sub">↪ ${n1(s.off/1000)} km neben der Strecke – Umweg ca. ${Math.round(s.det*60)} min (in der Ladezeit enthalten).</div>`:''}
-   <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
+   <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${toSel(s,i)} · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
    <div class="sub">${n1(s.cost.kwh)} kWh ≈ ${eur(s.cost.eur)}${s.cost.blk?' (inkl. '+eur(s.cost.blk)+' Blockiergebühr)':''} · ${PK(s.prov)==='other'?'Preis „Andere“':s.prov+'-Preis'}</div>
    ${s.T<=15&&s.h>0.05?`<div class="sub">❄︎ Akku vorwärmen: um ${fmtT(new Date(s.eta.getTime()-25*60e3))} einschalten (ca. 25 min vor Ankunft, ${n1(s.T)} °C draußen) – dann lädt er von Anfang an schnell.</div>`:''}
    <div class="av" id="av-${i}">Belegung wird geprüft …</div>
@@ -898,6 +908,7 @@ function avoidStop(id,on){const r=R[sel];if(!r)return;
  const nx=simulate(r,r.P,new Set([...r.blockIds,...r.avoid]));
  if(!nx.ok&&on){r.avoid.delete(id);status('Ohne diesen Stopp ist kein passender Ladeplan möglich: '+nx.msg,1);return}
  Object.assign(r,nx);render();status(on?'Stopp wird gemieden – Ladeplan neu berechnet.':'Alle gemiedenen Stopps wieder zugelassen.')}
+$('#res-wrap').addEventListener('change',e=>{const x=e.target.closest('select[data-to]');if(x)setTo(x.dataset.to,x.value)});
 $('#res-wrap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=R[sel];
  if(b.hasAttribute('data-avoid'))avoidStop(b.dataset.avoid,true);
  else if(b.hasAttribute('data-unavoid'))avoidStop(null,false);

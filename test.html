@@ -86,9 +86,9 @@ set('wl',wlAvail?'wait':'no',wlAvail?'Verfügbar – zum Prüfen Knopf antippen.
 $('#wl-b').onclick=async()=>{try{await navigator.wakeLock.request('screen');set('wl','ok','✓ Bildschirm wird wach gehalten.')}catch(e){set('wl','no','✗ '+esc(e.message))}};
 
 /* 5. Netz */
-(async()=>{const tests=[['TomTom','https://api.tomtom.com/'],['Wetter','https://api.open-meteo.com/v1/forecast?latitude=50&longitude=8&current=temperature_2m'],['Routen (OSRM)','https://router.project-osrm.org/route/v1/driving/8.68,50.11;8.40,49.00?overview=false'],['ABRP','https://api.iternio.com/1/tlm/get_telemetry?token=x']];
+(async()=>{const tests=[['TomTom Routen','https://api.tomtom.com/routing/1/calculateRoute/51.43,6.76:52.08,8.79/json?key=test'],['TomTom Suche','https://api.tomtom.com/search/2/search/Duisburg.json?key=test'],['MobiData BW','https://api.mobidata-bw.de/ocpdb/api/public/v1/locations?limit=1'],['Wetter','https://api.open-meteo.com/v1/forecast?latitude=50&longitude=8&current=temperature_2m'],['Routen (OSRM)','https://router.project-osrm.org/route/v1/driving/8.68,50.11;8.40,49.00?overview=false'],['ABRP','https://api.iternio.com/1/tlm/get_telemetry?token=x']];
  const out=[];let ok=0;
- for(const[nm,u]of tests){const t0=performance.now();try{await fetch(u,{mode:'no-cors'});ok++;out.push(`✓ ${nm} (${Math.round(performance.now()-t0)} ms)`)}catch(e){out.push(`✗ ${nm}`)}}
+ for(const[nm,u]of tests){const t0=performance.now();try{await fetch(u,{mode:'no-cors'});ok++;out.push(`✓ ${nm} (${Math.round(performance.now()-t0)} ms)`)}catch(e){out.push(`✗ ${nm} <code>${esc(e.message||e)}</code>`)}}
  set('net',ok===tests.length?'ok':ok?'wait':'no',out.join('<br>'));
 })();
 

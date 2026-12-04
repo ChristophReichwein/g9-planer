@@ -4,4 +4,6 @@ Persönlicher Routenplaner für den XPENG G9 Performance: Routenvergleich, Lades
 
 Läuft komplett im Browser (`index.html`). Fahrten und Einstellungen bleiben lokal im Browser gespeichert.
 
-Datenquellen: OSRM (Routen), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), OpenStreetMap/Overpass (Ladestationen), Kartenbilder © OpenStreetMap.
+Seit v1.0: Live-Belegung je Ladepunkt („lädt seit … min“, gestört, frei) und geschätzte Wartezeit über MobiData BW, Ladekosten je Stopp und Route nach eigenen Tarifen, gestörte Ladeparks werden nicht eingeplant, Stopps meiden oder Ausweichlader übernehmen, Ladeparks aus der Karte als Ladestopp übernehmen, Hinweis zum Akku-Vorwärmen, letzte Ziele.
+
+Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

@@ -92,16 +92,28 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .empty{padding:40px 16px;text-align:center;color:var(--mut)}
 .big{font:700 40px/1 'Barlow Semi Condensed',sans-serif;color:var(--acc)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font:500 13px Barlow,sans-serif;padding:5px 10px;border:1px solid var(--line);border-radius:20px;background:transparent;color:var(--ink);cursor:pointer;min-height:32px}
+.chip:hover{background:var(--acc2)}
+.evs{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;width:100%}
+.ev{font-size:12px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev.f{border-color:var(--acc);color:var(--acc);font-weight:600}.ev.o{border-color:#d48a1a;color:#d48a1a}.ev.x{border-color:var(--warn);color:var(--warn)}.ev.u{color:var(--mut)}
+details.alt-d{margin-top:6px}details.alt-d summary{cursor:pointer;color:var(--acc);font-size:14px;font-weight:600}
+.est{font-size:14px;margin-top:4px}
+.trow{display:grid;grid-template-columns:110px 1fr 1fr 1fr;gap:8px;align-items:end}
+.trow b{padding-bottom:12px}
+@media(max-width:600px){.trow{grid-template-columns:1fr 1fr 1fr}.trow b{grid-column:1/-1;padding:8px 0 0}}
+footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:12px;color:var(--mut)}
 @media(max-width:600px){.bars .b{grid-template-columns:110px 1fr 64px}.row3{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v0.9.2</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.0</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
-  <button data-v="car">Fahrzeug</button>
+  <button data-v="car">Einstellungen</button>
  </nav>
 </header>
 <main>
@@ -115,6 +127,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    <div id="vias"></div>
    <label for="to">Ziel</label>
    <div class="geo"><input id="to" autocomplete="off" placeholder="Adresse oder Ort"><div class="sug" id="to-s" hidden></div></div>
+   <div class="chips" id="recent"></div>
    <button class="btn sec small" id="addvia" type="button" style="margin-top:8px">+ Zwischenziel</button>
    <label for="dep">Abfahrt</label>
    <input id="dep" type="datetime-local">
@@ -138,7 +151,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    <select id="minfree"><option value="0">egal (Belegung nur anzeigen)</option><option value="1">1 Säule</option><option value="2">2 Säulen</option><option value="4">4 Säulen</option></select>
    <button class="btn full" id="go">Routen berechnen</button>
    <div class="status" id="st"></div>
-   <p class="note">EnBW wird bei der Stoppwahl bevorzugt, dann Electra. Mit TomTom-Schlüssel werden Ladestopps der nächsten 2 Stunden gemieden, wenn dort gerade zu wenige Säulen frei sind. Am Ziel kommst du mit dem eingestellten Ladestand an, weil du zu Hause nicht laden kannst.</p>
+   <p class="note">EnBW wird bei der Stoppwahl bevorzugt, dann Electra. Live-Belegung kommt kostenlos von MobiData BW: Ladeparks, die komplett gestört sind, werden nicht eingeplant, und Ladestopps der nächsten 2 Stunden werden gemieden, wenn dort gerade zu wenige Säulen frei sind. Am Ziel kommst du mit dem eingestellten Ladestand an, weil du zu Hause nicht laden kannst.</p>
   </div>
   <div>
    <div id="map"></div>
@@ -185,8 +198,21 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte zurücksetzen</button></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
-  <h2>TomTom: Live-Verkehr und Belegung</h2>
-  <p class="note" style="margin-top:0">Mit einem kostenlosen Schlüssel von developer.tomtom.com plant die App mit aktuellem Verkehr und zeigt, wie viele Säulen an deinen Ladestopps gerade frei sind. Der Schlüssel bleibt nur in diesem Browser gespeichert.</p>
+  <h2>Ladetarife</h2>
+  <p class="note" style="margin-top:0">Preise in Cent. Damit rechnet der Planer die Kosten jedes Ladestopps und jeder Route aus. Die Startwerte sind nur Beispiele – bitte deine eigenen Preise eintragen. Eine Blockiergebühr wird ab der angegebenen Minute je Minute aufgeschlagen (0 = keine).</p>
+  <div id="tarif"></div>
+  <div class="row" style="max-width:360px"><div><label for="pr-loss">Ladeverluste %</label><input id="pr-loss" type="number" min="0" max="20" step="1"></div></div>
+  <div class="note" id="pr-st"></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>MobiData BW: Live-Belegung</h2>
+  <p class="note" style="margin-top:0">Offene Daten des Landes Baden-Württemberg für ganz Deutschland, ohne Schlüssel: EnBW, Electra, IONITY, Aral pulse, Tesla und viele mehr. Je Ladepunkt ist bekannt, seit wann er frei, belegt oder gestört ist – daraus schätzt der Planer, wann die nächste Säule frei wird.</p>
+  <div class="actions"><button class="btn sec" id="md-test">Verbindung testen</button></div>
+  <div class="note" id="md-st"></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>TomTom: Live-Verkehr</h2>
+  <p class="note" style="margin-top:0">Mit einem kostenlosen Schlüssel von developer.tomtom.com plant die App mit aktuellem Verkehr und findet zusätzliche Ladestationen. Belegung kommt bei Stationen ohne MobiData-Daten ebenfalls von TomTom. Der Schlüssel bleibt nur in diesem Browser gespeichert.</p>
   <label for="ttkey">TomTom API Key</label>
   <input id="ttkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
   <div class="actions"><button class="btn" id="tt-save">Speichern und testen</button><button class="btn sec" id="tt-del">Entfernen</button></div>
@@ -205,6 +231,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </section>
 
 </main>
+<footer>Ladesäulen- und Belegungsdaten: MobiData BW / OCPDB (u. a. EnBW AG, Eco-Movement, Bundesnetzagentur; CC BY 4.0). Karte, Adressen und Ladestationen: © OpenStreetMap-Mitwirkende. Wetter und Höhe: Open-Meteo. Verkehr: TomTom.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
@@ -222,6 +249,12 @@ const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. In
  ['aux','Grundlast (Elektronik)','kW',0.1],['heat','Heizung je °C unter 20 °C','kW',0.01],['peak','Max. Ladeleistung','kW',10]];
 const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,minfree:1,enbw:true,electra:true,other:false};
 let car=load('g9.car',CAR_DEF), plan=load('g9.plan',PLAN_DEF), trips=loadArr('g9.trips');
+const PRICE_DEF={enbw:59,electra:44,other:69,enbwMin:0,enbwAfter:0,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6};
+let price=load('g9.price',PRICE_DEF);
+const PK=p=>p==='EnBW'?'enbw':p==='Electra'?'electra':'other';
+const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+function stopCost(s){const k=PK(s.prov),kwh=Math.max(0,s.to-s.arr)/100*car.cap/(1-price.loss/100),min=s.h*60;
+ const blk=price[k+'Min']>0?Math.max(0,min-price[k+'After'])*price[k+'Min']:0;return{kwh,eur:(kwh*price[k]+blk)/100,blk:blk/100}}
 
 /* ---------- Navigation ---------- */
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('on',x===b));
@@ -260,14 +293,14 @@ const CHG=[[0,'nicht laden'],[50,'laden auf 50 %'],[60,'laden auf 60 %'],[70,'la
 const STAYS=[[0,'kein Halt'],[15,'15 min'],[30,'30 min'],[60,'1 h'],[120,'2 h'],[180,'3 h'],[240,'4 h']];
 function saveVias(){save2('g9.vias',vias.map(v=>({x:pick[v.id],stay:v.stay,ch:v.ch})))}
 function save2(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-function addVia(x,stay=0,ch=0){
- const id='via'+(viaN++);vias.push({id,stay,ch});
+function addVia(x,stay=0,ch=0,before=null){
+ const id='via'+(viaN++);const bi=before?vias.findIndex(v=>v.id===before):-1;if(bi>=0)vias.splice(bi,0,{id,stay,ch});else vias.push({id,stay,ch});
  const d=document.createElement('div');d.dataset.id=id;
  d.innerHTML=`<label for="${id}">Zwischenziel</label><div class="geo inline"><input id="${id}" autocomplete="off" placeholder="Adresse oder Ort">
   <select id="${id}-st" aria-label="Aufenthalt">${STAYS.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select>
   <button class="btn sec small" type="button" aria-label="Zwischenziel entfernen">✕</button><div class="sug" id="${id}-s" hidden></div></div>
   <select id="${id}-ch" aria-label="Laden am Zwischenziel" style="margin-top:6px">${CHG.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select>`;
- $('#vias').appendChild(d);
+ const bd=bi>=0&&document.querySelector(`#vias [data-id="${before}"]`);if(bd)$('#vias').insertBefore(d,bd);else $('#vias').appendChild(d);
  geoBox(id,false,saveVias);
  if(x){pick[id]=x;$('#'+id).value=x.t}
  $('#'+id+'-st').value=stay;$('#'+id+'-ch').value=ch;
@@ -279,6 +312,13 @@ function addVia(x,stay=0,ch=0){
 $('#addvia').onclick=()=>{addVia();$('#'+vias.at(-1).id).focus()};
 try{(JSON.parse(localStorage.getItem('g9.vias'))||[]).forEach(v=>addVia(v.x,v.stay,v.ch||0))}catch(e){}
 geoBox('from');geoBox('to');
+let recent=loadArr('g9.recent');
+function renderRecent(){$('#recent').innerHTML=`<button class="chip" type="button" data-swap>⇄ Start und Ziel tauschen</button>`+recent.slice(0,6).map((x,i)=>`<button class="chip" type="button" data-rc="${i}" title="${esc(x.t)}">${esc(x.t.split(',')[0])}</button>`).join('')}
+$('#recent').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-swap')){const f=pick.from,t=pick.to;pick.from=t;pick.to=f;$('#from').value=t?t.t:'';$('#to').value=f?f.t:'';if(pick.from)save('g9.last.from',pick.from);if(pick.to)save('g9.last.to',pick.to);return}
+ const x=recent[+b.dataset.rc];if(x){pick.to=x;$('#to').value=x.t;save('g9.last.to',x)}};
+function addRecent(x){if(!x||x.t==='Aktueller Standort'||x.t==='Standort des Autos')return;recent=[x,...recent.filter(r=>r.t!==x.t)].slice(0,8);save('g9.recent',recent);renderRecent()}
+renderRecent();
 $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfügbar',1);return}
  status('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{pick.from={c:[p.coords.longitude,p.coords.latitude],t:'Aktueller Standort'};$('#from').value='Aktueller Standort';status('')},()=>status('Standort wurde nicht freigegeben',1),{enableHighAccuracy:true,timeout:15000})};
 
@@ -294,7 +334,10 @@ function readPlan(){for(const k of ['soc0','socd','res','vmax','minkw'])plan[k]=
 /* ---------- Karte ---------- */
 let map=null,layer=null;
 try{map=L.map('map',{zoomControl:true}).setView([50.5,9.5],6);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map);
+ map.on('popupopen',async e=>{const el=e.popup.getElement(),b=el&&el.querySelector('[data-take]');if(!b)return;const r=R[sel],x=r&&r.S.find(s=>s.id===b.dataset.take);if(!x)return;
+  b.onclick=()=>{map.closePopup();takeStation(x)};const av=el.querySelector('[data-pav]');if(!av)return;av.innerHTML='<span class="sub">Belegung wird geprüft …</span>';
+  try{const v=await avail(x,plan.minkw);av.innerHTML=avTxt(v)}catch(err){av.innerHTML='<span class="sub">Belegung nicht abrufbar</span>'}e.popup.update()})}
 catch(e){$('#map').innerHTML='<div class="empty">Karte konnte nicht geladen werden.</div>'}
 
 /* ---------- Energiemodell ---------- */
@@ -384,6 +427,62 @@ async function ttAvail(c,minkw,prov,avId){
   const src=lv.length?lv:[k.availability?.current||{}];
   for(const x of src){v.free+=x.available||0;v.occ+=(x.occupied||0)+(x.reserved||0);v.oos+=x.outOfService||0;v.unk+=x.unknown||0}}
  v.total=v.free+v.occ+v.oos+v.unk;avCache.set(key,{t:Date.now(),v});return v}
+
+/* ---------- MobiData BW (OCPDB): Ladeparks und Live-Belegung ohne Schlüssel ---------- */
+const MD='https://api.mobidata-bw.de/ocpdb/api/public/v1/locations';
+const OOS=new Set(['OUTOFORDER','INOPERATIVE']),OCC=new Set(['CHARGING','BLOCKED','RESERVED']);
+let mdAct=0;const mdQ=[];
+async function mdGet(url,ms=25000){while(mdAct>=4)await new Promise(r=>mdQ.push(r));mdAct++;
+ try{for(let a=0;;a++){try{return await getJSON(url,{},ms)}catch(e){if(a<2&&/ 429| 50\d|keine gültigen|antwortet nicht/.test(e.message)){await sleep(1500*(a+1));continue}throw e}}}
+ finally{mdAct--;const n=mdQ.shift();n&&n()}}
+const provName=o=>/enbw/i.test(o)?'EnBW':/electra/i.test(o)?'Electra':'Andere';
+function mdConv(x){
+ const ev=(x.evses||[]).filter(e=>e.status!=='REMOVED'&&e.status!=='PLANNED'&&(e.connectors||[]).some(k=>k.power_type==='DC'))
+  .map(e=>({st:e.status,since:parseTs(e.status_last_updated),kw:Math.max(0,...e.connectors.filter(k=>k.power_type==='DC').map(k=>(k.max_electric_power||0)/1000))||null}));
+ if(!ev.length||!x.coordinates)return null;
+ const op=x.operator?.name||'',prov=provName(op),kw=Math.max(0,...ev.map(e=>e.kw||0))||null,town=x.city||'';
+ const name=x.name&&!/^(none|null)$/i.test(x.name)?x.name.replace(/^IONITY GmbH /,''):(prov!=='Andere'?prov:op||'Ladepark')+(town?' '+town:'');
+ return{id:'md'+x.id,mdId:x.id,addr:[x.address,[x.postal_code,town].filter(Boolean).join(' ')].filter(Boolean).join(', '),town,c:[+x.coordinates.lon,+x.coordinates.lat],
+  name,op:prov==='Andere'?op:'',prov,kw,dc:true,n:ev.length,md:true,live:{t:Date.now(),ev,src:'MobiData BW'}}}
+async function mdPaged(q,prog){let out=[],off=0;
+ for(let p=0;p<8;p++){const j=await mdGet(`${MD}?${q}&limit=200${off?'&offset='+off:''}`);const it=j.items||[];out.push(...it);if(!j.next_offset||it.length<200)break;off=j.next_offset}return out}
+let mdDiag={calls:0,sites:0};
+/* EnBW in Rasterzellen entlang aller Routen, Electra in einem Rutsch (deutschlandweit wenige Standorte) */
+async function mdCorridor(routes,P,prog){
+ const ops=[];if(P.enbw)ops.push('ENBW');if(P.electra)ops.push('Electra');if(!ops.length)return[];
+ const DY=0.3,DX=0.45,cells=new Set();let la0=90,la1=-90,lo0=180,lo1=-180;
+ for(const r of routes){const co=r.geometry.coordinates;let d=1e9;
+  for(let i=0;i<co.length;i++){if(i)d+=hav(co[i-1],co[i]);if(d<1500&&i<co.length-1)continue;d=0;const[lo,la]=co[i];
+   la0=Math.min(la0,la);la1=Math.max(la1,la);lo0=Math.min(lo0,lo);lo1=Math.max(lo1,lo);
+   for(const[dy,dx]of[[0,0],[.04,.06],[-.04,-.06],[.04,-.06],[-.04,.06]])cells.add(Math.floor((la+dy)/DY)+':'+Math.floor((lo+dx)/DX))}}
+ const rows={};for(const c of cells){const[y,x]=c.split(':').map(Number);(rows[y]??=[]).push(x)}
+ const jobs=[];
+ if(ops.includes('ENBW'))for(const[y,xs]of Object.entries(rows)){xs.sort((a,b)=>a-b);let a=xs[0],b=xs[0];
+  const push=()=>jobs.push(`operator_name=ENBW&lat_min=${(y*DY).toFixed(2)}&lat_max=${((+y+1)*DY).toFixed(2)}&lon_min=${(a*DX).toFixed(2)}&lon_max=${((b+1)*DX).toFixed(2)}`);
+  for(const x of xs.slice(1)){if(x===b+1&&b-a<3)b=x;else{push();a=b=x}}push()}
+ if(ops.includes('Electra'))jobs.push(`operator_name=Electra&exclude_source_uid=bnetza_api&lat_min=${(la0-.1).toFixed(2)}&lat_max=${(la1+.1).toFixed(2)}&lon_min=${(lo0-.15).toFixed(2)}&lon_max=${(lo1+.15).toFixed(2)}`);
+ mdDiag={calls:jobs.length,sites:0};let done=0;prog&&prog(0,jobs.length);
+ const res=await Promise.all(jobs.map(q=>mdPaged(q).then(x=>{prog&&prog(++done,jobs.length);return x})));
+ const seen=new Set(),out=[];
+ for(const x of res.flat()){const s=mdConv(x);if(!s||seen.has(s.id)||(s.kw&&s.kw<50))continue;seen.add(s.id);out.push(s)}
+ mdDiag.sites=out.length;return out}
+/* Belegung einer Station: MobiData zuerst (mit „seit wann“), sonst TomTom */
+function sumLive(live,minkw){const thr=Math.min(minkw,150)*0.95;let ev=live.ev.filter(e=>(e.kw||0)>=thr);if(!ev.length)ev=live.ev;
+ const v={free:0,occ:0,oos:0,unk:0,total:ev.length,ev,src:live.src,t:live.t};
+ for(const e of ev){if(e.st==='AVAILABLE')v.free++;else if(OCC.has(e.st))v.occ++;else if(OOS.has(e.st))v.oos++;else v.unk++}return v}
+async function avail(s,minkw){
+ const key=s.id||s.c.join(',');const hit=avCache.get(key);if(hit&&Date.now()-hit.t<90e3)return hit.v;
+ let live=null,err=null;
+ try{if(s.mdId){const x=await mdGet(`${MD}/${s.mdId}`,15000);live=mdConv(x)?.live||null}
+  else{const j=await mdGet(`${MD}?lat=${s.c[1].toFixed(5)}&lon=${s.c[0].toFixed(5)}&radius=300&exclude_source_uid=bnetza_api&limit=50`,15000);
+   const cs=(j.items||[]).map(mdConv).filter(Boolean);
+   if(cs.length){const want=s.prov&&s.prov!=='Andere'?s.prov:null;const sc=x=>(want&&x.prov===want?1e6:0)+(x.live.ev.some(e=>e.since)?2e3:0)-hav(x.c,s.c)*5+x.n;
+    cs.sort((a,b)=>sc(b)-sc(a));s.mdId=cs[0].mdId;live=cs[0].live}}}
+ catch(e){err=e}
+ let v=live?sumLive(live,minkw):null;
+ if(!v&&ttKey&&!s.md){const t=await ttAvail(s.c,minkw,s.prov,s.avId);if(t)v={...t,ev:[],src:'TomTom',t:Date.now()}}
+ else if(!v&&err)throw err;
+ avCache.set(key,{t:Date.now(),v});return v}
 
 /* TomTom: Schnelllader entlang der Route (Search Along Route, in ~70-km-Stücken) */
 let ttDiag={raw:0,conn:0,kept:0,sample:null,filter:true,calls:0};
@@ -494,13 +593,16 @@ async function analyse(rt,idx,dep,stP,P){
  // Stationen auf diese Route abbilden
  const stAll=await stP;
  const S=[];for(const s of stAll){let bi=-1,bd=1e9;for(let i=0;i<C.length;i++){const d=hav(s.c,C[i].b);if(d<bd){bd=d;bi=i}}
-  if(bd<=(s.tt?4000:1800))S.push({...s,ci:bi,off:bd})}
+  if(bd<=(s.tt||s.md?4000:1800))S.push({...s,ci:bi,off:bd})}
  const allowed=s=>(P.enbw&&s.prov==='EnBW')||(P.electra&&s.prov==='Electra')||(P.other&&s.prov==='Andere');
  const okKW=s=>s.kw==null||s.kw>=P.minkw;
- const cand=S.filter(s=>allowed(s)&&okKW(s)).sort((a,b)=>a.ci-b.ci);
+ const broken=s=>s.live&&s.live.ev.length&&s.live.ev.every(e=>OOS.has(e.st));
+ const cand=S.filter(s=>allowed(s)&&okKW(s)&&!broken(s)).sort((a,b)=>a.ci-b.ci);
+ const nBroken=S.filter(s=>allowed(s)&&okKW(s)&&broken(s)).length;
+ if(nBroken)notes.push(`${nBroken} Ladepark${nBroken>1?'s':''} an der Strecke ${nBroken>1?'sind':'ist'} laut MobiData gerade komplett gestört und wurde${nBroken>1?'n':''} nicht eingeplant.`);
  wps.forEach(w=>{w.ci=Math.max(0,C.findIndex(c=>c.km1>=w.km-0.01));
   if(w.ch){let best=null,bd=600;for(const s of stAll){const d=hav(s.c,w.c);if(d<bd){bd=d;best=s}}w.st=best}});
- const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],wps,stayH};
+ const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],blockIds:new Set(),avoid:new Set(),wps,stayH,P};
  return Object.assign(r,simulate(r,P,new Set()));
 }
 function simulate(r,P,blocked){
@@ -519,7 +621,9 @@ function simulate(r,P,blocked){
    if(!rc.length){ok=false;msg=f?`${f.t} ist mit den gewählten Filtern nicht erreichbar – Filter lockern, höher starten oder einen Ladestopp davor eintragen.`:stops.length?'Nächster passender Lader nicht erreichbar – Filter lockern.':'Kein passender Lader in Reichweite – Filter lockern oder höher starten.';break}
    const eMax=Math.max(...rc.map(s=>C[s.ci].cum-posE)),win=rc.filter(s=>C[s.ci].cum-posE>=eMax*0.55);
    const pref=['EnBW','Electra','Andere'].map(p=>win.filter(s=>s.prov===p)).find(a=>a.length)||rc;
-   const st=pref.reduce((a,b)=>b.ci>a.ci||(b.ci===a.ci&&(b.kw||0)>(a.kw||0))?b:a);
+   const far=Math.max(...pref.map(s=>C[s.ci].km1));
+   const sc=s=>C[s.ci].km1+((s.n||0)>=4?12:0)+((s.kw||0)>=300?3:0)-(s.live&&s.live.ev.some(e=>OOS.has(e.st))?4:0);
+   const st=pref.filter(s=>far-C[s.ci].km1<=20).reduce((a,b)=>sc(b)>sc(a)?b:a);
    const arr=soc-(C[st.ci].cum-posE),need=endE-C[st.ci].cum+need0+0.03*cap;
    const to=Math.max(arr,Math.min(need,0.8*cap,cap));
    const kw=st.kw||P.minkw,h=chargeTime(arr,to,kw)+5/60;
@@ -531,27 +635,28 @@ function simulate(r,P,blocked){
   const arr=soc-(endE-posE);
   if(arr<0){ok=false;msg=`${f.t} wird mit diesem Ladestand nicht erreicht.`;break}
   const to=Math.max(arr,f.ch/100*cap),kw=f.st?.kw||150,h=to>arr?chargeTime(arr,to,kw)+5/60:0,stayH1=(f.stay||0)/60;
-  stops.push({id:'own'+f.ci,own:true,name:f.t,c:f.c,prov:f.st?.prov||'Eigener Ladepunkt',op:f.st?.op||'',kw:f.st?.kw||null,avId:f.st?.avId||null,
+  stops.push({id:'own'+f.ci,own:true,name:f.t,c:f.c,prov:f.st?.prov||'Andere',label:f.st?null:'Eigener Ladepunkt',mdId:f.st?.mdId,op:f.st?.op||'',kw:f.st?.kw||null,avId:f.st?.avId||null,
    prevE:posE,prevSoc:soc,km:C[f.ci].km1,arr:arr/cap*100,to:to/cap*100,h,stay:f.stay||0,eta:etaAt(f.ci),T:C[f.ci].w.T});
   const extra=Math.max(0,h-stayH1);chT+=extra;chSum+=h;soc=to;posE=endE;pos=f.ci;
  }
+ stops.forEach(s=>s.cost=stopCost(s));const cost=stops.reduce((a,s)=>a+s.cost.eur,0);
  const arrSoc=(soc-(E-posE))/cap*100;
  if(ok&&arrSoc<P.socd-0.5){msg='Zielladestand wird knapp verfehlt.'}
  if(arrSoc<0){ok=false;msg=msg||'Ziel ohne passenden Ladestopp nicht erreichbar.'}
- return{stops,chT,chSum,ok,msg,arrSoc,res,total:drive+chT+stayH,arrive:new Date(dep.getTime()+(drive+chT+stayH)*3600e3)};
+ return{stops,cost,chT,chSum,ok,msg,arrSoc,res,total:drive+chT+stayH,arrive:new Date(dep.getTime()+(drive+chT+stayH)*3600e3)};
 }
 /* Umplanen: Stopps der nächsten 2 h mit zu wenig freien Säulen meiden */
 async function replan(r,P){
- if(!ttKey||!P.minfree)return;
- const blocked=new Set();
+ if(!P.minfree)return;
+ const blocked=r.blockIds;
  for(let round=0;round<5;round++){
   const near=r.stops.filter(s=>!s.own&&s.eta-Date.now()<=2*3600e3&&!blocked.has(s.id));
-  const av=await Promise.all(near.map(s=>ttAvail(s.c,P.minkw,s.prov,s.avId).catch(()=>null)));
+  const av=await Promise.all(near.map(s=>avail(s,P.minkw).catch(()=>null)));
   const full=near.filter((s,i)=>av[i]&&av[i].total&&av[i].free<P.minfree);
   if(!full.length)break;
-  full.forEach((s,i)=>{blocked.add(s.id);const v=av[near.indexOf(s)];r.blocked.push({name:s.name,km:s.km,free:v.free,total:v.total})});
-  const nx=simulate(r,P,blocked);
-  if(!nx.ok){r.notes.unshift('Umplanen nicht möglich: ohne die vollen Lader ist kein passender Stopp erreichbar – ursprünglicher Plan bleibt.');r.blocked=[];return}
+  full.forEach((s,i)=>{blocked.add(s.id);const v=av[near.indexOf(s)];r.blocked.push({name:sname(s),km:s.km,free:v.free,total:v.total})});
+  const nx=simulate(r,P,new Set([...blocked,...r.avoid]));
+  if(!nx.ok){r.notes.unshift('Umplanen nicht möglich: ohne die vollen Lader ist kein passender Stopp erreichbar – ursprünglicher Plan bleibt.');r.blocked=[];blocked.clear();return}
   Object.assign(r,nx);
  }
 }
@@ -571,20 +676,26 @@ $('#go').onclick=async()=>{
   if(ttKey){try{rts=await tomtom(pts,dep,P.vmax)}catch(e){rnote='TomTom nicht erreichbar ('+e.message+') – Routen ohne Verkehr berechnet.'}}
   if(!rts)rts=(await osrm(pts)).map(r=>({...r,src:'osrm'}));
   status(`${rts.length} Route(n) gefunden – Ladestationen, Höhe und Wetter werden geladen …`);
-  let stSrc='OpenStreetMap';
+  let stSrc='OpenStreetMap';const mdP=mdCorridor(rts,P,(i,n)=>status(`Ladeparks und Belegung werden geladen (MobiData BW) … (${i}/${n})`))
+   .catch(e=>{rnote+=(rnote?' ':'')+'MobiData BW nicht erreichbar ('+e.message+') – Ladeparks nur aus '+(ttKey?'TomTom':'OpenStreetMap')+'.';return[]});
   const osm=()=>stations(rts,(i,n)=>status(n?`Ladestationen werden geladen (OpenStreetMap) … (${i}/${n})`:'Ladestationen aus Zwischenspeicher …'));
-  const stP=(ttKey?ttStations(rts,P,(i,n)=>status(`Ladestationen werden geladen (TomTom) … (${i}/${n})`)).then(async x=>{stSrc='TomTom';
+  const baseP=(ttKey?ttStations(rts,P,(i,n)=>status(`Ladestationen werden geladen (TomTom) … (${i}/${n})`)).then(async x=>{stSrc='TomTom';
     const maxKm=Math.max(...rts.map(r=>r.legs.flatMap(l=>l.annotation?.distance||[]).reduce((a,b)=>a+b,0)/1000),0);
     if(!x.length&&maxKm>40){rnote+=(rnote?' ':'')+`TomTom lieferte keine Schnelllader (${ttDiag.raw} Treffer, ${ttDiag.conn} mit Steckerangaben) – OpenStreetMap ergänzt.`;stSrc='OpenStreetMap';return osm()}
-    return x}).catch(e=>{rnote+=(rnote?' ':'')+'TomTom-Ladestationssuche fehlgeschlagen ('+e.message+') – OpenStreetMap verwendet.';return osm()}):osm())
-   .catch(e=>{throw new Error('Ladestationen konnten nicht geladen werden: '+e.message+'. Bitte in einer Minute nochmal versuchen.')});
+    return x}).catch(e=>{rnote+=(rnote?' ':'')+'TomTom-Ladestationssuche fehlgeschlagen ('+e.message+') – OpenStreetMap verwendet.';return osm()}):osm());
+  let mdN=0;
+  const stP=Promise.allSettled([mdP,baseP]).then(([a,b])=>{const md=a.value||[];mdN=md.length;
+   if(b.status==='rejected'){if(!md.length)throw new Error('Ladestationen konnten nicht geladen werden: '+b.reason.message+'. Bitte in einer Minute nochmal versuchen.');
+    rnote+=(rnote?' ':'')+`Weitere Ladestationen (${stSrc}) nicht verfügbar – nur EnBW/Electra aus MobiData.`;return md}
+   const out=[...md];for(const x of b.value)if(!md.some(m=>hav(m.c,x.c)<(m.prov===x.prov?250:120)))out.push(x);return out});
   stP.catch(()=>{});
   R=await Promise.all(rts.map((r,i)=>analyse(r,i,dep,stP,P)));
   const st=await stP;
   if(rnote)R.forEach(r=>r.notes.unshift(rnote));
-  if(ttKey&&P.minfree){status('Belegung der nächsten Ladestopps wird geprüft …');await Promise.all(R.map(r=>replan(r,P)))}
+  if(P.minfree){status('Belegung der nächsten Ladestopps wird geprüft …');await Promise.all(R.map(r=>replan(r,P)))}
   const okR=R.filter(r=>r.ok);sel=(okR.length?okR:R).reduce((a,b)=>b.total<a.total?b:a).idx;
-  status(`Fertig: ${st.length} Schnelllader (${stSrc}) entlang der Strecken gefunden.`+(rts[0].src==='tomtom'?' Fahrzeiten inkl. aktuellem Verkehr (TomTom).':''));render();
+  addRecent(pick.to);
+  status(`Fertig: ${st.length} Schnelllader entlang der Strecken (${mdN?mdN+' mit Live-Belegung von MobiData BW, ':''}weitere aus ${stSrc}).`+(rts[0].src==='tomtom'?' Fahrzeiten inkl. aktuellem Verkehr (TomTom).':''));render();
  }catch(e){status(e.message||String(e),1)}finally{$('#go').disabled=false}
 };
 
@@ -597,14 +708,17 @@ function render(){
   <div class="n"><span>Route ${'ABC'[x.idx]}</span>${!x.ok?'<span class="tag w">Problem</span>':x.total===fast?'<span class="tag">Schnellste</span>':''}</div>
   <div class="t">${fmtH(x.total)}</div>
   <dl><dt>Strecke</dt><dd>${n0(x.dist)} km</dd><dt>Fahrzeit</dt><dd>${fmtH(x.drive)}</dd><dt>Verbrauch</dt><dd>${n1(x.E)} kWh · ${n1(x.E/x.dist*100)}/100</dd>
-  ${x.rt.src==='tomtom'?`<dt>Verkehr</dt><dd>${x.rt.delay>=60?'+'+fmtH(x.rt.delay/3600)+' Stau':'frei'}</dd>`:''}<dt>Ladestopps</dt><dd>${x.stops.length} · ${fmtH(x.chSum)}</dd>${x.stayH?`<dt>Aufenthalte</dt><dd>${fmtH(x.stayH)}</dd>`:''}<dt>Ankunft</dt><dd>${fmtT(x.arrive)} · ${Math.round(x.arrSoc)} %</dd></dl></button>`).join('');
+  ${x.rt.src==='tomtom'?`<dt>Verkehr</dt><dd>${x.rt.delay>=60?'+'+fmtH(x.rt.delay/3600)+' Stau':'frei'}</dd>`:''}<dt>Ladestopps</dt><dd>${x.stops.length} · ${fmtH(x.chSum)}</dd><dt>Ladekosten</dt><dd>${eur(x.cost)}</dd>${x.stayH?`<dt>Aufenthalte</dt><dd>${fmtH(x.stayH)}</dd>`:''}<dt>Ankunft</dt><dd>${fmtT(x.arrive)} · ${Math.round(x.arrSoc)} %</dd></dl></button>`).join('');
  const P=plan;
  const stopLi=(s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.own?s.name:sname(s))}${s.own?' <span class="tag">dein Ladestopp</span>':''}</div>
    ${!s.own&&s.addr?`<div class="sub">${esc(s.addr)}</div>`:''}
-   <div class="sub">${esc(s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
+   <div class="sub">${esc(s.label||s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
    <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
-   ${ttKey?`<div class="av" id="av-${i}">Belegung wird geprüft …</div><div id="alt-${i}"></div>`:''}
-   <div class="actions" style="margin-top:6px"><a class="btn sec small" href="https://maps.apple.com/?daddr=${s.c[1]},${s.c[0]}">Apple Karten</a><a class="btn sec small" href="https://www.google.com/maps/dir/?api=1&destination=${s.c[1]},${s.c[0]}">Google Maps</a></div></div></li>`;
+   <div class="sub">${n1(s.cost.kwh)} kWh ≈ ${eur(s.cost.eur)}${s.cost.blk?' (inkl. '+eur(s.cost.blk)+' Blockiergebühr)':''} · ${PK(s.prov)==='other'?'Preis „Andere“':s.prov+'-Preis'}</div>
+   ${s.T<=15&&s.h>0.05?`<div class="sub">❄︎ Akku vorwärmen: um ${fmtT(new Date(s.eta.getTime()-25*60e3))} einschalten (ca. 25 min vor Ankunft, ${n1(s.T)} °C draußen) – dann lädt er von Anfang an schnell.</div>`:''}
+   <div class="av" id="av-${i}">Belegung wird geprüft …</div>
+   ${s.own?'':`<details class="alt-d" data-alt="${i}"><summary>Ausweichlader in der Nähe</summary><div id="alt-${i}"></div></details>`}
+   <div class="actions" style="margin-top:6px"><a class="btn sec small" href="https://maps.apple.com/?daddr=${s.c[1]},${s.c[0]}">Apple Karten</a><a class="btn sec small" href="https://www.google.com/maps/dir/?api=1&destination=${s.c[1]},${s.c[0]}">Google Maps</a>${s.own?'':`<button class="btn sec small" type="button" data-avoid="${esc(s.id)}">Diesen Stopp meiden</button>`}</div></div></li>`;
  const chBefore=km=>r.stops.filter(s=>s.km<=km+0.01).reduce((a,s)=>a+(s.own?Math.max(0,s.h-s.stay/60):s.h),0);
  const wpLi=w=>{const c=r.C.find(c=>c.km1>=w.km-0.01)||r.C.at(-1);const t=new Date(r.dep.getTime()+(c.tEnd+c.ts)*1000+chBefore(w.km)*3600e3);
   return `<li><span class="tm">${fmtT(t)}</span><div><div class="nm"><span class="dot" style="background:var(--ink)"></span>${esc(w.t)}</div><div class="sub">Zwischenziel · km ${n0(w.km)}${w.stay?' · Aufenthalt '+fmtH(w.stay/60)+', weiter um '+fmtT(new Date(t.getTime()+w.stay*60e3)):''}</div></div></li>`};
@@ -619,6 +733,7 @@ function render(){
  const gUrl=`https://www.google.com/maps/dir/?api=1&origin=${pick.from.c[1]},${pick.from.c[0]}&destination=${pick.to.c[1]},${pick.to.c[0]}${wp?'&waypoints='+encodeURIComponent(wp):''}&travelmode=driving`;
  $('#res-wrap').innerHTML=`<div class="alts">${cards}</div>
   ${r.msg?`<div class="card" style="border-color:var(--warn);color:var(--warn);margin-bottom:14px">${esc(r.msg)}</div>`:''}
+  ${r.avoid.size?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Von dir gemieden:</b> ${[...r.avoid].map(id=>esc(sname(r.S.find(x=>x.id===id)||{name:'Ladestation'}))).join(', ')} <button class="btn sec small" type="button" data-unavoid>Zurücksetzen</button></div>`:''}
   ${r.blocked.length?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Umgeplant wegen Belegung:</b> ${r.blocked.map(b=>`${esc(b.name)} (km ${n0(b.km)}, ${b.free} von ${b.total} frei)`).join(', ')} – stattdessen andere Ladestopps gewählt.</div>`:''}
   <div class="card"><h2>Ladestand entlang der Strecke</h2><div class="fig"><svg id="chart"></svg></div>
    <div class="actions"><a class="btn" href="${gUrl}">Mit Stopps in Google Maps öffnen (inkl. Verkehr)</a></div></div>
@@ -626,6 +741,7 @@ function render(){
    <div class="card"><h2>Fahrplan</h2><ul class="tl">${tl}</ul></div>
    <div class="card"><h2>Wohin die Energie geht</h2><div class="bars">${bars}</div>
     <p class="note">Gesamt ${n1(r.E)} kWh für ${n0(r.dist)} km (${n1(r.E/r.dist*100)} kWh/100 km). Ø Tempo ${n0(r.dist/r.drive)} km/h, max. ${plan.vmax} km/h.</p>
+    <p class="note">Strom für die ganze Fahrt ≈ ${eur(r.E/(1-price.loss/100)*price.enbw/100)} zum EnBW-Preis (${n1(r.E/(1-price.loss/100)*price.enbw/r.dist)} ct/km). An den Ladestopps nachgeladen: ${n1(r.stops.reduce((a,s)=>a+s.cost.kwh,0))} kWh für ${eur(r.cost)}.</p>
     <h3>Wetter auf der Strecke</h3><div class="scroll"><table><tr><th class="n">km</th><th class="n">Zeit</th><th class="n">Temp.</th><th class="n">Wind</th><th class="n">Regen</th></tr>${wrows}</table></div>
     ${r.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
     ${r.rt.src==='tomtom'?(r.rt.jams.length?`<h3>Verkehr (TomTom, Stand ${fmtT(new Date())})</h3><ul class="tl">${r.rt.jams.map(j=>`<li><span class="tm">km ${n0(j.km)}</span><div><div class="nm">${j.cat==='JAM'?'Stau':j.cat==='ROAD_WORK'?'Baustelle':j.cat==='ROAD_CLOSURE'?'Sperrung':'Behinderung'} +${fmtH(j.delay/3600)}</div><div class="sub">${n1(j.len)} km lang</div></div></li>`).join('')}</ul>`:'<p class="note">Aktuell keine nennenswerten Verkehrsstörungen (TomTom).</p>')
@@ -633,30 +749,68 @@ function render(){
   </div>`;
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
  drawChart(r);drawMap(r);
- if(ttKey)fillAvail(r,++rtok);
+ fillAvail(r,++rtok);
 }
 let rtok=0;
-const avTxt=v=>!v?'<span class="sub">Keine Belegungsdaten für diese Station</span>':!v.total?'<span class="sub">Belegung unbekannt</span>':
- `<b style="color:${v.free>=Math.max(1,plan.minfree)?'var(--acc)':'var(--warn)'}">Jetzt ${v.free} von ${v.total} frei</b>${v.oos?` <span class="sub">· ${v.oos} defekt</span>`:''}`;
+const minsAgo=d=>d?Math.max(0,Math.round((Date.now()-d)/60000)):null;
+const evChip=e=>{const m=minsAgo(e.since),kw=e.kw?Math.round(e.kw)+' kW':'';
+ if(e.st==='AVAILABLE')return `<span class="ev f" title="${kw}">frei</span>`;
+ if(OCC.has(e.st))return `<span class="ev o" title="${kw}">${m==null?'belegt':m>180?'belegt &gt;3 h':'lädt seit '+m+' min'}</span>`;
+ if(OOS.has(e.st))return `<span class="ev x" title="${kw}">gestört${m!=null&&m>=1440?' seit '+Math.round(m/1440)+' T':''}</span>`;
+ return `<span class="ev u">?</span>`};
+const SESSION=35; // typische Ladedauer an Schnellladern in Minuten (Annahme)
+function avTxt(v,eta){
+ if(!v)return '<span class="sub">Keine Belegungsdaten für diese Station</span>';
+ if(!v.total)return '<span class="sub">Belegung unbekannt</span>';
+ const need=Math.max(1,plan.minfree),ok=v.free>=need;
+ let h=`<b style="color:${ok?'var(--acc)':'var(--warn)'}">Jetzt ${v.free} von ${v.total} frei</b>${v.oos?` <span class="sub">· ${v.oos} gestört</span>`:''}`;
+ if(v.ev?.length){const ord=e=>e.st==='AVAILABLE'?0:OCC.has(e.st)?1:OOS.has(e.st)?2:3;
+  const ev=[...v.ev].sort((a,b)=>ord(a)-ord(b)||(minsAgo(b.since)??0)-(minsAgo(a.since)??0));
+  h+=`<div class="evs">${ev.slice(0,16).map(evChip).join('')}${ev.length>16?`<span class="ev u">+${ev.length-16}</span>`:''}</div>`;
+  const run=v.ev.filter(e=>OCC.has(e.st)&&e.since&&minsAgo(e.since)<=120).map(e=>Math.max(2,SESSION-minsAgo(e.since))).sort((a,b)=>a-b);
+  const toEta=eta?(eta-Date.now())/60000:null;
+  if(!ok&&run.length)h+=`<div class="est">⏱ ${run[0]<=3?'Eine Säule dürfte jeden Moment frei werden':'Nächste Säule voraussichtlich in ca. '+run[0]+' min frei'} <span class="sub">(geschätzt aus „lädt seit“, Ø ${SESSION} min Ladezeit)</span></div>`;
+  if(toEta!=null&&toEta>0&&toEta<=75&&run.length){const k=run.filter(m=>m<=toEta).length;if(k)h+=`<div class="sub">Bis zu deiner Ankunft (${fmtT(eta)}) werden voraussichtlich ${k} weitere frei – neue Fahrer kommen aber auch dazu.</div>`}
+  else if(toEta!=null&&toEta>75)h+=`<div class="sub">Momentaufnahme – bis zur Ankunft um ${fmtT(eta)} kann sich das ändern.</div>`}
+ return h+`<div class="sub">Quelle: ${esc(v.src||'')} · abgerufen ${fmtT(new Date(v.t||Date.now()))}</div>`}
+async function fillAlts(r,s,i,tok){
+ const box=$('#alt-'+i);if(!box)return;box.dataset.done='1';
+ const alts=r.cand.filter(x=>x.id!==s.id&&!r.avoid.has(x.id)&&Math.abs(r.C[x.ci].km1-s.km)<=30&&r.C[x.ci].cum-s.prevE<=s.prevSoc-r.res)
+  .sort((a,b)=>Math.abs(r.C[a.ci].km1-s.km)-Math.abs(r.C[b.ci].km1-s.km)).slice(0,4);
+ if(!alts.length){box.innerHTML='<div class="sub">Keine Ausweichstation in Reichweite.</div>';return}
+ box.innerHTML='<div class="sub" style="margin-top:6px">Ausweichstationen werden geprüft …</div>';
+ const rows=await Promise.all(alts.map(async x=>{let av=null;try{av=await avail(x,plan.minkw)}catch(e){}
+  const dk=r.C[x.ci].km1-s.km;
+  return `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)"><div class="nm" style="font-size:15px"><span class="dot" style="background:${pcol(x.prov)}"></span>${esc(sname(x))}</div>
+   <div class="sub">${x.addr?esc(x.addr)+' · ':''}${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'} · ${x.kw?Math.round(x.kw)+' kW':'?'}${x.n?' · '+x.n+' Ladepunkte':''}</div>
+   <div class="av">${avTxt(av)}</div>
+   <div class="actions" style="margin-top:6px"><button class="btn sec small" type="button" data-take="${esc(x.id)}">Stattdessen hier laden</button><a class="btn sec small" href="https://maps.apple.com/?daddr=${x.c[1]},${x.c[0]}">Apple Karten</a></div></div>`}));
+ if(tok===rtok&&$('#alt-'+i))box.innerHTML=rows.join('')}
 async function fillAvail(r,tok){
  await Promise.all(r.stops.map(async(s,i)=>{
-  let v;try{v=await ttAvail(s.c,plan.minkw,s.prov,s.avId)}catch(e){if(tok===rtok&&$('#av-'+i))$('#av-'+i).innerHTML=`<span class="sub">Belegung nicht abrufbar (${esc(e.message)})</span>`;return}
+  let v;try{v=await avail(s,plan.minkw)}catch(e){if(tok===rtok&&$('#av-'+i))$('#av-'+i).innerHTML=`<span class="sub">Belegung nicht abrufbar (${esc(e.message)})</span>`;return}
   if(tok!==rtok||!$('#av-'+i))return;
-  $('#av-'+i).innerHTML=avTxt(v)+` <button class="btn sec small" data-rf="${i}">Aktualisieren</button>`;
-  $('#av-'+i).querySelector('button').onclick=()=>{avCache.clear();$('#av-'+i).textContent='Belegung wird geprüft …';$('#alt-'+i).innerHTML='';fillAvail(r,++rtok)};
-  if(v&&v.total&&v.free<Math.max(1,plan.minfree)){
-   const alts=r.cand.filter(x=>x.id!==s.id&&Math.abs(r.C[x.ci].km1-s.km)<=30&&r.C[x.ci].cum-s.prevE<=s.prevSoc-r.res)
-    .sort((a,b)=>Math.abs(r.C[a.ci].km1-s.km)-Math.abs(r.C[b.ci].km1-s.km)).slice(0,3);
-   if(!alts.length){$('#alt-'+i).innerHTML='<div class="sub">Keine Ausweichstation in Reichweite.</div>';return}
-   $('#alt-'+i).innerHTML='<div class="sub" style="margin-top:6px">Ausweichstationen werden geprüft …</div>';
-   const rows=await Promise.all(alts.map(async x=>{let av=null;try{av=await ttAvail(x.c,plan.minkw,x.prov,x.avId)}catch(e){}
-    const dk=r.C[x.ci].km1-s.km;
-    return `<div class="sub" style="margin-top:6px"><span class="dot" style="background:${pcol(x.prov)}"></span><b>${esc(sname(x))}</b>${x.addr?' ('+esc(x.addr)+')':''} · ${dk<0?n0(-dk)+' km früher':n0(dk)+' km später'} · ${x.kw?Math.round(x.kw)+' kW':'?'} · ${avTxt(av)}
-     <a class="btn sec small" href="https://maps.apple.com/?daddr=${x.c[1]},${x.c[0]}">Apple Karten</a></div>`}));
-   if(tok===rtok&&$('#alt-'+i))$('#alt-'+i).innerHTML='<div class="sub" style="margin-top:8px;font-weight:600">Ausweichstationen in der Nähe:</div>'+rows.join('')+'<div class="sub" style="margin-top:6px">Für einen neuen Plan einfach „Routen berechnen“ erneut tippen.</div>';
-  }
+  $('#av-'+i).innerHTML=`<div style="width:100%">${avTxt(v,s.eta)} <button class="btn sec small" type="button" data-rf style="margin-top:4px">Aktualisieren</button></div>`;
+  const d=document.querySelector(`details[data-alt="${i}"]`);if(!d)return;
+  d.ontoggle=()=>{if(d.open&&!$('#alt-'+i).dataset.done)fillAlts(r,s,i,rtok)};
+  if(v&&v.total&&v.free<Math.max(1,plan.minfree))d.open=true;
  }));
 }
+/* Aktionen im Ergebnis: Stopp meiden, Station übernehmen, aktualisieren */
+function takeStation(x){const r=R[sel];if(!r)return;
+ const km=r.C[x.ci]?.km1??0,k=r.wps.filter(w=>w.km<km).length,filled=vias.filter(v=>pick[v.id]);
+ addVia({t:sname(x)+(x.addr?' – '+x.addr:''),c:x.c},0,80,filled[k]?.id||null);saveVias();
+ status('Ladestopp als Zwischenziel übernommen (laden auf 80 %) – Routen werden neu berechnet …');$('#go').click()}
+function avoidStop(id,on){const r=R[sel];if(!r)return;
+ if(on)r.avoid.add(id);else r.avoid.clear();
+ const nx=simulate(r,r.P,new Set([...r.blockIds,...r.avoid]));
+ if(!nx.ok&&on){r.avoid.delete(id);status('Ohne diesen Stopp ist kein passender Ladeplan möglich: '+nx.msg,1);return}
+ Object.assign(r,nx);render();status(on?'Stopp wird gemieden – Ladeplan neu berechnet.':'Alle gemiedenen Stopps wieder zugelassen.')}
+$('#res-wrap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=R[sel];
+ if(b.hasAttribute('data-avoid'))avoidStop(b.dataset.avoid,true);
+ else if(b.hasAttribute('data-unavoid'))avoidStop(null,false);
+ else if(b.hasAttribute('data-take')){const x=r&&r.S.find(s=>s.id===b.dataset.take);if(x)takeStation(x)}
+ else if(b.hasAttribute('data-rf')){avCache.clear();$$('[id^="av-"]').forEach(x=>x.textContent='Belegung wird geprüft …');$$('[id^="alt-"]').forEach(x=>{x.innerHTML='';delete x.dataset.done});$$('details.alt-d').forEach(d=>d.open=false);fillAvail(r,++rtok)}});
 let ro=null;
 function drawChart(r){
  const s=$('#chart');if(!s)return;
@@ -685,7 +839,7 @@ function drawMap(r){
  const pl=L.polyline(r.rt.geometry.coordinates.map(c=>[c[1],c[0]]),{color:'#0b8a86',weight:6}).addTo(layer);
  const ids=new Set(r.stops.map(s=>s.id));
  r.S.filter(s=>!ids.has(s.id)&&((plan.enbw&&s.prov==='EnBW')||(plan.electra&&s.prov==='Electra')||(plan.other&&s.prov==='Andere'))).forEach(s=>
-  L.circleMarker([s.c[1],s.c[0]],{radius:5,color:pcol(s.prov),fillOpacity:.8,weight:1}).bindPopup(`<b>${esc(sname(s))}</b>${s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}`).addTo(layer));
+  L.circleMarker([s.c[1],s.c[0]],{radius:s.md?6:5,color:pcol(s.prov),fillOpacity:.8,weight:s.md?2:1}).bindPopup(`<b>${esc(sname(s))}</b>${s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}${s.n?' · '+s.n+' Ladepunkte':''}<div class="av" data-pav="${esc(s.id)}"></div><button class="btn small" type="button" data-take="${esc(s.id)}" style="margin-top:8px">Als Ladestopp übernehmen</button>`).addTo(layer));
  r.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div style="background:${pcol(s.prov)};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
   .bindPopup(`<b>${esc(s.own?s.name:sname(s))}</b>${!s.own&&s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
  r.wps.filter(w=>!w.ch).forEach(w=>L.marker([w.c[1],w.c[0]],{icon:L.divIcon({className:'',html:'<div style="background:#14181d;border:3px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 1px 4px #0006"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindPopup(`<b>${esc(w.t)}</b><br>Zwischenziel`).addTo(layer));
@@ -738,6 +892,23 @@ function renderCar(){
 $('#usefac').onchange=e=>{car.usefac=e.target.checked;save('g9.car',car)};
 $('#car-reset').onclick=()=>{car={...CAR_DEF};save('g9.car',car);renderCar();renderTrips()};
 renderCar();
+/* Ladetarife */
+function renderTarif(){
+ $('#tarif').innerHTML=[['enbw','EnBW'],['electra','Electra'],['other','Andere']].map(([k,n])=>`<div class="trow"><b>${n}</b>
+  <div><label for="pr-${k}">ct/kWh</label><input id="pr-${k}" type="number" min="0" step="1" value="${price[k]}"></div>
+  <div><label for="pr-${k}Min">Blockier ct/min</label><input id="pr-${k}Min" type="number" min="0" step="1" value="${price[k+'Min']}"></div>
+  <div><label for="pr-${k}After">ab Minute</label><input id="pr-${k}After" type="number" min="0" step="5" value="${price[k+'After']}"></div></div>`).join('');
+ $('#pr-loss').value=price.loss;
+ $$('#tarif input,#pr-loss').forEach(i=>i.onchange=()=>{const k=i.id.slice(3),v=parseFloat(i.value);if(v>=0){price[k]=v;save('g9.price',price);
+  $('#pr-st').textContent='Gespeichert. Beim nächsten „Routen berechnen“ werden die neuen Preise verwendet.'}})}
+renderTarif();
+/* MobiData-Test */
+$('#md-test').onclick=async()=>{const o=$('#md-st');o.textContent='Teste MobiData BW …';
+ try{const t0=performance.now();const it=await mdPaged('operator_name=ENBW&lat_min=50.0&lat_max=50.25&lon_min=8.45&lon_max=8.85');const ms=Math.round(performance.now()-t0);
+  const st=it.map(mdConv).filter(Boolean);let free=0,tot=0;for(const x of st){const v=sumLive(x.live,150);free+=v.free;tot+=v.total}
+  const ex=st.find(x=>x.live.ev.some(e=>OCC.has(e.st)))||st[0];
+  o.innerHTML=`✓ MobiData BW erreichbar (${ms} ms): ${st.length} EnBW-Schnellladeparks rund um Frankfurt, gerade ${free} von ${tot} Ladepunkten frei.`+(ex?`<br>Beispiel ${esc(sname(ex))}: ${avTxt(sumLive(ex.live,150))}`:'')}
+ catch(e){o.textContent='✗ '+e.message}};
 $('#ttkey').value=ttKey;
 /* ABRP-Telemetrie (Ladestand über Enode) */
 let abrp={tok:'',key:''};try{abrp=JSON.parse(localStorage.getItem('g9.abrp'))||abrp}catch(e){}

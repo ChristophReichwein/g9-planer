@@ -30,5 +30,6 @@ Seit v2.10: Zwischenziele lassen sich während der Navigation in „Alle Stopps 
 Seit v2.11: Bei mehreren Zielen sind Zwischenziele und Endziel auf Planungs- und Navi-Karte, in der Eingabe sowie in „Alle Stopps bis zum Ziel“ nummeriert (1, 2, … Endziel).
 Seit v2.12: Als App aufs Handy installierbar (eigenes Symbol, Vollbild, Start auch ohne Netz) und „Datensicherung“ unter Einstellungen, um Fahrten, Favoriten und Einstellungen zwischen Auto und Handy zu übertragen. Navigation auf dem Handy mit kompakter Kopfzeile.
 Seit v2.12.2: Wetter- und Höhendaten werden bei einem Fehler automatisch ein zweites Mal abgefragt, Höhen bleiben gespeichert, und Fehlermeldungen nennen den Grund des Dienstes.
+Seit v2.12.3: Ist das Open-Meteo-Kontingent erschöpft, kommen Höhen von OpenTopoData und Wetter von Bright Sky (DWD).
 
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

@@ -10,4 +10,6 @@ Seit v1.4/1.5: Lader nur bis zu einem einstellbaren Abstand neben der Strecke (S
 
 Seit v1.8: Fahrmodus für den Auto-Bildschirm – läuft per GPS mit, zeigt nächsten Ladestopp mit Entfernung, Ankunftszeit und -ladestand, Live-Belegung, Ladestand vom Auto (ABRP), Ziel und Stau, mit Sprachansagen (Stopp-Entfernung, Vorwärmen, Belegung, Stau, Verbrauch über Plan) und „Ab hier neu planen“. Probefahrt im Zeitraffer zum Ausprobieren.
 
+Seit v2.0: Echte Navigation – mitlaufende Karte (TomTom-Nachtkarte, sonst OpenStreetMap), Abbiegehinweise auf Deutsch mit Ausfahrtnummer und Beschilderung, Sprachansagen, Tempolimit, Neuberechnung bei Abweichung und alle 10 Minuten wegen Verkehr; Route führt über alle Ladestopps. „Simulation“ fährt die Route im Zeitraffer ab.
+
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

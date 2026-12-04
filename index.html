@@ -199,7 +199,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.12.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -424,7 +424,9 @@ const n0=v=>Math.round(v).toLocaleString('de-DE');
 const status=(t,err)=>{const s=$('#st');s.textContent=t;s.classList.toggle('err',!!err)};
 async function getJSON(url,opt={},ms=45000){const host=url.split('/')[2];const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
  let r;try{r=await fetch(url,{...opt,signal:ac.signal})}catch(e){throw new Error(host+(e.name==='AbortError'?' antwortet nicht (Zeitüberschreitung)':' nicht erreichbar'))}finally{clearTimeout(tm)}
- const t=await r.text();if(!r.ok)throw new Error(host+' meldet Fehler '+r.status+(r.status===429?' (zu viele Anfragen)':''));
+ const t=await r.text();if(!r.ok){let why='';try{const j=JSON.parse(t);why=j.detailedError?.message||j.errorText||j.error?.description||j.message||j.error||''}catch(e){why=t.replace(/<[^>]+>/g,' ')}
+  why=String(why).replace(/key=[^&\s"]+/gi,'key=…').replace(/\s+/g,' ').trim().slice(0,140);
+  throw new Error(host+' meldet Fehler '+r.status+(r.status===429?' (zu viele Anfragen)':'')+(why?' – „'+why+'“':''))}
  try{return JSON.parse(t)}catch(e){throw new Error(host+' lieferte keine gültigen Daten')}}
 
 /* ---------- Adresssuche (Photon / OpenStreetMap) ---------- */

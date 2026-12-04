@@ -163,7 +163,11 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 .dv-sub{color:#93a0ab;font-size:16px}
 .dv-alt{border-top:1px dashed #2a323b;padding:6px 0;font-size:18px}
 #drive .dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:middle}
-.dv-pin{transform:rotate(var(--rot,0deg));transition:transform .8s;color:#fff;font:700 15px/26px Barlow,sans-serif;border:2px solid #fff;border-radius:14px;text-align:center;box-shadow:0 1px 5px #0009}
+.fgrid .fcol:first-child{counter-reset:zw}#vias>div{counter-increment:zw}#vias>div>label:first-child::after{content:" " counter(zw)}
+.fcol:has(#vias>div) label[for=to]{counter-increment:zw}.fcol:has(#vias>div) label[for=to]::after{content:" " counter(zw)}
+.zpin{background:#14181d;color:#fff;border:2px solid #fff;border-radius:7px;min-width:26px;height:26px;padding:0 5px;display:inline-grid;place-items:center;font:700 15px Barlow,sans-serif;box-shadow:0 1px 4px #0008;white-space:nowrap;box-sizing:border-box}
+.dv-zn{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;background:#e8edf1;color:#14181d;font:700 14px Barlow,sans-serif;padding:0 4px}
+.dv-pin{white-space:nowrap;transform:rotate(var(--rot,0deg));transition:transform .8s;color:#fff;font:700 15px/26px Barlow,sans-serif;border:2px solid #fff;border-radius:14px;text-align:center;box-shadow:0 1px 5px #0009}
 .dv-me{width:40px;height:40px;transition:transform .6s;filter:drop-shadow(0 2px 4px #000a)}
 @media (max-width:900px){.dv-wrap{grid-template-columns:1fr;grid-template-rows:55vh auto;overflow:auto}}
 .dv-list{margin-top:8px;border-top:1px solid #2a323b;padding-top:6px}
@@ -185,7 +189,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.10</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.11</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1140,7 +1144,9 @@ function drawMap(r){
   L.circleMarker([s.c[1],s.c[0]],{radius:s.md?6:5,color:pcol(s.prov),fillOpacity:.8,weight:s.md?2:1}).bindPopup(`<b>${esc(sname(s))}</b>${s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}${s.n?' · '+s.n+' Ladepunkte':''}<div class="av" data-pav="${esc(s.id)}"></div><button class="btn small" type="button" data-take="${esc(s.id)}" style="margin-top:8px">Als Ladestopp übernehmen</button>`).addTo(layer));
  r.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div style="background:${pcol(s.prov)};color:#fff;border:2px solid #fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;font:700 13px Barlow,sans-serif;box-shadow:0 1px 4px #0006">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
   .bindPopup(`<b>${esc(s.own?s.name:sname(s))}</b>${!s.own&&s.addr?'<br>'+esc(s.addr):''}<br>${esc(s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'?'}<br>${Math.round(s.arr)} % → ${Math.round(s.to)} %`).addTo(layer));
- r.wps.filter(w=>!w.ch).forEach(w=>L.marker([w.c[1],w.c[0]],{icon:L.divIcon({className:'',html:'<div style="background:#14181d;border:3px solid #fff;width:18px;height:18px;border-radius:4px;box-shadow:0 1px 4px #0006"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).bindPopup(`<b>${esc(w.t)}</b><br>Zwischenziel`).addTo(layer));
+ {const zw=[...r.wps].sort((a,b)=>a.km-b.km),end=r.rt.geometry.coordinates.at(-1);
+  zw.forEach((w,i)=>L.marker([w.c[1],w.c[0]],{zIndexOffset:900,icon:L.divIcon({className:'',html:`<div class="zpin">${i+1}${w.ch?' ⚡':''}</div>`,iconSize:[34,26],iconAnchor:[17,13]})}).bindPopup(`<b>${i+1}. ${esc(w.t)}</b><br>Zwischenziel${w.ch?' · laden auf '+w.ch+' %':''}`).addTo(layer));
+  L.marker([end[1],end[0]],{zIndexOffset:900,icon:L.divIcon({className:'',html:`<div class="zpin">🏁${zw.length?' '+(zw.length+1):''}</div>`,iconSize:[44,26],iconAnchor:[22,13]})}).bindPopup(`<b>${zw.length?(zw.length+1)+'. ':''}${esc(pick.to?.t||'Ziel')}</b><br>Ziel`).addTo(layer)}
  (r.rt.jams||[]).forEach((j,i)=>{const pop=()=>`<b>${esc(jamName(j))} +${fmtH(j.delay/3600)}</b>${jamWhere(j)}<br>du bist ca. ${fmtT(jamEta(r,j))} dort<br>km ${n0(j.km)} · ${n1(j.len)} km lang${j.v?' · ca. '+Math.round(j.v)+' km/h':''}`;
   L.polyline(j.line.map(c=>[c[1],c[0]]),{color:j.cat==='ROAD_CLOSURE'?'#7a0000':'#e0362c',weight:9,opacity:.9}).bindPopup(pop).addTo(layer);
   L.marker([j.c0[1],j.c0[0]],{jam:i,icon:L.divIcon({className:'',html:'<div style="background:#e0362c;color:#fff;border:2px solid #fff;border-radius:6px;width:24px;height:22px;display:grid;place-items:center;font:700 14px system-ui;box-shadow:0 1px 4px #0006">!</div>',iconSize:[24,22],iconAnchor:[12,11]})}).bindPopup(pop).addTo(layer)});
@@ -1684,17 +1690,19 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
 
 // alle weiteren Stopps (Ladestopps und Zwischenziele) mit Entfernung, Ankunft und Ladestand
+const dvZw=()=>D&&D.r?[...D.r.wps].sort((a,b)=>a.km-b.km):[];
+const dvZno=c=>{const i=dvZw().findIndex(w=>hav(w.c,c)<80);return i<0?null:i+1};
 const dvDelB=(c,t)=>`<br><button type="button" class="btn sec small" style="margin-top:4px" data-delvia="${c[0]},${c[1]}" data-delname="${esc(String(t).split(',')[0])}">✕ Zwischenziel entfernen</button>`;
 function dvList(){if(D.km==null)return '';const km=D.km,rest=D.wp.filter(w=>!D.reached.has(w.id)&&w.km>km+0.3&&w.id!=='ziel');
  let soc=dvSocNow().v,k0=km,ch=0;const rows=[];
  for(const w of rest){const st=D.stops.find(s=>s.id===w.id);soc-=dvE(k0,w.km);k0=w.km;
   const eta=new Date(Date.now()+dvTto(w.km)*1000+ch*3600e3);
   const i=D.N?D.N.wp.findIndex(x=>x.id===w.id):-1,dk=i>=0&&D.m!=null?(D.N.legEnd[i]-D.m)/1000:w.km-km;
-  if(st){rows.push(`<div class="dv-st"><span class="ic" style="color:${pcol(st.prov)}">⚡</span><span><b>${esc(st.own?st.name.split(',')[0]:sname(st))}</b><br><span class="dv-sub">${Math.round(soc)} % → ${Math.round(st.to)} % · ca. ${fmtH(st.h)}</span>${st.own?dvDelB(st.c,st.name):''}</span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
+  if(st){const zn=st.own?dvZno(st.c):null;rows.push(`<div class="dv-st"><span class="ic" style="color:${pcol(st.prov)}">${zn?`<span class="dv-zn">${zn}</span>`:'⚡'}</span><span><b>${zn?'⚡ ':''}${esc(st.own?st.name.split(',')[0]:sname(st))}</b><br><span class="dv-sub">${Math.round(soc)} % → ${Math.round(st.to)} % · ca. ${fmtH(st.h)}</span>${st.own?dvDelB(st.c,st.name):''}</span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
    ch+=st.own?Math.max(st.h,(st.stay||0)/60):st.h;soc=Math.max(soc,st.to)}
-  else{const v=D.r.wps.find(x=>Math.abs(x.km-w.km)<0.01);rows.push(`<div class="dv-st"><span class="ic">📍</span><span><b>${esc((v?.t||'Zwischenziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(soc)} %${v?.stay?' · Aufenthalt '+fmtH(v.stay/60):''}</span>${dvDelB(v?v.c:w.c,v?.t||'Zwischenziel')}</span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
+  else{const v=D.r.wps.find(x=>Math.abs(x.km-w.km)<0.01);const zn=dvZno(v?v.c:w.c);rows.push(`<div class="dv-st"><span class="ic">${zn?`<span class="dv-zn">${zn}</span>`:'📍'}</span><span><b>${esc((v?.t||'Zwischenziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(soc)} %${v?.stay?' · Aufenthalt '+fmtH(v.stay/60):''}</span>${dvDelB(v?v.c:w.c,v?.t||'Zwischenziel')}</span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
    if(v?.stay)ch+=v.stay/60}}
- rows.push(`<div class="dv-st"><span class="ic">🏁</span><span><b>${esc((pick.to?.t||'Ziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(D.dest?.soc??soc)} %</span></span><span class="r">${n0(Math.max(0,D.dest?.dkm??0))} km<br><span class="dv-sub">${D.dest?fmtT(D.dest.eta):''}</span></span></div>`);
+ {const nz=dvZw().length;rows.push(`<div class="dv-st"><span class="ic">${nz?`<span class="dv-zn">${nz+1}</span>`:'🏁'}</span><span><b>${esc((pick.to?.t||'Ziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(D.dest?.soc??soc)} %</span></span><span class="r">${n0(Math.max(0,D.dest?.dkm??0))} km<br><span class="dv-sub">${D.dest?fmtT(D.dest.eta):''}</span></span></div>`);}
  return `<details class="dv-list"${D.listOpen?' open':''}><summary>Alle Stopps bis zum Ziel (${rest.length+1})</summary>${rows.join('')}</details>`}
 /* ---------- Karte ---------- */
 let dvMap=null;
@@ -1710,8 +1718,9 @@ function navDrawRoute(){if(!dvMap||!D)return;if(D.lay)D.lay.remove();D.lay=L.lay
  const co=(D.N?D.N.co:D.r.rt.geometry.coordinates).map(c=>[c[1],c[0]]);
  L.polyline(co,{color:'#0d4f73',weight:13,opacity:.9}).addTo(D.lay);L.polyline(co,{color:'#2fa8ff',weight:8}).addTo(D.lay);
  if(D.N)for(const j of D.N.jams)L.polyline(D.N.co.slice(j.a0,j.a1+1).map(c=>[c[1],c[0]]),{color:'#ff4b3a',weight:8}).addTo(D.lay);
- D.stops.forEach((s,i)=>L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:${pcol(s.prov)}">⚡${i+1}</div>`,iconSize:[44,30],iconAnchor:[22,15]})}).addTo(D.lay));
- const end=co.at(-1);L.marker(end,{icon:L.divIcon({className:'',html:'<div class="dv-pin" style="background:#14181d">🏁</div>',iconSize:[36,30],iconAnchor:[18,15]})}).addTo(D.lay);
+ D.stops.forEach((s,i)=>!s.own&&L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:${pcol(s.prov)}">⚡${i+1}</div>`,iconSize:[44,30],iconAnchor:[22,15]})}).addTo(D.lay));
+ const zw=dvZw();zw.forEach((w,i)=>L.marker([w.c[1],w.c[0]],{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:#14181d;padding:0 8px">${i+1}${w.ch?' ⚡':''}</div>`,iconSize:[60,30],iconAnchor:[30,15]})}).addTo(D.lay));
+ const end=co.at(-1);L.marker(end,{icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:#14181d;padding:0 8px">🏁${zw.length?' '+(zw.length+1):''}</div>`,iconSize:[60,30],iconAnchor:[30,15]})}).addTo(D.lay);
  dvMe(co[0])}
 function dvMe(ll){if(!D.me)D.me=L.marker(ll,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="dv-me"><svg viewBox="0 0 40 40"><path d="M20 3l13 32-13-7-13 7z" fill="#fff" stroke="#0b5f9e" stroke-width="3" stroke-linejoin="round"/></svg></div>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(dvMap)}
 let dvMM=localStorage.getItem('g9.mapmode')||'head',dvZoff=+localStorage.getItem('g9.zoff')||0;

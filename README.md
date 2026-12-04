@@ -27,5 +27,6 @@ Seit v2.8: Die GPS-Fahrterkennung läuft unabhängig von Karte und Navigation we
 Seit v2.9: Zoom-Knöpfe ＋/－ auf der Navi- und Kartenansicht; beim Mitfahren wird die gewählte Stufe gemerkt.
 
 Seit v2.10: Zwischenziele lassen sich während der Navigation in „Alle Stopps bis zum Ziel“ entfernen (mit Rückfrage, danach Neuplanung ab Position).
+Seit v2.11: Bei mehreren Zielen sind Zwischenziele und Endziel auf Planungs- und Navi-Karte, in der Eingabe sowie in „Alle Stopps bis zum Ziel“ nummeriert (1, 2, … Endziel).
 
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

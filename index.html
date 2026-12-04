@@ -185,7 +185,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.9</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.10</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1684,14 +1684,15 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
 
 // alle weiteren Stopps (Ladestopps und Zwischenziele) mit Entfernung, Ankunft und Ladestand
+const dvDelB=(c,t)=>`<br><button type="button" class="btn sec small" style="margin-top:4px" data-delvia="${c[0]},${c[1]}" data-delname="${esc(String(t).split(',')[0])}">✕ Zwischenziel entfernen</button>`;
 function dvList(){if(D.km==null)return '';const km=D.km,rest=D.wp.filter(w=>!D.reached.has(w.id)&&w.km>km+0.3&&w.id!=='ziel');
  let soc=dvSocNow().v,k0=km,ch=0;const rows=[];
  for(const w of rest){const st=D.stops.find(s=>s.id===w.id);soc-=dvE(k0,w.km);k0=w.km;
   const eta=new Date(Date.now()+dvTto(w.km)*1000+ch*3600e3);
   const i=D.N?D.N.wp.findIndex(x=>x.id===w.id):-1,dk=i>=0&&D.m!=null?(D.N.legEnd[i]-D.m)/1000:w.km-km;
-  if(st){rows.push(`<div class="dv-st"><span class="ic" style="color:${pcol(st.prov)}">⚡</span><span><b>${esc(st.own?st.name.split(',')[0]:sname(st))}</b><br><span class="dv-sub">${Math.round(soc)} % → ${Math.round(st.to)} % · ca. ${fmtH(st.h)}</span></span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
+  if(st){rows.push(`<div class="dv-st"><span class="ic" style="color:${pcol(st.prov)}">⚡</span><span><b>${esc(st.own?st.name.split(',')[0]:sname(st))}</b><br><span class="dv-sub">${Math.round(soc)} % → ${Math.round(st.to)} % · ca. ${fmtH(st.h)}</span>${st.own?dvDelB(st.c,st.name):''}</span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
    ch+=st.own?Math.max(st.h,(st.stay||0)/60):st.h;soc=Math.max(soc,st.to)}
-  else{const v=D.r.wps.find(x=>Math.abs(x.km-w.km)<0.01);rows.push(`<div class="dv-st"><span class="ic">📍</span><span><b>${esc((v?.t||'Zwischenziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(soc)} %${v?.stay?' · Aufenthalt '+fmtH(v.stay/60):''}</span></span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
+  else{const v=D.r.wps.find(x=>Math.abs(x.km-w.km)<0.01);rows.push(`<div class="dv-st"><span class="ic">📍</span><span><b>${esc((v?.t||'Zwischenziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(soc)} %${v?.stay?' · Aufenthalt '+fmtH(v.stay/60):''}</span>${dvDelB(v?v.c:w.c,v?.t||'Zwischenziel')}</span><span class="r">${n0(dk)} km<br><span class="dv-sub">${fmtT(eta)}</span></span></div>`);
    if(v?.stay)ch+=v.stay/60}}
  rows.push(`<div class="dv-st"><span class="ic">🏁</span><span><b>${esc((pick.to?.t||'Ziel').split(',')[0])}</b><br><span class="dv-sub">Ankunft mit ${Math.round(D.dest?.soc??soc)} %</span></span><span class="r">${n0(Math.max(0,D.dest?.dkm??0))} km<br><span class="dv-sub">${D.dest?fmtT(D.dest.eta):''}</span></span></div>`);
  return `<details class="dv-list"${D.listOpen?' open':''}><summary>Alle Stopps bis zum Ziel (${rest.length+1})</summary>${rows.join('')}</details>`}
@@ -1812,6 +1813,7 @@ async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvS
  const p=[D.fix.lon,D.fix.lat];
  const passed=new Set(D.r.wps.filter(w=>w.km<=(D.km??0)+0.5).map(w=>w.c.join()));
  for(const v of [...vias])if(pick[v.id]&&passed.has(pick[v.id].c.join())){document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click()}
+ if(opt.del)for(const v of [...vias])if(pick[v.id]&&hav(pick[v.id].c,opt.del)<80)document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
  if(opt.to){if(!opt.keep)for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
   pick.to=opt.to;$('#to').value=opt.to.t;save('g9.last.to',opt.to)}
  if(opt.via){const first=vias.find(v=>pick[v.id]);addVia(opt.via,opt.stay||0,opt.ch||0,first?first.id:null);saveVias()}
@@ -1825,6 +1827,10 @@ $('#dv-mute').onclick=()=>{if(!D)return;D.mute=!D.mute;localStorage.setItem(dvMu
 $('#dv-rep').onclick=()=>{if(!D)return;if(D.free){const m0=D.mute;D.mute=false;const r=dvFreeRange();dvSay(D.abrp?`Akku ${Math.round(D.abrp.soc)} Prozent, Reichweite etwa ${Math.round(r)} Kilometer.`:'Kein Ladestand vom Auto verfügbar.',1);D.mute=m0;return}const m=D.mute;D.mute=false;const n=D.next,x=D.N&&D.ii>=0?D.N.ins[D.ii]:null;
  dvSay((x&&D.m!=null&&!/WAYPOINT|ARRIVE|arrive/.test(x.man)?`In ${sayM(x.m-D.m)}: ${x.msg}. `:'')+(D.at?`Am Ladestopp. Laden auf ${Math.round(D.at.to)} Prozent.`:n&&D.nx?`Nächster Ladestopp ${short(n)} in ${sayKm(D.nx.dk)}, Ankunft etwa ${fmtT(D.nx.eta)} mit ${Math.round(D.nx.arr)} Prozent.`:`Ziel in ${sayKm(Math.max(0.1,D.dest?.dkm??0))}, Ankunft mit etwa ${Math.round(D.dest?.soc??0)} Prozent.`),1);D.mute=m};
 $('#dv-replan').onclick=()=>driveReplan();
+$('#dv-main').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-delvia]');if(!b||!D||D.ask)return;e.preventDefault();
+ const c=b.dataset.delvia.split(',').map(Number),name=b.dataset.delname;
+ dvAsk({kind:'route',lbl:'Zwischenziel entfernen',title:name,html:'Dieses Zwischenziel wird aus der Route genommen. Danach wird ab deiner Position neu geplant – Ladestopps inklusive.',
+  yes:'Entfernen und neu planen',no:'Abbrechen',dflt:'nichts ändern.',secs:30,onYes:()=>driveReplan({del:c}),onNo:()=>{}})});
 geoBox('dvq',false);
 $('#dv-addb').onclick=()=>{const fr=!!(D&&D.free);$('#dvq-via').hidden=fr;$('#dvq-stay').closest('.row').hidden=fr;$('#dv-add').hidden=false;$('#dvq').value='';pick.dvq=null;$('#dvq-keepw').hidden=fr||!vias.some(v=>pick[v.id]);$('#dvq-st').textContent='Danach wird ab deiner Position neu geplant – Ladestopps inklusive.';setTimeout(()=>$('#dvq').focus(),50)};
 $('#dvq-x').onclick=()=>{$('#dv-add').hidden=true};

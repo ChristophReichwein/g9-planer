@@ -183,7 +183,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.8</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.8.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1295,7 +1295,7 @@ async function tripFeed(d){lastAbrp=d;if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI
   if(!a&&!d.charging){atrip={t0:t,odo0:d.odo,soc0:d.soc,temp0:await wxTemp(d),t1:t,odo1:d.odo,soc1:d.soc,lat1:d.lat,lon1:d.lon,temp1:d.temp,soh:d.soh,mov:0};atSave()}}
  finally{atBusy=false;atUI()}}
 async function tripClose(a,why){const km=a.odo1-a.odo0,dsoc=a.soc0-a.soc1;
- if(km<20||dsoc<4||a.mov<=0){if(km>=1)atMsg(`Fahrt ${n1(km)} km nicht gespeichert – zu kurz für eine genaue Messung (mind. 20 km und 4 % Ladestand).`);return}
+ if(km<10||dsoc<2||a.mov<=0){if(km>=1)atMsg(`Fahrt ${n1(km)} km nicht gespeichert – zu kurz für eine genaue Messung (mind. 10 km und 2 % Ladestand).`);return}
  const cap=a.soh>50&&a.soh<=100?car.cap*a.soh/100:car.cap,kwh=dsoc*cap/100,v=km/(a.mov/3.6e6),per=kwh/km*100;
  if(per<8||per>60||v<5||v>200){atMsg(`Fahrt ${n1(km)} km verworfen – unplausible Werte (${n1(per)} kWh/100 km, Ø ${n0(v)} km/h).`);return}
  let tE=a.temp1;if(tE==null)tE=await wxTemp({lat:a.lat1,lon:a.lon1});const temps=[a.temp0,tE].filter(x=>x!=null);

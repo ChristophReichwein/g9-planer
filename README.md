@@ -24,4 +24,6 @@ Seit v2.6: Fahrterkennung per GPS, solange Karte oder Navigation offen ist – S
 
 Seit v2.8: Die GPS-Fahrterkennung läuft unabhängig von Karte und Navigation weiter, solange die Seite offen ist – Wechsel zwischen Planen und Karte beginnen keine neue Fahrt.
 
+Seit v2.9: Zoom-Knöpfe ＋/－ auf der Navi- und Kartenansicht; beim Mitfahren wird die gewählte Stufe gemerkt.
+
 Datenquellen: OSRM bzw. TomTom (Routen, Verkehr), Photon (Adresssuche), Open-Meteo (Wetter, Höhe), MobiData BW / OCPDB (Ladeparks und Belegung; u. a. EnBW AG, Eco-Movement, CC BY 4.0), OpenStreetMap/Overpass bzw. TomTom (weitere Ladestationen), Kartenbilder © OpenStreetMap.

@@ -110,7 +110,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.4</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v1.4.1</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -951,21 +951,21 @@ function trUI(){$('#abrp-trip').hidden=!abrp.tok;
  $('#tr-st').innerHTML=trStart?`Fahrtbeginn gemerkt: ${new Date(trStart.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} · ${n1(trStart.soc)} %${trStart.odo!=null?' · '+fmtKm(trStart.odo):''}`:
   'Vor der Abfahrt „Fahrtbeginn merken“, am Ziel „Fahrtende übernehmen“ – Strecke, Verbrauch, Tempo und Temperatur werden dann eingetragen.'}
 $('#tr-start').onclick=async()=>{$('#tr-st').textContent='Hole Daten vom Auto …';
- try{const d=await abrpGet();trStart={t:Date.now(),soc:d.soc,odo:d.odo,temp:d.temp,lat:d.lat,lon:d.lon};
+ try{const d=await abrpGet();trStart={t:Date.now(),soc:d.soc,odo:d.odo,temp:await wxTemp(d),lat:d.lat,lon:d.lon};
   localStorage.setItem('g9.trstart',JSON.stringify(trStart));trUI();
   if(d.odo==null)$('#tr-st').innerHTML+='<br>Hinweis: Kein Kilometerstand vom Auto – die Strecke muss am Ende von Hand eingetragen werden.'}
  catch(e){$('#tr-st').textContent='ABRP: '+e.message}};
 $('#tr-end').onclick=async()=>{if(!trStart){$('#tr-st').textContent='Bitte zuerst „Fahrtbeginn merken“.';return}
  $('#tr-st').textContent='Hole Daten vom Auto …';
  try{const d=await abrpGet(),t1=Date.now(),h=(t1-trStart.t)/3.6e6;
-  const km=trStart.odo!=null&&d.odo!=null?d.odo-trStart.odo:null,dsoc=trStart.soc-d.soc,kwh=dsoc*car.cap/100;
+  const km=trStart.odo!=null&&d.odo!=null?d.odo-trStart.odo:null,dsoc=trStart.soc-d.soc,cap=capNow(d),kwh=dsoc*cap/100,tEnd=await wxTemp(d);
   const msg=[];
   if(d.charging||dsoc<=0)msg.push('Achtung: Unterwegs wurde offenbar geladen – der Verbrauch aus dem Ladestand stimmt dann nicht. Bitte kWh von Hand korrigieren (z. B. geladene kWh addieren).');
   if(km!=null&&km>0){$('#t-km').value=km.toFixed(1);if(h>=0.05&&km/h<=200)$('#t-v').value=Math.round(km/h);else msg.push('Ø Tempo bitte von Hand eintragen.')}else msg.push('Strecke bitte von Hand eintragen (kein Kilometerstand).');
   if(kwh>0)$('#t-kwh').value=n1(kwh).replace(',','.');
-  const temps=[trStart.temp,d.temp].filter(x=>x!=null);if(temps.length)$('#t-temp').value=Math.round(temps.reduce((a,b)=>a+b)/temps.length);
+  const temps=[trStart.temp,tEnd].filter(x=>x!=null);if(temps.length)$('#t-temp').value=Math.round(temps.reduce((a,b)=>a+b)/temps.length);
   {const z=new Date(trStart.t);$('#t-date').value=new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
-  msg.unshift(`Übernommen: ${km!=null?n1(km)+' km, ':''}${n1(dsoc)} % Ladestand = ${n1(kwh)} kWh (bei ${car.cap} kWh Akku), Dauer ${Math.floor(h)} h ${Math.round(h%1*60)} min.`);
+  msg.unshift(`Übernommen: ${km!=null?n1(km)+' km, ':''}${n1(dsoc)} % Ladestand = ${n1(kwh)} kWh (bei ${n1(cap)} kWh nutzbar${d.soh!=null?', SoH '+n1(d.soh)+' %':''}), Dauer ${Math.floor(h)} h ${Math.round(h%1*60)} min.`);
   msg.push('Ø Tempo enthält Pausen und Staus – bei längeren Pausen bitte anpassen. Dann „Fahrt speichern“.');
   $('#tr-st').innerHTML=msg.map(esc).join('<br>');trStart=null;localStorage.removeItem('g9.trstart')}
  catch(e){$('#tr-st').textContent='ABRP: '+e.message}};
@@ -1031,7 +1031,11 @@ async function abrpGet(){
  const r=j.result||j,t=r.telemetry||{};if(t.soc==null)throw new Error('ABRP lieferte keinen Ladestand'+(j.status&&j.status!=='ok'?' ('+j.status+')':''));
  const ts=[r.timestamp,t.utc,t.timestamp,r.last_update].map(parseTs).find(Boolean)||null;
  const num=v=>v==null||v===''||isNaN(+v)?null:+v;
- return{soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts,odo:num(t.odometer),temp:num(t.ext_temp),kwh:num(t.kwh_charged),keys:Object.keys(t).filter(k=>t[k]!=null&&t[k]!=='')}}
+ return{soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,ts,odo:num(t.odometer),temp:num(t.ext_temp),kwh:num(t.kwh_charged),soh:num(t.soh),bt:num(t.batt_temp),keys:Object.keys(t).filter(k=>t[k]!=null&&t[k]!=='')}}
+async function wxTemp(d){if(d.temp!=null)return d.temp;if(d.lat==null||d.lon==null)return null;
+ try{const j=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${(+d.lat).toFixed(3)}&longitude=${(+d.lon).toFixed(3)}&current=temperature_2m`,{},10000);return num0(j.current?.temperature_2m)}catch(e){return null}}
+const num0=v=>v==null||isNaN(+v)?null:+v;
+const capNow=d=>d.soh>50&&d.soh<=100?car.cap*d.soh/100:car.cap;
 const fmtKm=v=>Math.round(v).toLocaleString('de-DE')+' km';
 function parseTs(v){if(v==null||v==='')return null;
  if(typeof v==='number'||/^\d+(\.\d+)?$/.test(v)){const n=+v;const d=new Date(n>1e12?n:n*1000);return isNaN(d)?null:d}
@@ -1041,7 +1045,7 @@ let carLoc=null;
 async function abrpFill(manual){
  if(!abrp.tok)return;$('#socinfo').textContent='Ladestand wird aus ABRP geholt …';
  try{const d=await abrpGet();$('#soc0').value=Math.round(d.soc);
-  $('#socinfo').textContent=`Vom Auto: ${n1(d.soc)} % (${ago(d.ts)}${d.charging?', lädt gerade':''})${d.odo!=null?' · Kilometerstand '+fmtKm(d.odo):''}`;
+  $('#socinfo').textContent=`Vom Auto: ${n1(d.soc)} % (${ago(d.ts)}${d.charging?', lädt gerade':''})${d.odo!=null?' · Kilometerstand '+fmtKm(d.odo):''}${d.bt!=null?' · Akku '+n1(d.bt)+' °C':''}`;
   if(d.lat!=null&&d.lon!=null){carLoc={c:[+d.lon,+d.lat],t:'Standort des Autos'};$('#carpos').hidden=false}}
  catch(e){$('#socinfo').textContent=manual?'ABRP: '+e.message:''}}
 const abrpUI=()=>{$('#socabrp').hidden=!abrp.tok;if(!abrp.tok)$('#carpos').hidden=true;trUI()};
@@ -1054,7 +1058,8 @@ $('#abrp-save').onclick=async()=>{abrp={tok:$('#abrptok').value.trim(),key:$('#a
  $('#abrp-st').textContent='Teste Verbindung zu ABRP …';
  try{const d=await abrpGet();$('#abrp-st').innerHTML=`✓ Verbindung klappt: Ladestand ${n1(d.soc)} % (${esc(ago(d.ts))})${d.lat!=null?', Standort vorhanden':''}.<br>`+
   (d.odo!=null?`Kilometerstand: <b>${fmtKm(d.odo)}</b>`:'Kilometerstand: <b>wird nicht geliefert</b> (Enode/ABRP gibt für dein Auto keinen Wert „odometer“ weiter).')+
-  (d.temp!=null?` · Außentemperatur ${n1(d.temp)} °C`:'')+`<br><span class="sub">Vom Auto geliefert: ${esc(d.keys.join(', '))}</span>`;abrpFill()}
+  (d.temp!=null?` · Außentemperatur ${n1(d.temp)} °C`:'')+(d.bt!=null?` · Akkutemperatur ${n1(d.bt)} °C`:'')+
+  (d.soh!=null?`<br>Akku-Zustand (SoH): <b>${n1(d.soh)} %</b> – nutzbar ca. ${n1(capNow(d))} kWh, wird bei der Fahrterfassung berücksichtigt.`:'')+`<br><span class="sub">Vom Auto geliefert: ${esc(d.keys.join(', '))}</span>`;abrpFill()}
  catch(e){$('#abrp-st').innerHTML='✗ '+esc(e.message)+(/nicht erreichbar/.test(e.message)?' – vermutlich lässt ABRP Abfragen direkt aus dem Browser nicht zu. Schick Claude einen Screenshot, dann bauen wir einen Umweg.':/40[13]/.test(e.message)?' – Token oder API-Schlüssel stimmen nicht.':'')}};
 abrpFill();
 const ttSt=t=>$('#tt-st').innerHTML=t;

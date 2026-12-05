@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.23.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.24</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -345,6 +345,8 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <label for="theme">Farben</label>
   <select id="theme"><option value="">Automatisch (wie das Gerät)</option><option value="dark">Dunkel – empfohlen im Auto</option><option value="light">Hell</option></select>
   <p class="note">Wird nur für dieses Gerät gespeichert – im Auto also unabhängig vom iPhone.</p>
+  <label class="chk"><label><input type="checkbox" id="autozoom">Karte in der Navigation automatisch zoomen (nach Tempo und vor Abbiegungen)</label></label>
+  <p class="note" style="margin-top:4px">Aus: Die Zoomstufe stellst du mit + / − selbst ein, sie bleibt gespeichert.</p>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>Ladetarife</h2>
@@ -2330,7 +2332,8 @@ function navDrawRoute(){if(!dvMap||!D)return;if(D.lay)D.lay.remove();D.lay=L.lay
  const end=co.at(-1);L.marker(end,{icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:#14181d;padding:0 8px">🏁${zw.length?' '+(zw.length+1):''}</div>`,iconSize:[60,30],iconAnchor:[30,15]})}).addTo(D.lay);
  dvMe(co[0])}
 function dvMe(ll){if(!D.me)D.me=L.marker(ll,{zIndexOffset:1000,icon:L.divIcon({className:'',html:'<div class="dv-me"><svg viewBox="0 0 40 40"><path d="M20 3l13 32-13-7-13 7z" fill="#fff" stroke="#0b5f9e" stroke-width="3" stroke-linejoin="round"/></svg></div>',iconSize:[40,40],iconAnchor:[20,20]})}).addTo(dvMap)}
-let dvMM=localStorage.getItem('g9.mapmode')||'head',dvZoff=+localStorage.getItem('g9.zoff')||0;
+let dvMM=localStorage.getItem('g9.mapmode')||'head',dvZoff=+localStorage.getItem('g9.zoff')||0,dvZman=+localStorage.getItem('g9.zman')||16;
+const dvAutoZ=()=>localStorage.getItem('g9.autozoom')==='1';
 // Fahrtrichtung oben: Kartenfläche auf Bilddiagonale vergrößern und drehen
 function dvRot(on){const el=$('#dv-map'),col=el.parentElement;
  if(on){const W=col.clientWidth,H=col.clientHeight,d=Math.ceil(Math.hypot(W,H))+4;
@@ -2349,7 +2352,7 @@ function navFollow(){if(!dvMap||!D)return;
    if(co.length>1)dvMap.fitBounds(window.L.latLngBounds(co),{paddingBottomRight:[40,80],paddingTopLeft:[40,150]})}return}
  if(!D.fix)return;const ll=[D.fix.lat,D.fix.lon];
  const v=D.fix.v??50,x=D.N&&D.ii>=0&&D.m!=null?D.N.ins[D.ii]:null,near=x&&x.m-D.m<400&&v<90;
- const z=Math.max(5,Math.min(19,(near?17:v>110?13:v>80?14:v>45?15:16)+dvZoff));
+ const z=dvAutoZ()?Math.max(5,Math.min(19,(near?17:v>110?13:v>80?14:v>45?15:16)+dvZoff)):dvZman;
  const H=$('#dv-map').parentElement.clientHeight,p=dvMap.project(ll,z),a=(D.hd||0)*rad,k=head?0.28:0.25,c=dvMap.unproject(p.add([Math.sin(a)*H*k,-Math.cos(a)*H*k]),z);
  dvMap.setView(c,z,{animate:true,duration:0.8})}
 
@@ -2524,8 +2527,9 @@ const dvqGo=kind=>{const x=pick.dvq;if(!x){$('#dvq-st').textContent='Bitte einen
 $('#dvq-via').onclick=()=>dvqGo('via');$('#dvq-to').onclick=()=>dvqGo('to');
 // Zoom: beim Mitfahren als Versatz zur automatischen Stufe (bleibt gespeichert), sonst normal zoomen
 const dvZoom=d=>{if(!dvMap||!D)return;
- if(D.follow&&!(dvMM==='all'&&!D.free)){dvZoff=Math.max(-6,Math.min(4,dvZoff+d));localStorage.setItem('g9.zoff',dvZoff);navFollow();clearTimeout(dvZoom.tm);dvZoom.tm=setTimeout(navFollow,900)} // Nachschieben: während einer Kartenanimation verwirft Leaflet neue Zoomstufen
+ if(D.follow&&!(dvMM==='all'&&!D.free)){if(dvAutoZ()){dvZoff=Math.max(-6,Math.min(4,dvZoff+d));localStorage.setItem('g9.zoff',dvZoff)}else{dvZman=Math.max(5,Math.min(19,dvZman+d));localStorage.setItem('g9.zman',dvZman)}navFollow();clearTimeout(dvZoom.tm);dvZoom.tm=setTimeout(navFollow,900)} // Nachschieben: während einer Kartenanimation verwirft Leaflet neue Zoomstufen
  else d>0?dvMap.zoomIn():dvMap.zoomOut()};
+$('#autozoom').checked=dvAutoZ();$('#autozoom').onchange=e=>localStorage.setItem('g9.autozoom',e.target.checked?'1':'0');
 $('#dv-zin').onclick=()=>dvZoom(1);$('#dv-zout').onclick=()=>dvZoom(-1);
 $('#dv-center').onclick=()=>{if(!D)return;D.follow=true;D.allT=0;$('#dv-center').hidden=true;navFollow()};
 $$('#dv-mode button').forEach(b=>b.onclick=()=>{dvMM=b.dataset.mm;localStorage.setItem('g9.mapmode',dvMM);dvModeUI();if(!D)return;D.follow=true;D.allT=0;$('#dv-center').hidden=true;navFollow()});dvModeUI();
@@ -2627,6 +2631,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.24','Karte zoomt in der Navigation nicht mehr von selbst – Zoom mit + / − bleibt, wie du ihn einstellst (automatisches Zoomen in Einstellungen → Darstellung wieder einschaltbar)'],
  ['2.23.1','Ø 10/50/100 km stehen immer da – solange zu wenig Strecke gemessen ist, mit „noch x km“'],
  ['2.23','Unter der aktuellen Leistung: Ø-Verbrauch der letzten 10, 50 und 100 km (mit OBD-Adapter, auch über mehrere Fahrten)','Rekuperation wird als „↺ … kW Rekuperation“ angezeigt statt „lädt“'],
  ['2.22.1','Fahrtaufzeichnung: GPS-Zittern im Stand (Parkhaus, zwischen Häusern) startet keine Fahrt mehr und zählt keine Kilometer – mit OBD-Adapter prüft die App zusätzlich, ob das Auto wirklich fährt'],

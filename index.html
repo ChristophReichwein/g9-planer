@@ -221,7 +221,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.18</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.18.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -390,6 +390,10 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <p class="note" style="margin-top:0">Prüft, ob dieser Browser einen OBD-Adapter per Bluetooth (z.&nbsp;B. Vgate iCar Pro 2S) ansprechen kann. Adapter in die OBD-Buchse stecken, Auto an, dann „Adapter suchen“ und den Adapter in der Liste wählen (oft „IOS-Vlink“, „Android-Vlink“, „OBDII“ o.&nbsp;ä.). Nur ein Test – es werden keine Daten übernommen. Den Adapter vorher nicht mit dem Auto selbst oder einer App koppeln bzw. Car Scanner schließen.</p>
   <div class="note" id="obd-av"></div>
   <div class="actions"><button class="btn" type="button" id="obd-go">🔌 Adapter suchen</button><button class="btn sec" type="button" id="obd-cp" hidden>Protokoll kopieren</button></div>
+  <div id="obd-xpw" hidden style="margin-top:12px"><h3 style="margin:0 0 6px">XPENG-Akkuwerte (Test)</h3>
+   <p class="note" style="margin-top:0">Liest Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt aus dem Batteriesteuergerät (Abfragen aus dem offenen WiCAN-Profil für XPENG). Bitte den Ladestand mit der Anzeige im Auto vergleichen.</p>
+   <div class="actions" style="margin-top:0"><button class="btn" type="button" id="obd-xp">🔋 Akkuwerte lesen</button><label class="chk"><label><input type="checkbox" id="obd-live">alle 3 s wiederholen</label></label></div>
+   <div class="scroll"><table id="obd-xpt"></table></div></div>
   <pre id="obd-log" style="white-space:pre-wrap;font-size:13px;max-height:340px;overflow:auto;background:rgba(127,127,127,.1);border-radius:10px;padding:10px;margin-top:10px" hidden></pre>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
@@ -1559,7 +1563,25 @@ async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!
  if(a)tr.from=sh(await revName([a[0],a[1]]));if(b)tr.to=sh(await revName([b[0],b[1]]));save('g9.trips',trips);if(!$('#tripd').hidden&&tdCur===tr)tripShow(trips.indexOf(tr))}catch(e){}}
 /* OBD-Bluetooth-Test (Web Bluetooth, ELM327) */
 const OBD_SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,0xae00,0xbeef,0xfee7,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','6e400001-b5a3-f393-e0a9-e50e24dcca9e','0000ffe0-0000-1000-8000-00805f9b34fb'];
-let obdDev=null;
+let obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=null;
+// XPENG Batteriesteuergerät (Anfrage 0x704, Antwort 0x784), Bytes wie im WiCAN-Profil: B0 = Längenbyte, B1 = 0x62, B2/B3 = Kennung, ab B4 Daten
+const OBD_XP=[['221109','Ladestand (SoC)',b=>(b[4]*256+b[5])/10,'%',1],['22011A','Akkuzustand (SoH)',b=>(b[4]*256+b[5])/10,'%',1],
+ ['221101','Spannung',b=>(b[4]*256+b[5])/10,'V',1],['221103','Strom',b=>(b[4]*256+b[5])*0.5-1600,'A',1],
+ ['221107','Akkutemperatur max.',b=>b[4]-40,'°C',0],['221108','Akkutemperatur min.',b=>b[4]-40,'°C',0],
+ ['221105','Zellspannung max.',b=>(b[4]*256+b[5])/1000,'V',3],['221106','Zellspannung min.',b=>(b[4]*256+b[5])/1000,'V',3],
+ ['220101','Kilometerstand',b=>b[5]*256+b[6],'km',0]];
+function obdBytes(ans){const m=ans.replace(/\s+/g,'').toUpperCase().match(/784((?:[0-9A-F]{2})+)/);if(!m)return null;
+ const h=m[1];const b=[];for(let i=0;i+1<h.length;i+=2)b.push(parseInt(h.slice(i,i+2),16));return b}
+async function obdXpRead(){if(!obdCmd||obdBusy)return;obdBusy=true;
+ try{if(!obdInit){obdLog('5) XPENG: Batteriesteuergerät einstellen …');for(const c of ['ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500);obdInit=true}
+  const rows=[];let V=null,A=null;
+  for(const [pid,name,f,u,dg] of OBD_XP){const ans=await obdCmd(pid,3000,obdQ>0),b=obdBytes(ans);let val=null,note='';
+   if(b&&b[1]===0x62&&b.length>4){val=f(b);if(pid==='221101')V=val;if(pid==='221103')A=val}else if(b&&b[1]===0x7F)note='abgelehnt';else note=ans?'keine passende Antwort':'keine Antwort';
+   rows.push(`<tr><td>${name}</td><td class="n"><b>${val!=null&&isFinite(val)?val.toLocaleString('de-DE',{minimumFractionDigits:dg,maximumFractionDigits:dg})+' '+u:'–'}</b></td><td class="sub">${esc(note||ans.slice(0,40))}</td></tr>`)}
+  obdQ++;if(obdQ===1)obdLog('   (weitere Abfragen nur in der Tabelle)');
+  if(V!=null&&A!=null)rows.splice(4,0,`<tr><td>Leistung (V × A)</td><td class="n"><b>${(V*A/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})} kW</b></td><td class="sub">Vorzeichen: bitte beim Fahren/Laden prüfen</td></tr>`);
+  $('#obd-xpt').innerHTML=`<tr><th>Wert</th><th class="n">gelesen</th><th>Rohantwort</th></tr>`+rows.join('')+`<tr><td colspan="3" class="sub">Stand ${new Date().toLocaleTimeString('de-DE')}</td></tr>`}
+ catch(e){obdLog('✗ '+e.name+': '+e.message)}finally{obdBusy=false}}
 function obdLog(t){const el=$('#obd-log');el.hidden=false;el.textContent+=t+'\n';el.scrollTop=el.scrollHeight;$('#obd-cp').hidden=false}
 async function obdAvail(){const el=$('#obd-av');if(!el)return;
  if(!('bluetooth' in navigator)){el.innerHTML='<b style="color:#e5534b">✗ Dieser Browser hat kein Web Bluetooth</b> – ein OBD-Adapter lässt sich hier nicht direkt ansprechen.'+(/iPhone|iPad/.test(navigator.userAgent)?' (Auf iPhone/iPad gibt es Web Bluetooth grundsätzlich nicht.)':'');$('#obd-go').disabled=true;return false}
@@ -1586,18 +1608,22 @@ $('#obd-go').onclick=async()=>{$('#obd-log').textContent='';const b=$('#obd-go')
   let buf='',wait=null;const dec=new TextDecoder();
   nt.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);if(buf.includes('>')&&wait){const w=wait;wait=null;w()}});
   await nt.startNotifications();
-  const cmd=async(c,ms=4000)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
+  const cmd=async(c,ms=4000,q=false)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
    const data=new TextEncoder().encode(c+'\r');if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(data);else await wr.writeValue(data);
-   await done;const ans=buf.replace(/[\r\n]+/g,' ').replace('>','').trim();obdLog(`   ${c.padEnd(6)} → ${ans||'(keine Antwort)'}`);return ans};
+   await done;const ans=buf.replace(/[\r\n]+/g,' ').replace('>','').trim();if(!q)obdLog(`   ${c.padEnd(6)} → ${ans||'(keine Antwort)'}`);return ans};
   await cmd('ATZ',5000);await cmd('ATE0');await cmd('ATI');await cmd('AT@1');await cmd('ATRV');await cmd('ATSP0');
+  obdCmd=cmd;obdDev.addEventListener?.('gattserverdisconnected',()=>{obdCmd=null;obdInit=false;obdLog('Verbindung zum Adapter getrennt.')});
   const r=await cmd('0100',8000);
-  if(/41\s*00/.test(r))obdLog('✓ Das Auto antwortet über OBD – der Adapter funktioniert in diesem Browser. Nächster Schritt wären die XPENG-Akkuwerte.');
+  if(/41\s*00/.test(r)){obdLog('✓ Das Auto antwortet über OBD – der Adapter funktioniert in diesem Browser. Weiter mit „🔋 Akkuwerte lesen“.');$('#obd-xpw').hidden=false}
   else if(/SEARCHING|UNABLE|NO DATA|ERROR|STOPPED|CAN ERROR/i.test(r))obdLog('● Adapter antwortet, aber das Auto (noch) nicht – Zündung/Auto an? Trotzdem gutes Zeichen: die Verbindung Browser ↔ Adapter klappt.');
   else obdLog('● Verbindung zum Adapter steht – Antwort des Autos unklar. Bitte Protokoll schicken.');
+  $('#obd-xpw').hidden=false;
  }catch(e){obdLog(`✗ ${e.name}: ${e.message}`);
   if(e.name==='NotFoundError')obdLog('   (Auswahl abgebrochen oder kein Gerät gefunden – Adapter steckt, Auto an, nicht mit anderem Gerät verbunden?)');
   if(e.name==='SecurityError'||e.name==='NotAllowedError')obdLog('   (Der Browser bzw. das Fahrzeugsystem erlaubt Bluetooth für Webseiten nicht.)')}
  finally{b.disabled=false}};
+$('#obd-xp').onclick=()=>{if(!obdCmd){obdLog('Bitte zuerst „Adapter suchen“.');return}obdXpRead()};
+$('#obd-live').onchange=e=>{clearInterval(obdTm);obdTm=null;if(e.target.checked){obdXpRead();obdTm=setInterval(()=>{if(!obdCmd){clearInterval(obdTm);$('#obd-live').checked=false;return}obdXpRead()},3000)}};
 $('#obd-cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#obd-log').textContent);$('#obd-cp').textContent='Kopiert ✓'}catch(e){$('#obd-cp').textContent='Kopieren nicht möglich – Screenshot?'}setTimeout(()=>$('#obd-cp').textContent='Protokoll kopieren',2500)};
 /* Fahrtdetails */
 let tdMap=null,tdCur=null;
@@ -2430,6 +2456,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.18.1','Bluetooth-Test: „🔋 Akkuwerte lesen“ holt Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt über den OBD-Adapter'],
  ['2.18','Einstellungen → „OBD-Adapter: Bluetooth-Test“: prüft, ob der Browser einen OBD-Adapter (z. B. Vgate iCar Pro 2S) per Bluetooth erreicht'],
  ['2.17','Fahrten in „Mein Verbrauch“ antippen: Details mit Karte der Strecke (nach Tempo eingefärbt), Start- und Zielort, Dauer, Ø und max. Tempo, Verbrauch, Temperatur und Kosten. Die Strecke wird ab jetzt bei GPS-Fahrten aufgezeichnet'],
  ['2.16.2','Fahrterfassung zeigt den Akkuverbrauch seit Start (−% und kWh, ab 3 km auch Ø kWh/100 km) – in Navigation und freier Fahrt'],

@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.4</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -312,7 +312,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   </div>
   <div class="card" style="margin-top:16px">
    <h2>Ladevorgänge</h2>
-   <p class="note" style="margin-top:0">Werden über ABRP automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Anbieter und Leistung erkennt die App am Standort; die Kosten rechnet sie mit deinen Ladetarifen. ABRP meldet nur alle paar Minuten – Beginn und Ende sind deshalb auf wenige Minuten genau.</p>
+   <p class="note" style="margin-top:0">Werden automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Ist der OBD-Adapter verbunden, kommen Ladestand und Ladeleistung live vom Auto – Beginn und Ende sind dann sekundengenau. Ohne Adapter springt ABRP ein (meldet nur alle paar Minuten). Die Ladesäule und ihren Anbieter erkennt die App am Standort, die Kosten rechnet sie mit deinen Ladetarifen.</p>
    <div class="scroll"><table id="charges"></table></div>
   </div>
  </div>

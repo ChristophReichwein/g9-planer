@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.20.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.21</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1662,7 +1662,7 @@ function obdFirstTap(){const bar=$('#obd-tap');
  bar.hidden=false;const off=()=>{bar.hidden=true;document['remo'+'veEventListener']('click',h,true)};
  const h=e=>{off();if(obdCmd||e.target.closest?.('#obd-go,#obd-xp'))return;obdBtn()};
  document.addEventListener('click',h,true);obdFirstTap.off=off}
-function obdUI(){const ai=$('#obd-autoinfo');if(ai)ai.innerHTML=!('bluetooth' in navigator)?'':obdCanAuto()?'✓ Dieser Browser kann sich ohne Antippen wieder verbinden (beim Öffnen der Seite und beim Start der Karte).':
+function obdUI(){const oi=$('#obd-ind');if(oi)oi.hidden=!obdCmd||!obdUse();const ai=$('#obd-autoinfo');if(ai)ai.innerHTML=!('bluetooth' in navigator)?'':obdCanAuto()?'✓ Dieser Browser kann sich ohne Antippen wieder verbinden (beim Öffnen der Seite und beim Start der Karte).':
   'Dieser Browser verlangt für jede Verbindung einen Tipp: Nach dem Öffnen der Seite öffnet der erste Tipp irgendwo die Auswahl mit deinem Adapter – dann „Koppeln“ tippen. Dasselbe beim Start von Navigation oder Karte.';const b=$('#dv-obd');if(b){b.hidden=!('bluetooth' in navigator)||!obdUse()||!localStorage.getItem('g9.obd.name');b.classList.toggle('on',!!obdCmd)}
  const st=$('#obd-st');if(st)st.innerHTML=obdCmd?`<b style="color:var(--acc)">● verbunden</b>${obdNow?` · ${n1(obdNow.soc)} %${obdKW()!=null?' · '+n1(obdKW())+' kW':''}${obdNow.tmax!=null?' · Akku '+obdNow.tmax+' °C':''}`:''}${obdSign?'':' · Stromrichtung wird bei der nächsten Fahrt oder Ladung gelernt'}`:
   (localStorage.getItem('g9.obd.name')?`nicht verbunden (zuletzt „${esc(localStorage.getItem('g9.obd.name'))}“) – in der Navigation „🔌 OBD“ tippen`:'noch kein Adapter verbunden – unten „Adapter suchen“')}
@@ -2558,6 +2558,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.21','Oben neben der Versionsnummer steht „🔌 Adapter verbunden“, solange der OBD-Adapter verbunden ist'],
  ['2.20.1','OBD: Schon beim Öffnen der Seite – der erste Tipp irgendwo öffnet die Auswahl mit deinem Adapter (oben erscheint ein Hinweis)'],
  ['2.20','OBD verbindet sich beim Start von Navigation oder Kartenansicht automatisch – die Auswahl zeigt nur noch deinen Adapter. Kann der Browser es, ganz ohne Tippen'],
  ['2.19.5','OBD: Die Stromrichtung wird auch beim Laden gelernt (wenn ABRP „lädt“ meldet)'],

@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -325,17 +325,19 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    </div>
    <p class="note">Statt kWh geht auch: Ladestand vorher/nachher × Akkugröße. Die Fahrten bleiben nur in diesem Browser gespeichert.</p>
   </div>
+ <div style="min-width:0">
   <div class="card">
    <h2>Dein persönlicher Faktor</h2>
    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big" id="fac">–</span><span id="facnote" class="sub"></span></div>
    <p class="note">Der Faktor vergleicht deinen echten Verbrauch mit dem, was das Rechenmodell für dieselbe Fahrt erwartet. 1,10 heißt: du brauchst 10 % mehr als das Modell. Je mehr Fahrten, desto genauer.</p>
    <div class="scroll" style="margin-top:12px"><table id="trips"></table></div>
   </div>
- </div>
- <div class="card" style="margin-top:16px">
-  <h2>Ladevorgänge</h2>
-  <p class="note" style="margin-top:0">Werden über ABRP automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Anbieter und Leistung erkennt die App am Standort; die Kosten rechnet sie mit deinen Ladetarifen. ABRP meldet nur alle paar Minuten – Beginn und Ende sind deshalb auf wenige Minuten genau.</p>
-  <div class="scroll"><table id="charges"></table></div>
+  <div class="card" style="margin-top:16px">
+   <h2>Ladevorgänge</h2>
+   <p class="note" style="margin-top:0">Werden über ABRP automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Anbieter und Leistung erkennt die App am Standort; die Kosten rechnet sie mit deinen Ladetarifen. ABRP meldet nur alle paar Minuten – Beginn und Ende sind deshalb auf wenige Minuten genau.</p>
+   <div class="scroll"><table id="charges"></table></div>
+  </div>
+  </div>
  </div>
 </section>
 
@@ -2655,6 +2657,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.26.2','Mein Verbrauch: Ladevorgänge stehen direkt unter „Dein persönlicher Faktor“'],
  ['2.26.1','„✕ Route löschen“ ist wieder da, sobald ein Ziel oder Zwischenziel eingetragen ist – auch ohne berechnete Route'],
  ['2.26','Zwischenziele: mit ☆ als Favorit speichern und über „Favorit wählen“ direkt einsetzen'],
  ['2.25.3','Navigation: Reichweite bis 10 % und bis 0 % im Akku-Feld'],

@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -556,7 +556,7 @@ function addVia(x,stay=0,ch=0,before=null){
  $('#'+id+'-st').value=stay;$('#'+id+'-ch').value=ch;
  $('#'+id+'-ch').onchange=e=>{vias.find(v=>v.id===id).ch=+e.target.value;saveVias()};
  $('#'+id+'-st').onchange=e=>{vias.find(v=>v.id===id).stay=+e.target.value;saveVias()};
- d.querySelector('button[aria-label]').onclick=()=>{vias=vias.filter(v=>v.id!==id);delete pick[id];d.remove();saveVias()};
+ d.querySelector('button[aria-label]').onclick=()=>{vias=vias.filter(v=>v.id!==id);delete pick[id];d.remove();saveVias();rtClrUI()};
  $('#'+id).addEventListener('input',()=>{saveVias();favUI()});
  $('#'+id+'-fv').onclick=()=>favToggle(pick[id]);
  $('#'+id+'-fs').onchange=e=>{const f=favs[+e.target.value];if(e.target.value!==''&&f){pick[id]={t:f.t,c:f.c};$('#'+id).value=f.t;saveVias()}e.target.value='';favUI()};
@@ -570,7 +570,9 @@ const toPick=x=>{pick.to=x;$('#to').value=x.t;save('g9.last.to',x);favUI()};
 function renderRecent(){
  $('#recent-sel').innerHTML=`<option value="">🕘 Zuletzt (${Math.min(10,recent.length)})</option>`+recent.slice(0,10).map((x,i)=>`<option value="${i}">${esc(x.t)}</option>`).join('');
  $('#fav-sel').innerHTML=`<option value="">★ Favoriten (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('');favUI()}
-function favUI(){const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern';
+// „Route löschen“ zeigen, sobald es etwas zu löschen gibt (Route, Ziel oder Zwischenziele)
+function rtClrUI(){try{const b=$('#rt-clear');if(b)b.hidden=!(R.length||pick.to||$('#to').value.trim()||vias.length)}catch(e){}}
+function favUI(){rtClrUI();const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern';
  for(const v of (typeof vias!=='undefined'?vias:[])){const b=$('#'+v.id+'-fv'),fs=$('#'+v.id+'-fs');const on=pick[v.id]&&favs.some(x=>x.t===pick[v.id].t);
   if(b){b.textContent=on?'★':'☆';b.title=on?'Aus den Favoriten entfernen':'Zwischenziel als Favorit speichern'}
   if(fs)fs.innerHTML=`<option value="">★ Favorit wählen (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('')}}
@@ -2653,6 +2655,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.26.1','„✕ Route löschen“ ist wieder da, sobald ein Ziel oder Zwischenziel eingetragen ist – auch ohne berechnete Route'],
  ['2.26','Zwischenziele: mit ☆ als Favorit speichern und über „Favorit wählen“ direkt einsetzen'],
  ['2.25.3','Navigation: Reichweite bis 10 % und bis 0 % im Akku-Feld'],
  ['2.25.2','Navigation: Tempo-Feld schmal, Akku-Feld daneben breiter'],
@@ -2700,7 +2703,7 @@ async function updCheck(){if(location.protocol==='file:'||Date.now()-updT<10*60e
 function updUI(){if(!updV||$('#upd')||(D&&!D.free))return;const b=document.createElement('div');b.id='upd';b.setAttribute('role','status');
  b.innerHTML=`<div class="t"><b>Neue Version v${esc(updV)} verfügbar</b><br><span class="sub">Neu laden, um sie zu verwenden.</span></div><button class="btn" type="button" id="upd-y">Neu laden</button><button class="btn sec" type="button" id="upd-n">Später</button>`;
  document.body.appendChild(b);$('#upd-y').onclick=()=>location.reload();$('#upd-n').onclick=()=>{b.remove();updT=Date.now()+50*60e3;updV=null}}
-setTimeout(updCheck,20e3);setInterval(()=>{updCheck();updUI()},5*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
+rtClrUI();setTimeout(updCheck,20e3);setInterval(()=>{updCheck();updUI()},5*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
 window.driveStart=driveStart;window.g9nav={refresh:()=>navRefresh(),check:()=>dvChargeCheck(),state:()=>D,map:()=>dvMap};
 }
 </script>

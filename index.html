@@ -217,7 +217,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.16.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.16.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1597,10 +1597,13 @@ function renderStats(){const el=$('#stats');if(!el)return;const[a,b]=stRange(stR
   ${!T.length&&!C.length?'<p class="note">In diesem Zeitraum ist noch nichts erfasst.</p>':''}`}
 $$('#st-seg button').forEach(b=>b.onclick=()=>{stR=b.dataset.r;$$('#st-seg button').forEach(x=>x.classList.toggle('on',x===b));renderStats()});
 function atMsg(t){try{localStorage.setItem('g9.atmsg',JSON.stringify({t:Date.now(),m:t}))}catch(e){}atUI()}
+// Akkuverbrauch seit Fahrtbeginn: −x % (y kWh), ab 3 km auch Ø kWh/100 km
+function atUse(s0,s1,km,soh){if(s0==null||s1==null)return '';const d=s0-s1;if(d<0.05)return ' · Akku bisher ±0 %';
+ const kwh=d/100*(soh>50&&soh<=100?car.cap*soh/100:car.cap);return ` · Akku −${n1(d)} % (${n1(kwh)} kWh${km>=3?', Ø '+n1(kwh/km*100)+' kWh/100 km':''})`}
 function atLine(){if(!autoOn())return '';
- if(gtrip)return `● Fahrt wird erfasst (GPS) seit ${fmtT(new Date(gtrip.t0))}: ${n1(gtrip.km)} km${gtrip.soc0!=null?' · Start '+n1(gtrip.soc0)+' %':''}${gtrip.stopT?' · steht':''}`;
+ if(gtrip)return `● Fahrt wird erfasst (GPS) seit ${fmtT(new Date(gtrip.t0))}: ${n1(gtrip.km)} km${gtrip.soc0!=null?' · Start '+n1(gtrip.soc0)+' %':''}${atUse(gtrip.soc0,gtrip.sL,gtrip.km,gtrip.soh)}${gtrip.stopT?' · steht':''}`;
  if(gpend)return `Fahrt beendet (${n1(gpend.km)} km) – warte auf aktuellen Ladestand vom Auto …`;
- if(atrip&&atrip.odo1>atrip.odo0+0.5)return `● Fahrt wird erfasst seit ${fmtT(new Date(atrip.t0))}: ${n1(atrip.odo1-atrip.odo0)} km, ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %`;return ''}
+ if(atrip&&atrip.odo1>atrip.odo0+0.5)return `● Fahrt wird erfasst seit ${fmtT(new Date(atrip.t0))}: ${n1(atrip.odo1-atrip.odo0)} km, ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %${atUse(atrip.soc0,atrip.soc1,atrip.odo1-atrip.odo0,atrip.soh)}`;return ''}
 function atUI(){const ind=$('#at-ind'),ln=atLine();if(ind){ind.hidden=!/●/.test(ln);}const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
  if(autoOn()&&ln){h=esc(ln)}else
  if(!autoOn())h='Aus – Fahrten nur von Hand.';
@@ -2324,6 +2327,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.16.2','Fahrterfassung zeigt den Akkuverbrauch seit Start (−% und kWh, ab 3 km auch Ø kWh/100 km) – in Navigation und freier Fahrt'],
  ['2.16.1','Navigation zeigt unter der Ankunft am Ziel, dass die Fahrt erfasst wird (seit wann, km, Start-Ladestand)'],
  ['2.16','Fahrzeug wählbar: Unter Einstellungen dein Auto aus einer Liste mit über 1.000 E-Autos wählen – Akku, Ladeleistung, Ladekurve und Verbrauch werden übernommen'],
  ['2.15.2','„✕ Route löschen“ neben „Routen berechnen“ räumt die Planung wieder auf'],

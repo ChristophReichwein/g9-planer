@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.4</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.5</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1527,7 +1527,10 @@ function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFi
  if(f.t!==G.t){if(G.p&&f.t>G.t){const dt=(f.t-G.t)/1000;G.v=hav(G.p,p)/dt*3.6}G.p=p;G.t=f.t}
  let v=fresh?(f.v??G.v??null):0;
  // OBD als Gegenprobe: zieht der Akku kaum Leistung (Stand/Standby), fährt das Auto nicht – GPS-Zittern im Stand zählt dann nicht
- const kwO=typeof obdFresh==='function'&&obdFresh()?obdKW():null,idle=kwO!=null&&Math.abs(kwO)<2;if(idle)v=0;
+ // (nur wenn das GPS selbst kein klares Tempo meldet – beim Rollen zieht der Akku auch während der Fahrt kaum Leistung)
+ const kwO=typeof obdFresh==='function'&&obdFresh()?obdKW():null,idle=kwO!=null&&Math.abs(kwO)<2&&!(fresh&&f.v!=null&&f.v>8);if(idle)v=0;
+ // kein GPS (Tunnel, Unterführung, Parkhaus), aber der Akku arbeitet deutlich: Auto fährt weiter – nicht als Stillstand werten
+ const blind=!fresh&&kwO!=null&&Math.abs(kwO)>=3;
  if(gtrip&&gtrip.last&&fresh&&f.t>gtrip.lt){const d=hav(gtrip.last,p),dt=(f.t-gtrip.lt)/1000;if(v==null)v=dt>0?d/dt*3.6:0;
   // Strecke erst zählen, wenn sich die Position deutlich über die GPS-Ungenauigkeit hinaus bewegt hat (sonst summiert sich Zittern im Stand)
   if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250&&!idle&&d>Math.max(15,(f.acc||10)*1.5)){gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t;gTrk(p,v,f.t)}}
@@ -1538,7 +1541,7 @@ function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFi
   const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh}
   wxTemp(a&&a.temp!=null?a:{lat:f.lat,lon:f.lon}).then(t=>{if(gtrip&&gtrip.temp0==null){gtrip.temp0=t;gSave()}});
   abrpGet().catch(()=>{});gSave();atUI();return}
- if(v>5){gtrip.t1=now;gtrip.stopT=null;gtrip.lat1=f.lat;gtrip.lon1=f.lon}else if(!gtrip.stopT)gtrip.stopT=now;
+ if(v>5||blind){gtrip.t1=now;gtrip.stopT=null;if(v>5){gtrip.lat1=f.lat;gtrip.lon1=f.lon}}else if(!gtrip.stopT)gtrip.stopT=now;
  else if(now-gtrip.stopT>5*60e3){gtripEnd('Stillstand');return}
  if(now-(gtrip.sv||0)>10e3){gtrip.sv=now;gSave();atUI()}}
 // Strecke für die Fahrtdetails: Punkt alle ~80 m (Länge, Breite, Sekunden ab Start, km/h), höchstens ~800 Punkte
@@ -2604,6 +2607,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.26.5','Fahrtaufzeichnung: „steht“ erschien beim Rollen (wenig Leistung) und unter Brücken/in Tunneln – jetzt zählt das GPS-Tempo, und ohne GPS-Empfang erkennt die App über den OBD-Adapter, dass du weiterfährst'],
  ['2.26.3','Mein Verbrauch: Feld „Fahrt eintragen“ (Car-Scanner, Eingabe von Hand) entfernt – der Schalter für die automatische Erfassung steht jetzt bei „Dein persönlicher Faktor“'],
  ['2.26.2','Mein Verbrauch: Ladevorgänge stehen direkt unter „Dein persönlicher Faktor“'],
  ['2.26.1','„✕ Route löschen“ ist wieder da, sobald ein Ziel oder Zwischenziel eingetragen ist – auch ohne berechnete Route'],

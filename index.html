@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.25.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -548,16 +548,19 @@ function addVia(x,stay=0,ch=0,before=null){
  const d=document.createElement('div');d.dataset.id=id;
  d.innerHTML=`<label for="${id}">Zwischenziel</label><div class="geo inline"><input id="${id}" autocomplete="off" placeholder="Adresse oder Ort">
   <select id="${id}-st" aria-label="Aufenthalt">${STAYS.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select>
-  <button class="btn sec small" type="button" aria-label="Zwischenziel entfernen">✕</button><div class="sug" id="${id}-s" hidden></div></div>
-  <select id="${id}-ch" aria-label="Laden am Zwischenziel" style="margin-top:6px">${CHG.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select>`;
+  <button class="btn sec small" type="button" id="${id}-fv" title="Zwischenziel als Favorit speichern">☆</button><button class="btn sec small" type="button" aria-label="Zwischenziel entfernen">✕</button><div class="sug" id="${id}-s" hidden></div></div>
+  <div style="display:flex;gap:8px;margin-top:6px"><select id="${id}-ch" aria-label="Laden am Zwischenziel" style="flex:1">${CHG.map(([m,t])=>`<option value="${m}">${t}</option>`).join('')}</select><select id="${id}-fs" aria-label="Favorit als Zwischenziel" style="flex:1"></select></div>`;
  const bd=bi>=0&&document.querySelector(`#vias [data-id="${before}"]`);if(bd)$('#vias').insertBefore(d,bd);else $('#vias').appendChild(d);
- geoBox(id,false,saveVias);
+ geoBox(id,false,()=>{saveVias();favUI()});
  if(x){pick[id]=x;$('#'+id).value=x.t}
  $('#'+id+'-st').value=stay;$('#'+id+'-ch').value=ch;
  $('#'+id+'-ch').onchange=e=>{vias.find(v=>v.id===id).ch=+e.target.value;saveVias()};
  $('#'+id+'-st').onchange=e=>{vias.find(v=>v.id===id).stay=+e.target.value;saveVias()};
  d.querySelector('button[aria-label]').onclick=()=>{vias=vias.filter(v=>v.id!==id);delete pick[id];d.remove();saveVias()};
- $('#'+id).addEventListener('input',saveVias);
+ $('#'+id).addEventListener('input',()=>{saveVias();favUI()});
+ $('#'+id+'-fv').onclick=()=>favToggle(pick[id]);
+ $('#'+id+'-fs').onchange=e=>{const f=favs[+e.target.value];if(e.target.value!==''&&f){pick[id]={t:f.t,c:f.c};$('#'+id).value=f.t;saveVias()}e.target.value='';favUI()};
+ favUI();
 }
 $('#addvia').onclick=()=>{addVia();$('#'+vias.at(-1).id).focus()};
 try{(JSON.parse(localStorage.getItem('g9.vias'))||[]).forEach(v=>addVia(v.x,v.stay,v.ch||0))}catch(e){}
@@ -567,14 +570,18 @@ const toPick=x=>{pick.to=x;$('#to').value=x.t;save('g9.last.to',x);favUI()};
 function renderRecent(){
  $('#recent-sel').innerHTML=`<option value="">🕘 Zuletzt (${Math.min(10,recent.length)})</option>`+recent.slice(0,10).map((x,i)=>`<option value="${i}">${esc(x.t)}</option>`).join('');
  $('#fav-sel').innerHTML=`<option value="">★ Favoriten (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('');favUI()}
-function favUI(){const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern'}
+function favUI(){const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern';
+ for(const v of (typeof vias!=='undefined'?vias:[])){const b=$('#'+v.id+'-fv'),fs=$('#'+v.id+'-fs');const on=pick[v.id]&&favs.some(x=>x.t===pick[v.id].t);
+  if(b){b.textContent=on?'★':'☆';b.title=on?'Aus den Favoriten entfernen':'Zwischenziel als Favorit speichern'}
+  if(fs)fs.innerHTML=`<option value="">★ Favorit wählen (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('')}}
 $('#recent-sel').onchange=e=>{const x=recent[+e.target.value];if(e.target.value!==''&&x)toPick(x);e.target.value=''};
 $('#fav-sel').onchange=e=>{const x=favs[+e.target.value];if(e.target.value!==''&&x)toPick({t:x.t,c:x.c});e.target.value=''};
-$('#fav-b').onclick=()=>{const x=pick.to;if(!x){status('Bitte zuerst ein Ziel aus der Vorschlagsliste wählen.',1);return}
+function favToggle(x){if(!x){status('Bitte zuerst eine Adresse aus der Vorschlagsliste wählen.',1);return}
  const i=favs.findIndex(f=>f.t===x.t);
  if(i>=0){if(!confirm(`„${favs[i].name}“ aus den Favoriten entfernen?`))return;favs.splice(i,1)}
  else{const n=prompt('Name für den Favoriten (z. B. Zuhause, Büro):',x.t.split(',')[0]);if(n===null)return;favs.push({t:x.t,c:x.c,name:n.trim()||x.t.split(',')[0]})}
- save('g9.favs',favs);renderRecent()};
+ save('g9.favs',favs);renderRecent()}
+$('#fav-b').onclick=()=>favToggle(pick.to);
 $('#swap').onclick=()=>{const f=pick.from,t=pick.to;pick.from=t;pick.to=f;$('#from').value=t?t.t:'';$('#to').value=f?f.t:'';if(pick.from)save('g9.last.from',pick.from);if(pick.to)save('g9.last.to',pick.to);favUI()};
 for(const id of ['from','to'])$('#'+id+'-x').onclick=()=>{pick[id]=null;$('#'+id).value='';$('#'+id+'-s').hidden=true;try{localStorage.removeItem('g9.last.'+id)}catch(e){}favUI();$('#'+id).focus()};
 $('#to').addEventListener('input',favUI);
@@ -2646,6 +2653,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.26','Zwischenziele: mit ☆ als Favorit speichern und über „Favorit wählen“ direkt einsetzen'],
  ['2.25.3','Navigation: Reichweite bis 10 % und bis 0 % im Akku-Feld'],
  ['2.25.2','Navigation: Tempo-Feld schmal, Akku-Feld daneben breiter'],
  ['2.25.1','Freie Fahrt: Reichweite zusätzlich bis 0 %'],

@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.22.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.23</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1664,6 +1664,16 @@ const obdFresh=()=>obdUse()&&obdCmd&&obdNow&&Date.now()-obdNow.t<15000;
 const obdKW=()=>obdNow&&obdNow.V!=null&&obdNow.A!=null?obdNow.V*obdNow.A/1000*(obdSign||1):null; // + = Verbrauch, − = Laden
 // „lädt“ nur im Stand und wenn der Strom mind. ~15 s in den Akku fließt – Rekuperation beim Bremsen zählt nicht
 let obdChgN=0;
+// gleitender Verbrauch über die letzten 10/50/100 km: Energie (kW × Zeit, Rekuperation abgezogen) und Strecke (GPS, Zittern gefiltert)
+let cw=(()=>{try{return JSON.parse(localStorage.getItem('g9.cw'))||null}catch(e){return null}})()||{km:0,e:0,pts:[[0,0]],a:null,t:0,mv:0};
+function cwFeed(kw,f,now,v){const dt=cw.t?Math.min(10,(now-cw.t)/1000):0;cw.t=now;let add=0;
+ if(f){const p=[f.lon,f.lat],acc=f.acc||10;if(!cw.a)cw.a=p;else{const d=hav(cw.a,p);if(acc<=60&&d>Math.max(15,acc*1.5)&&kw!=null&&Math.abs(kw)>=2){if(d<2000)add=d/1000;cw.a=p}}}
+ if(add){cw.km+=add;cw.mv=now}
+ if(kw!=null&&now-cw.mv<3*60e3&&!(kw<0&&v<3))cw.e+=kw*dt/3600; // nur während der Fahrt (inkl. kurzer Stopps) zählen, nicht beim Parken
+ const l=cw.pts.at(-1);if(cw.km-l[0]>=0.5){cw.pts.push([+cw.km.toFixed(3),+cw.e.toFixed(4)]);while(cw.pts.length>2&&cw.km-cw.pts[1][0]>105)cw.pts.shift();localStorage.setItem('g9.cw',JSON.stringify(cw))}}
+function cwAvg(x){const P=cw.pts;if(!P.length||cw.km-P[0][0]<x*0.95)return null;let i=P.length-1;while(i>0&&cw.km-P[i][0]<x)i--;const r=P[i],dk=cw.km-r[0];return dk>0.5?(cw.e-r[1])/dk*100:null}
+function cwLine(){const a=[10,50,100].map(x=>[x,cwAvg(x)]);if(a.every(v=>v[1]==null))return cw.km>0.5?`<div class="dv-sub" style="font-size:13px">Ø-Verbrauch ab 10 km Strecke (noch ${Math.max(1,Math.ceil(10-(cw.km-cw.pts[0][0])))} km)</div>`:'';
+ return `<div class="dv-sub" style="font-size:14px">Ø ${a.map(([x,v])=>`${x} km: <b>${v==null?'–':n1(v)}</b>`).join(' · ')} kWh/100 km</div>`}
 function obdChg(){if(!obdSign||!obdFresh())return null;return obdChgN>=8}
 async function obdXpInit(){for(const c of ['ATE0','ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500,obdQ>0);obdInit=true}
 async function obdVal(pid,f){const b=obdBytes(await obdCmd(pid,2500,true));return b&&b[1]===0x62&&b.length>4?f(b):null}
@@ -1680,6 +1690,7 @@ async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
   if(!obdSign&&A!=null&&v>25&&Math.abs(A)>5){obdAs.push(A);if(obdAs.length>=10){const m=median(obdAs);obdSign=m>0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
   // … oder im Stand beim Laden: meldet ABRP „lädt“ und fließen mehr als 5 A, ist das die Laderichtung
   const la=lastAbrp;if(!obdSign&&A!=null&&v<3&&Math.abs(A)>5&&la&&la.charging&&la.ts&&Date.now()-la.ts<20*60e3){obdAc.push(A);if(obdAc.length>=5){const m=median(obdAc);obdSign=m<0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
+  {const k0=A!=null&&V!=null?V*A/1000*(obdSign||1):null;if(obdSign)cwFeed(k0,df,Date.now(),v)}
   {const k=A!=null&&V!=null?V*A/1000*(obdSign||1):null;obdChgN=obdSign&&k!=null&&k<-1.5&&v<3?obdChgN+1:0;
    ccRec(obdSign?k:null,soc,tx,obdChgN>=8);if(obdN%5===0&&ccur)ccUI()}
   if(!obdUse())return;
@@ -2273,8 +2284,8 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
 
 // Akkutemperatur vom Auto (ABRP), Ampelfarben: unter 15 °C rot, unter 20 °C gelb
-function dvKW(){if(!obdFresh())return '';const k=obdKW();if(k==null)return '';
- return `<div class="dv-sub" style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${k<0?'lädt '+n1(-k):n1(k)} kW${obdSign?'':' (Richtung noch unbekannt)'}</div>`}
+function dvKW(){if(!obdFresh())return '';const k=obdKW();if(k==null)return '';const ch=obdChg();
+ return `<div class="dv-sub" style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${ch?'lädt '+n1(-k):k<0?'↺ '+n1(-k):n1(k)} kW${!ch&&k<0?' Rekuperation':''}${obdSign?'':' (Richtung noch unbekannt)'}</div>${obdSign?cwLine():''}`}
 function dvBt(){const b=D&&D.abrp&&D.abrp.bt;if(b==null||isNaN(b))return '';const c=b<15?'#ff5a45':b<20?'#ffc233':'#3ddc84';
  return `<div class="dv-sub" style="color:${c}">● ${Math.round(b)} °C${b<15?' kalt':b<20?' kühl':''}</div><div class="dv-sub" style="font-size:13px">Akkutemperatur</div>`}
 // nächstes Zwischenziel mit Ankunftszeit (Ladezeiten davor eingerechnet)
@@ -2616,6 +2627,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.23','Unter der aktuellen Leistung: Ø-Verbrauch der letzten 10, 50 und 100 km (mit OBD-Adapter, auch über mehrere Fahrten)','Rekuperation wird als „↺ … kW Rekuperation“ angezeigt statt „lädt“'],
  ['2.22.1','Fahrtaufzeichnung: GPS-Zittern im Stand (Parkhaus, zwischen Häusern) startet keine Fahrt mehr und zählt keine Kilometer – mit OBD-Adapter prüft die App zusätzlich, ob das Auto wirklich fährt'],
  ['2.22','Ladekurve aus eigenen Ladungen: Mit OBD-Adapter zeichnet die App beim Laden die echte Leistung je Prozent auf und rechnet Ladezeiten danach (Einstellungen → Ladekurve)','Vergleich je Ladung: wie lange es gedauert hat und was der Planer vorhergesagt hatte'],
  ['2.21.2','Fahrtaufzeichnung: Rekuperation beim Bremsen wurde als Laden erkannt und hat die Fahrt neu begonnen – „lädt“ zählt jetzt nur noch im Stand','Navigation: TomTom-Fehler „vehicleHeading 360“ behoben'],

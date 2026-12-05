@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.22</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.22.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1562,12 +1562,16 @@ let gW=null,gFix=null;const G={};
 function gpsWatch(){if(gW!=null||!('geolocation' in navigator)||!autoOn()||!abrp.tok)return;
  gW=navigator.geolocation.watchPosition(q=>{const c=q.coords;gFix={lat:c.latitude,lon:c.longitude,acc:c.accuracy??10,v:c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:null,t:Date.now()};gpsTrip()},()=>{},{enableHighAccuracy:true,maximumAge:2000,timeout:30000})}
 function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFix,now=Date.now(),p=[f.lon,f.lat],fresh=now-f.t<15000;
- if(gtrip&&now-gtrip.lt>10*60e3){gtripEnd('Unterbrechung');return} // lange keine Position (Seite zu) -> Fahrt bis dahin abschließen
+ if(gtrip&&now-(gtrip.hb||gtrip.lt)>10*60e3){gtripEnd('Unterbrechung');return} // lange keine Position (Seite zu) -> Fahrt bis dahin abschließen
  if(f.t!==G.t){if(G.p&&f.t>G.t){const dt=(f.t-G.t)/1000;G.v=hav(G.p,p)/dt*3.6}G.p=p;G.t=f.t}
  let v=fresh?(f.v??G.v??null):0;
+ // OBD als Gegenprobe: zieht der Akku kaum Leistung (Stand/Standby), fährt das Auto nicht – GPS-Zittern im Stand zählt dann nicht
+ const kwO=typeof obdFresh==='function'&&obdFresh()?obdKW():null,idle=kwO!=null&&Math.abs(kwO)<2;if(idle)v=0;
  if(gtrip&&gtrip.last&&fresh&&f.t>gtrip.lt){const d=hav(gtrip.last,p),dt=(f.t-gtrip.lt)/1000;if(v==null)v=dt>0?d/dt*3.6:0;
-  if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250){if(d>3)gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t;gTrk(p,v,f.t)}}
- v=v??0;
+  // Strecke erst zählen, wenn sich die Position deutlich über die GPS-Ungenauigkeit hinaus bewegt hat (sonst summiert sich Zittern im Stand)
+  if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250&&!idle&&d>Math.max(15,(f.acc||10)*1.5)){gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t;gTrk(p,v,f.t)}}
+ if(gtrip&&fresh)gtrip.hb=f.t;
+ v=v??0;if(f.v==null&&v>5&&!(kwO!=null&&kwO>3)&&(f.acc||10)>25)v=0; // geschätztes Tempo bei ungenauem GPS ohne Bestätigung: kein Fahrtbeginn
  if(!gtrip){if(v<=5||!fresh)return;
   gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null,vmax:0,trk:[[+p[0].toFixed(5),+p[1].toFixed(5),0,Math.round(v)]]};atrip=null;atSave();
   const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh}
@@ -2612,6 +2616,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.22.1','Fahrtaufzeichnung: GPS-Zittern im Stand (Parkhaus, zwischen Häusern) startet keine Fahrt mehr und zählt keine Kilometer – mit OBD-Adapter prüft die App zusätzlich, ob das Auto wirklich fährt'],
  ['2.22','Ladekurve aus eigenen Ladungen: Mit OBD-Adapter zeichnet die App beim Laden die echte Leistung je Prozent auf und rechnet Ladezeiten danach (Einstellungen → Ladekurve)','Vergleich je Ladung: wie lange es gedauert hat und was der Planer vorhergesagt hatte'],
  ['2.21.2','Fahrtaufzeichnung: Rekuperation beim Bremsen wurde als Laden erkannt und hat die Fahrt neu begonnen – „lädt“ zählt jetzt nur noch im Stand','Navigation: TomTom-Fehler „vehicleHeading 360“ behoben'],
  ['2.21.1','Lademonitor: Restzeit an der Wallbox (AC) stimmt jetzt – gerechnet wird mit der gemessenen Ladeleistung statt mit der Schnellladekurve'],

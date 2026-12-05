@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -299,36 +299,14 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="seg" id="st-seg"><button type="button" data-r="today" class="on">Heute</button><button type="button" data-r="yday">Gestern</button><button type="button" data-r="week">Woche</button><button type="button" data-r="month">Monat</button><button type="button" data-r="year">Jahr</button></div>
   <div id="stats"></div>
  </div>
- <div class="grid">
-  <div class="card">
-   <h2>Fahrt eintragen</h2>
-   <label for="csv">Car-Scanner-Aufzeichnung (CSV) importieren</label>
-   <input id="csv" type="file" accept=".csv,.txt,text/csv">
-   <div class="note" id="csvinfo"></div>
-   <label for="t-date">Datum</label><input id="t-date" type="date">
-   <div class="row">
-    <div><label for="t-km">Strecke km</label><input id="t-km" type="number" step="0.1"></div>
-    <div><label for="t-kwh">Verbraucht kWh</label><input id="t-kwh" type="number" step="0.1"></div>
-   </div>
-   <div class="row">
-    <div><label for="t-v">Ø Tempo km/h</label><input id="t-v" type="number"></div>
-    <div><label for="t-temp">Außentemp. °C</label><input id="t-temp" type="number"></div>
-   </div>
-   <label for="t-note">Notiz</label><input id="t-note" placeholder="z. B. A5 Richtung Basel, Regen">
-   <button class="btn full" id="t-add">Fahrt speichern</button>
-   <div id="abrp-trip" hidden>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-auto" style="width:22px;height:22px;min-height:0"> Fahrten und Ladevorgänge automatisch erfassen (solange der Planer offen ist)</label>
-    <div class="note" id="tr-ast"></div>
-    <label style="margin-top:10px">Oder von Hand über ABRP</label>
-    <div class="actions"><button class="btn sec" type="button" id="tr-start">Fahrtbeginn merken</button><button class="btn sec" type="button" id="tr-end">Fahrtende übernehmen</button></div>
-    <div class="note" id="tr-st"></div>
-   </div>
-   <p class="note">Statt kWh geht auch: Ladestand vorher/nachher × Akkugröße. Die Fahrten bleiben nur in diesem Browser gespeichert.</p>
-  </div>
  <div style="min-width:0">
   <div class="card">
    <h2>Dein persönlicher Faktor</h2>
    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big" id="fac">–</span><span id="facnote" class="sub"></span></div>
+   <div id="abrp-trip" hidden style="margin:8px 0">
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-auto" style="width:22px;height:22px;min-height:0"> Fahrten und Ladevorgänge automatisch erfassen (solange der Planer offen ist)</label>
+    <div class="note" id="tr-ast"></div>
+   </div>
    <p class="note">Der Faktor vergleicht deinen echten Verbrauch mit dem, was das Rechenmodell für dieselbe Fahrt erwartet. 1,10 heißt: du brauchst 10 % mehr als das Modell. Je mehr Fahrten, desto genauer.</p>
    <div class="scroll" style="margin-top:12px"><table id="trips"></table></div>
   </div>
@@ -336,7 +314,6 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <h2>Ladevorgänge</h2>
    <p class="note" style="margin-top:0">Werden über ABRP automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Anbieter und Leistung erkennt die App am Standort; die Kosten rechnet sie mit deinen Ladetarifen. ABRP meldet nur alle paar Minuten – Beginn und Ende sind deshalb auf wenige Minuten genau.</p>
    <div class="scroll"><table id="charges"></table></div>
-  </div>
   </div>
  </div>
 </section>
@@ -1427,7 +1404,6 @@ function drawMap(r){
 
 /* ---------- Mein Verbrauch ---------- */
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-$('#t-date').value=today();
 function renderTrips(){
  const f=personalFactor();$('#fac').textContent=f?f.toFixed(2).replace('.',','):'–';
  $('#facnote').textContent=f?`aus ${trips.length} Fahrt(en)`:'Noch keine Fahrten – das Modell rechnet mit Faktor 1,00.';
@@ -1436,38 +1412,9 @@ function renderTrips(){
  $$('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();trips.splice(+b.dataset.del,1);save('g9.trips',trips);renderTrips()});
  $$('#trips tr[data-trip]').forEach(r=>r.onclick=()=>tripShow(+r.dataset.trip));
 }
-$('#t-add').onclick=()=>{const t={date:$('#t-date').value||today(),km:+$('#t-km').value,kwh:+$('#t-kwh').value,v:+$('#t-v').value,temp:$('#t-temp').value===''?null:+$('#t-temp').value,note:$('#t-note').value.trim()};
- if(!(t.km>0&&t.kwh>0&&t.v>0)){$('#csvinfo').textContent='Bitte Strecke, kWh und Ø Tempo angeben.';return}
- trips.unshift(t);save('g9.trips',trips);['t-km','t-kwh','t-v','t-temp','t-note'].forEach(i=>$('#'+i).value='');$('#csvinfo').textContent='Fahrt gespeichert.';renderTrips()};
 /* Fahrt über ABRP: Start-Schnappschuss, am Ende Differenz bilden */
 let trStart=null;try{trStart=JSON.parse(localStorage.getItem('g9.trstart'))}catch(e){}
-function trUI(){$('#abrp-trip').hidden=!abrp.tok;atUI();
- $('#tr-st').innerHTML=trStart?`Fahrtbeginn gemerkt: ${new Date(trStart.t).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} · ${n1(trStart.soc)} %${trStart.odo!=null?' · '+fmtKm(trStart.odo):''}`:
-  'Vor der Abfahrt „Fahrtbeginn merken“, am Ziel „Fahrtende übernehmen“ – Strecke, Verbrauch, Tempo und Temperatur werden dann eingetragen.'}
-$('#tr-start').onclick=async()=>{$('#tr-st').textContent='Hole Daten vom Auto …';
- try{const d=await abrpGet();trStart={t:Date.now(),soc:d.soc,odo:d.odo,temp:await wxTemp(d),lat:d.lat,lon:d.lon};
-  localStorage.setItem('g9.trstart',JSON.stringify(trStart));trUI();
-  if(d.odo==null)$('#tr-st').innerHTML+='<br>Hinweis: Kein Kilometerstand vom Auto – die Strecke muss am Ende von Hand eingetragen werden.'}
- catch(e){$('#tr-st').textContent='ABRP: '+e.message}};
-$('#tr-end').onclick=async()=>{if(!trStart){$('#tr-st').textContent='Bitte zuerst „Fahrtbeginn merken“.';return}
- $('#tr-st').textContent='Hole Daten vom Auto …';
- try{const d=await abrpGet(),t1=Date.now(),h=(t1-trStart.t)/3.6e6;
-  const km=trStart.odo!=null&&d.odo!=null?d.odo-trStart.odo:null,dsoc=trStart.soc-d.soc,cap=capNow(d),kwh=dsoc*cap/100,tEnd=await wxTemp(d);
-  const msg=[];
-  if(d.charging||dsoc<=0)msg.push('Achtung: Unterwegs wurde offenbar geladen – der Verbrauch aus dem Ladestand stimmt dann nicht. Bitte kWh von Hand korrigieren (z. B. geladene kWh addieren).');
-  if(km!=null&&km>0){$('#t-km').value=km.toFixed(1);if(h>=0.05&&km/h<=200)$('#t-v').value=Math.round(km/h);else msg.push('Ø Tempo bitte von Hand eintragen.')}else msg.push('Strecke bitte von Hand eintragen (kein Kilometerstand).');
-  if(kwh>0)$('#t-kwh').value=n1(kwh).replace(',','.');
-  const temps=[trStart.temp,tEnd].filter(x=>x!=null);if(temps.length)$('#t-temp').value=Math.round(temps.reduce((a,b)=>a+b)/temps.length);
-  {const z=new Date(trStart.t);$('#t-date').value=new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
-  msg.unshift(`Übernommen: ${km!=null?n1(km)+' km, ':''}${n1(dsoc)} % Ladestand = ${n1(kwh)} kWh (bei ${n1(cap)} kWh nutzbar${d.soh!=null?', SoH '+n1(d.soh)+' %':''}), Dauer ${Math.floor(h)} h ${Math.round(h%1*60)} min.`);
-  msg.push('Ø Tempo enthält Pausen und Staus – bei längeren Pausen bitte anpassen. Dann „Fahrt speichern“.');
-  $('#tr-st').innerHTML=msg.map(esc).join('<br>');trStart=null;localStorage.removeItem('g9.trstart')}
- catch(e){$('#tr-st').textContent='ABRP: '+e.message}};
-$('#csv').onchange=async e=>{const f=e.target.files[0];if(!f)return;
- try{const r=parseCarScanner(await f.text());
-  $('#csvinfo').innerHTML=`Erkannt: ${r.found.map(esc).join(', ')||'keine bekannten Werte'}.<br>${esc(r.msg)}`;
-  if(r.km)$('#t-km').value=r.km.toFixed(1);if(r.kwh)$('#t-kwh').value=r.kwh.toFixed(1);if(r.v)$('#t-v').value=Math.round(r.v);if(r.temp!=null)$('#t-temp').value=Math.round(r.temp);
- }catch(err){$('#csvinfo').textContent='Datei konnte nicht gelesen werden: '+err.message}};
+function trUI(){$('#abrp-trip').hidden=!abrp.tok;atUI()}
 function parseCarScanner(txt){
  const lines=txt.split(/\r?\n/).filter(l=>l.trim());const dl=(lines[0].match(/;/g)||[]).length>=(lines[0].match(/,/g)||[]).length?';':',';
  const sp=l=>l.split(dl).map(x=>x.replace(/^"|"$/g,'').trim());const head=sp(lines[0]).map(h=>h.toLowerCase());
@@ -2657,6 +2604,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.26.3','Mein Verbrauch: Feld „Fahrt eintragen“ (Car-Scanner, Eingabe von Hand) entfernt – der Schalter für die automatische Erfassung steht jetzt bei „Dein persönlicher Faktor“'],
  ['2.26.2','Mein Verbrauch: Ladevorgänge stehen direkt unter „Dein persönlicher Faktor“'],
  ['2.26.1','„✕ Route löschen“ ist wieder da, sobald ein Ziel oder Zwischenziel eingetragen ist – auch ohne berechnete Route'],
  ['2.26','Zwischenziele: mit ☆ als Favorit speichern und über „Favorit wählen“ direkt einsetzen'],

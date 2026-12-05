@@ -222,7 +222,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1569,15 +1569,29 @@ async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!
 const OBD_SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,0xae00,0xbeef,0xfee7,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','6e400001-b5a3-f393-e0a9-e50e24dcca9e','0000ffe0-0000-1000-8000-00805f9b34fb'];
 let obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=null;
 // ELM327-Befehle über Bluetooth: einer nach dem anderen (Warteschlange), Antwort endet mit „>“
-async function obdMakeCmd(wr,nt){let buf='',wait=null,chain=Promise.resolve();const dec=new TextDecoder();
+async function obdMakeCmd(wr,nt,tries=4){let buf='',wait=null,chain=Promise.resolve();const dec=new TextDecoder();
  nt.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);if(buf.includes('>')&&wait){const w=wait;wait=null;w()}});
  // Android meldet direkt nach dem Verbinden gern „GATT operation failed“ – kurz warten und erneut versuchen
- for(let i=0;;i++){try{await nt.startNotifications();break}catch(e){if(i>=4)throw e;obdLog?.(`   (Benachrichtigungen: ${e.message} – neuer Versuch ${i+1}/4)`);await new Promise(r=>setTimeout(r,700*(i+1)))}}
+ for(let i=0;;i++){try{await nt.startNotifications();break}catch(e){if(i>=tries)throw e;obdLog?.(`   (Benachrichtigungen: ${e.message} – neuer Versuch ${i+1}/${tries})`);await new Promise(r=>setTimeout(r,700*(i+1)))}}
  const wv=async d=>{for(let i=0;;i++){try{if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(d);else await wr.writeValue(d);return}catch(e){if(i>=2)throw e;await new Promise(r=>setTimeout(r,400))}}};
  const one=async(c,ms,q)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
   await wv(new TextEncoder().encode(c+'\r'));
   await done;const ans=buf.replace(/[\r\n]+/g,' ').replace('>','').trim();if(!q)obdLog(`   ${c.padEnd(6)} → ${ans||'(keine Antwort)'}`);return ans};
  return (c,ms=4000,q=false)=>{const r=chain.then(()=>one(c,ms,q));chain=r.catch(()=>{});return r}}
+// alle Schreib-/Antwort-Paare des Adapters (je Dienst), bevorzugt getrennte Kanäle (z. B. 0x2AF1 → 0x2AF0), dann kombinierte (z. B. Vgate bef8d6c9…)
+async function obdPairs(srv){const out=[];for(const sv of await srv.getPrimaryServices()){const ch=await sv.getCharacteristics().catch(()=>[]);
+  const ns=ch.filter(c=>c.properties.notify||c.properties.indicate),ws=ch.filter(c=>c.properties.write||c.properties.writeWithoutResponse);
+  for(const n of ns)for(const w of ws)out.push([w,n])}
+ return out.sort((a,b)=>(a[0]===a[1])-(b[0]===b[1]))}
+// probiert die Paare der Reihe nach: Benachrichtigungen an + „ATZ“ muss eine Antwort bringen; klappt nichts, einmal neu verbinden
+async function obdOpen(dev,log){for(let round=0;round<2;round++){
+  if(round){log&&obdLog('   Verbindung wird neu aufgebaut …');try{dev.gatt.disconnect()}catch(e){}await new Promise(r=>setTimeout(r,1500))}
+  const srv=dev.gatt.connected?dev.gatt:await dev.gatt.connect();await new Promise(r=>setTimeout(r,800));
+  const P=await obdPairs(srv);if(!P.length)throw new Error('kein Schreib-/Antwortkanal am Adapter');
+  for(const [w,n] of P){log&&obdLog(`   versuche ${obdUUID(w.uuid)} → ${obdUUID(n.uuid)} …`);
+   try{const cmd=await obdMakeCmd(w,n,2);const a=await cmd('ATZ',5000,!log);if(/ELM|OBD|OK|v\d/i.test(a)){log&&obdLog('   ✓ Kanal funktioniert');return cmd}log&&obdLog('   (keine ELM-Antwort)')}
+   catch(e){log&&obdLog(`   ✗ ${e.message}`)}}}
+ throw new Error('GATT: kein Kanal des Adapters ließ sich öffnen')}
 /* OBD als Datenquelle: Ladestand, Leistung, Akkutemperatur live (alle 2 s) */
 const obdUse=()=>localStorage.getItem('g9.obd.use')!=='0';
 let obdNow=null,obdPollTm=null,obdN=0,obdAs=[],obdLF=null;
@@ -1610,11 +1624,8 @@ function obdFeed(){if(!obdFresh())return;const o=obdNow,a=lastAbrp,ch=obdChg();
 function obdStart(){clearInterval(obdPollTm);obdN=0;obdPollTm=setInterval(obdPoll,2000);obdPoll();obdUI()}
 function obdStop(){clearInterval(obdPollTm);obdPollTm=null;obdCmd=null;obdInit=false;obdNow=null;obdUI()}
 // Verbindung ohne Test-Protokoll (Navi-Knopf, automatisches Wiederverbinden)
-async function obdConnect(dev){const srv=await dev.gatt.connect();await new Promise(r=>setTimeout(r,600));const svcs=await srv.getPrimaryServices();let wr=null,nt=null;
- for(const sv of svcs){let w=null,n=null;for(const c of await sv.getCharacteristics().catch(()=>[])){if(!n&&(c.properties.notify||c.properties.indicate))n=c;if(!w&&(c.properties.write||c.properties.writeWithoutResponse))w=c}
-  if(w&&n){wr=w;nt=n;break}}
- if(!wr||!nt)throw new Error('kein Datenkanal am Adapter');
- obdDev=dev;obdQ=1;obdInit=false;const cmd=await obdMakeCmd(wr,nt);obdCmd=cmd;await cmd('ATZ',5000,true);
+async function obdConnect(dev){obdQ=1;const cmd=await obdOpen(dev,false);
+ obdDev=dev;obdInit=false;obdCmd=cmd;
  dev.addEventListener?.('gattserverdisconnected',()=>{obdStop();if(D)dvToast('OBD-Adapter getrennt – Werte wieder von ABRP.')});
  try{localStorage.setItem('g9.obd.name',dev.name||'OBD')}catch(e){}obdStart()}
 async function obdAuto(){if(!obdUse()||obdCmd||!navigator.bluetooth?.getDevices||!localStorage.getItem('g9.obd.name'))return;
@@ -1660,14 +1671,11 @@ $('#obd-go').onclick=async()=>{$('#obd-log').textContent='';const b=$('#obd-go')
   obdLog(`   gewählt: „${obdDev.name||'(ohne Namen)'}“`);
   obdLog('2) Verbinde …');const srv=await obdDev.gatt.connect();obdLog('   ✓ verbunden');await new Promise(r=>setTimeout(r,600));
   const svcs=await srv.getPrimaryServices();obdLog(`3) ${svcs.length} Dienst(e) zugänglich:`);
-  let wr=null,nt=null;
   for(const sv of svcs){obdLog(`   Dienst ${obdUUID(sv.uuid)}`);let ch=[];try{ch=await sv.getCharacteristics()}catch(e){obdLog('     (Kanäle nicht lesbar: '+e.message+')')}
-   for(const c of ch){obdLog(`     Kanal ${obdUUID(c.uuid)}: ${obdProps(c.properties)}`);
-    if(!nt&&(c.properties.notify||c.properties.indicate))nt=c;if(!wr&&(c.properties.write||c.properties.writeWithoutResponse))wr=c}}
+   for(const c of ch)obdLog(`     Kanal ${obdUUID(c.uuid)}: ${obdProps(c.properties)}`)}
   if(!svcs.length){obdLog('   ✗ Kein bekannter Datendienst – bitte Protokoll schicken, dann ergänze ich die Kennung.');return}
-  if(!wr||!nt){obdLog('   ✗ Kein Schreib-/Lesekanal gefunden.');return}
-  obdLog(`4) Sende ELM327-Befehle über ${obdUUID(wr.uuid)} → Antwort über ${obdUUID(nt.uuid)}`);
-  const cmd=await obdMakeCmd(wr,nt);
+  obdLog('4) Datenkanal öffnen und ELM327-Befehle senden');
+  const cmd=await obdOpen(obdDev,true);
   await cmd('ATZ',5000);await cmd('ATE0');await cmd('ATI');await cmd('AT@1');await cmd('ATRV');await cmd('ATSP0');
   obdCmd=cmd;obdDev.addEventListener?.('gattserverdisconnected',()=>{obdStop();obdLog('Verbindung zum Adapter getrennt.')});
   const r=await cmd('0100',8000);
@@ -2520,6 +2528,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.19.2','OBD: Klappt ein Datenkanal des Adapters nicht, probiert die App den zweiten und baut die Verbindung notfalls neu auf'],
  ['2.19','OBD-Adapter als Datenquelle: Ist ein Bluetooth-OBD-Adapter verbunden (z. B. Vgate iCar Pro 2S), kommen Ladestand, Leistung und Akkutemperatur live alle 2 s statt alle 90 s über ABRP – für Navigation, freie Fahrt, Fahrterfassung und Lademonitor. In der Navigation verbindet „🔌 OBD“'],
  ['2.18.1','Bluetooth-Test: „🔋 Akkuwerte lesen“ holt Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt über den OBD-Adapter'],
  ['2.18','Einstellungen → „OBD-Adapter: Bluetooth-Test“: prüft, ob der Browser einen OBD-Adapter (z. B. Vgate iCar Pro 2S) per Bluetooth erreicht'],

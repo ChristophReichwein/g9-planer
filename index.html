@@ -222,7 +222,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.5</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.20</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -391,7 +391,9 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <p class="note" style="margin-top:0">Prüft, ob dieser Browser einen OBD-Adapter per Bluetooth (z.&nbsp;B. Vgate iCar Pro 2S) ansprechen kann. Adapter in die OBD-Buchse stecken, Auto an, dann „Adapter suchen“ und den Adapter in der Liste wählen (oft „IOS-Vlink“, „Android-Vlink“, „OBDII“ o.&nbsp;ä.). Nur ein Test – es werden keine Daten übernommen. Den Adapter vorher nicht mit dem Auto selbst oder einer App koppeln bzw. Car Scanner schließen.</p>
   <div class="note" id="obd-av"></div>
   <label class="chk" style="margin-top:8px"><label><input type="checkbox" id="obd-use">Adapter als Datenquelle verwenden, wenn verbunden (Ladestand, Leistung, Akkutemperatur live statt alle 90 s über ABRP)</label></label>
+  <label class="chk" style="margin-top:6px"><label><input type="checkbox" id="obd-ask">Beim Start von Navigation oder „Kartenansicht ohne Ziel“ automatisch mit dem Adapter verbinden</label></label>
   <p class="note" style="margin:4px 0 0">Status: <span id="obd-st"></span></p>
+  <p class="note" style="margin:4px 0 0" id="obd-autoinfo"></p>
   <div class="actions"><button class="btn" type="button" id="obd-go">🔌 Adapter suchen</button><button class="btn sec" type="button" id="obd-cp" hidden>Protokoll kopieren</button></div>
   <div id="obd-xpw" hidden style="margin-top:12px"><h3 style="margin:0 0 6px">XPENG-Akkuwerte (Test)</h3>
    <p class="note" style="margin-top:0">Liest Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt aus dem Batteriesteuergerät (Abfragen aus dem offenen WiCAN-Profil für XPENG). Bitte den Ladestand mit der Anzeige im Auto vergleichen.</p>
@@ -1638,13 +1640,20 @@ async function obdConnect(dev){obdQ=1;const cmd=await obdOpen(dev,false);
  obdDev=dev;obdInit=false;obdCmd=cmd;
  dev.addEventListener?.('gattserverdisconnected',()=>{obdStop();if(D)dvToast('OBD-Adapter getrennt – Werte wieder von ABRP.')});
  try{localStorage.setItem('g9.obd.name',dev.name||'OBD')}catch(e){}obdStart()}
+// Geräteauswahl: ist der Adapter bekannt, zeigt Chrome nur ihn an
+const obdPick=()=>{const nm=localStorage.getItem('g9.obd.name');return navigator.bluetooth.requestDevice(nm&&nm!=='OBD'?{filters:[{name:nm}],optionalServices:OBD_SVC}:{acceptAllDevices:true,optionalServices:OBD_SVC})};
+const obdCanAuto=()=>!!navigator.bluetooth?.getDevices;
+// beim Start von Karte/Navigation (Tipp = Erlaubnis für Bluetooth): automatisch verbinden bzw. Auswahl öffnen
+function obdKick(){if(!('bluetooth' in navigator)||!obdUse()||obdCmd||!localStorage.getItem('g9.obd.name'))return;
+ if(obdCanAuto()){obdAuto();return}if(localStorage.getItem('g9.obd.ask')!=='0')obdBtn()}
 async function obdAuto(){if(!obdUse()||obdCmd||!navigator.bluetooth?.getDevices||!localStorage.getItem('g9.obd.name'))return;
  try{const ds=await navigator.bluetooth.getDevices();const d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))||ds[0];if(d)await obdConnect(d)}catch(e){}}
 async function obdBtn(){if(obdCmd){const k=obdKW();dvToast(`OBD verbunden: ${obdNow?n1(obdNow.soc)+' %':'…'}${k!=null?' · '+n1(k)+' kW':''}`);return}
  try{dvToast('Verbinde OBD-Adapter …');let d=null;if(navigator.bluetooth.getDevices){const ds=await navigator.bluetooth.getDevices();d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))}
-  if(!d)d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:OBD_SVC});await obdConnect(d);dvToast('OBD-Adapter verbunden – Ladestand jetzt live.')}
+  if(!d)d=await obdPick();await obdConnect(d);dvToast('OBD-Adapter verbunden – Ladestand jetzt live.')}
  catch(e){dvToast('OBD-Adapter: '+(e.name==='NotFoundError'?'keine Auswahl':e.message))}}
-function obdUI(){const b=$('#dv-obd');if(b){b.hidden=!('bluetooth' in navigator)||!obdUse()||!localStorage.getItem('g9.obd.name');b.classList.toggle('on',!!obdCmd)}
+function obdUI(){const ai=$('#obd-autoinfo');if(ai)ai.innerHTML=!('bluetooth' in navigator)?'':obdCanAuto()?'✓ Dieser Browser kann sich ohne Antippen wieder verbinden (beim Öffnen der Seite und beim Start der Karte).':
+  'Dieser Browser verlangt für jede Verbindung einen Tipp: Beim Start von Navigation oder Karte erscheint die Auswahl nur mit deinem Adapter – einmal „Koppeln“ tippen. Ganz ohne Tippen geht es, wenn in Chrome unter <b>chrome://flags</b> die Einstellung „Web Bluetooth new permissions backend“ auf „Enabled“ steht.';const b=$('#dv-obd');if(b){b.hidden=!('bluetooth' in navigator)||!obdUse()||!localStorage.getItem('g9.obd.name');b.classList.toggle('on',!!obdCmd)}
  const st=$('#obd-st');if(st)st.innerHTML=obdCmd?`<b style="color:var(--acc)">● verbunden</b>${obdNow?` · ${n1(obdNow.soc)} %${obdKW()!=null?' · '+n1(obdKW())+' kW':''}${obdNow.tmax!=null?' · Akku '+obdNow.tmax+' °C':''}`:''}${obdSign?'':' · Stromrichtung wird bei der nächsten Fahrt oder Ladung gelernt'}`:
   (localStorage.getItem('g9.obd.name')?`nicht verbunden (zuletzt „${esc(localStorage.getItem('g9.obd.name'))}“) – in der Navigation „🔌 OBD“ tippen`:'noch kein Adapter verbunden – unten „Adapter suchen“')}
 // XPENG Batteriesteuergerät (Anfrage 0x704, Antwort 0x784), Bytes wie im WiCAN-Profil: B0 = Längenbyte, B1 = 0x62, B2/B3 = Kennung, ab B4 Daten
@@ -1700,7 +1709,8 @@ $('#obd-go').onclick=async()=>{$('#obd-log').textContent='';const b=$('#obd-go')
   if(e.name==='SecurityError'||e.name==='NotAllowedError')obdLog('   (Der Browser bzw. das Fahrzeugsystem erlaubt Bluetooth für Webseiten nicht.)')}
  finally{b.disabled=false}};
 $('#obd-use').checked=obdUse();$('#obd-use').onchange=e=>{localStorage.setItem('g9.obd.use',e.target.checked?'1':'0');obdUI()};
-obdUI();setTimeout(obdAuto,1500);
+obdUI();setTimeout(obdAuto,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(obdAuto,800)});
+$('#obd-ask').checked=localStorage.getItem('g9.obd.ask')!=='0';$('#obd-ask').onchange=e=>localStorage.setItem('g9.obd.ask',e.target.checked?'1':'0');
 $('#obd-xp').onclick=()=>{if(!obdCmd){obdLog('Bitte zuerst „Adapter suchen“.');return}obdXpRead()};
 $('#obd-live').onchange=e=>{clearInterval(obdTm);obdTm=null;if(e.target.checked){obdXpRead();obdTm=setInterval(()=>{if(!obdCmd){clearInterval(obdTm);$('#obd-live').checked=false;return}obdXpRead()},3000)}};
 $('#obd-cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#obd-log').textContent);$('#obd-cp').textContent='Kopiert ✓'}catch(e){$('#obd-cp').textContent='Kopieren nicht möglich – Screenshot?'}setTimeout(()=>$('#obd-cp').textContent='Protokoll kopieren',2500)};
@@ -2353,7 +2363,7 @@ window.driveFree=driveFree;
 
 /* ---------- Start / Ende ---------- */
 async function dvWake(){try{if(D&&navigator.wakeLock&&document.visibilityState==='visible')D.wl=await navigator.wakeLock.request('screen')}catch(e){}}
-async function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine Route berechnen.',1);return}
+async function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine Route berechnen.',1);return}if(!sim)obdKick();
  driveStop(true);
  D={...dvPrep(r),said:new Set(),reached:new Set(),mute:localStorage.getItem(dvMuteKey)==='1',sim:!!sim,simSpd:sim||0,km:null,m:null,j:0,timers:[],follow:true};
  const wpv=r.wps.filter(w=>!w.ch).map(w=>({id:'v'+w.km.toFixed(2),c:w.c,km:w.km}));
@@ -2406,7 +2416,7 @@ async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvS
  const sim=D.sim?D.simSpd:0;driveStop(true);window.driveResume=sim||'gps';
  $('#go').click()}
 $('#dv-end').onclick=()=>driveStop();
-$('#free').onclick=()=>driveFree();
+$('#free').onclick=()=>{obdKick();driveFree()};
 $('#dv-mute').onclick=()=>{if(!D)return;D.mute=!D.mute;localStorage.setItem(dvMuteKey,D.mute?'1':'0');if(D.mute)speechSynthesis.cancel();dvDraw()};
 $('#dv-obd').onclick=obdBtn;
 $('#dv-rep').onclick=()=>{if(!D)return;if(D.free){const m0=D.mute;D.mute=false;const r=dvFreeRange();dvSay(D.abrp?`Akku ${Math.round(D.abrp.soc)} Prozent, Reichweite etwa ${Math.round(r)} Kilometer.`:'Kein Ladestand vom Auto verfügbar.',1);D.mute=m0;return}const m=D.mute;D.mute=false;const n=D.next,x=D.N&&D.ii>=0?D.N.ins[D.ii]:null;
@@ -2538,6 +2548,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.20','OBD verbindet sich beim Start von Navigation oder Kartenansicht automatisch – die Auswahl zeigt nur noch deinen Adapter. Kann der Browser es, ganz ohne Tippen'],
  ['2.19.5','OBD: Die Stromrichtung wird auch beim Laden gelernt (wenn ABRP „lädt“ meldet)'],
  ['2.19.4','OBD: Lässt das Auto die Antworten des Adapters nicht einschalten, fragt die App sie laufend ab (Ausweichweg)'],
  ['2.19.2','OBD: Klappt ein Datenkanal des Adapters nicht, probiert die App den zweiten und baut die Verbindung notfalls neu auf'],

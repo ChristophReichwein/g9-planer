@@ -203,6 +203,10 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #resume{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:7000;width:min(560px,94vw);background:var(--panel);color:var(--ink);border:2px solid var(--acc);border-radius:16px;padding:14px 18px;box-shadow:0 10px 40px #0008}
 #resume .actions{display:flex;gap:10px;margin-top:10px}#resume .btn{flex:1;min-height:52px;font-size:18px}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.seg button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 14px;font:600 15px Barlow,sans-serif;cursor:pointer;min-height:38px}.seg button.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+#tripd{position:fixed;inset:0;z-index:6500;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 10px 20px}
+#tripd[hidden]{display:none}#tripd .card{width:min(980px,100%);margin:0}#td-map{height:min(46vh,380px);border-radius:12px;margin:10px 0;border:1px solid var(--line)}
+.td-hd{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.td-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.td-leg i{display:inline-block;width:18px;height:5px;border-radius:3px;margin-right:5px;vertical-align:middle}
+#trips tr[data-trip]{cursor:pointer}#trips tr[data-trip]:hover td{background:rgba(127,127,127,.08)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile .k{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.tile .v{font:700 24px Barlow,sans-serif;margin-top:2px}.tile .s{font-size:13px;color:var(--mut)}
 .svc td{vertical-align:top}.svc .ok{color:#1a9c55;font-weight:700}.svc .bad{color:var(--warn);font-weight:700}
 #upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6900;width:min(560px,94vw);background:var(--panel);color:var(--ink);border:2px solid var(--acc);border-radius:14px;padding:12px 16px;box-shadow:0 10px 40px #0008;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -217,7 +221,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.16.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.17</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -406,6 +410,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </section>
 
 </main>
+<div id="tripd" hidden></div>
 <footer>Fahrzeugliste: Open EV Data (Tijs Teulings, MIT). Ladesäulen- und Belegungsdaten: MobiData BW / OCPDB (u. a. EnBW AG, Eco-Movement, Bundesnetzagentur; CC BY 4.0). Karte, Adressen und Ladestationen: © OpenStreetMap-Mitwirkende. Wetter und Höhe: Open-Meteo, ersatzweise Bright Sky (Daten: Deutscher Wetterdienst) und OpenTopoData (EU-DEM). Verkehr: TomTom.</footer>
 <div id="drive" hidden role="dialog" aria-label="Navigation">
  <header><div class="dv-top"><span id="dv-clock"></span><span id="dv-gps"></span>
@@ -1348,8 +1353,9 @@ function renderTrips(){
  const f=personalFactor();$('#fac').textContent=f?f.toFixed(2).replace('.',','):'–';
  $('#facnote').textContent=f?`aus ${trips.length} Fahrt(en)`:'Noch keine Fahrten – das Modell rechnet mit Faktor 1,00.';
  $('#trips').innerHTML=trips.length?`<tr><th>Datum</th><th class="n">km</th><th class="n">kWh/100</th><th class="n">Ø km/h</th><th class="n">°C</th><th class="n">Faktor</th><th></th></tr>`+
-  trips.map((t,i)=>`<tr><td>${esc(t.date)}${t.note?'<br><span class="sub">'+esc(t.note)+'</span>':''}</td><td class="n">${n1(t.km)}</td><td class="n">${n1(t.kwh/t.km*100)}</td><td class="n">${n0(t.v)}</td><td class="n">${t.temp??'–'}</td><td class="n">${(t.kwh/tripModel(t)).toFixed(2).replace('.',',')}</td><td><button class="btn sec small" data-del="${i}">Löschen</button></td></tr>`).join(''):'<tr><td class="empty">Noch keine Fahrten eingetragen.</td></tr>';
- $$('[data-del]').forEach(b=>b.onclick=()=>{trips.splice(+b.dataset.del,1);save('g9.trips',trips);renderTrips()});
+  trips.map((t,i)=>`<tr data-trip="${i}" title="Details anzeigen"><td>${esc(t.date)}${t.t0?' <span class="sub">'+fmtT(new Date(t.t0))+'</span>':''} <span style="color:var(--acc)">›</span>${t.note?'<br><span class="sub">'+esc(t.note)+'</span>':''}</td><td class="n">${n1(t.km)}</td><td class="n">${n1(t.kwh/t.km*100)}</td><td class="n">${n0(t.v)}</td><td class="n">${t.temp??'–'}</td><td class="n">${(t.kwh/tripModel(t)).toFixed(2).replace('.',',')}</td><td><button class="btn sec small" data-del="${i}">Löschen</button></td></tr>`).join(''):'<tr><td class="empty">Noch keine Fahrten eingetragen.</td></tr>';
+ $$('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();trips.splice(+b.dataset.del,1);save('g9.trips',trips);renderTrips()});
+ $$('#trips tr[data-trip]').forEach(r=>r.onclick=()=>tripShow(+r.dataset.trip));
 }
 $('#t-add').onclick=()=>{const t={date:$('#t-date').value||today(),km:+$('#t-km').value,kwh:+$('#t-kwh').value,v:+$('#t-v').value,temp:$('#t-temp').value===''?null:+$('#t-temp').value,note:$('#t-note').value.trim()};
  if(!(t.km>0&&t.kwh>0&&t.v>0)){$('#csvinfo').textContent='Bitte Strecke, kWh und Ø Tempo angeben.';return}
@@ -1493,16 +1499,20 @@ function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFi
  if(f.t!==G.t){if(G.p&&f.t>G.t){const dt=(f.t-G.t)/1000;G.v=hav(G.p,p)/dt*3.6}G.p=p;G.t=f.t}
  let v=fresh?(f.v??G.v??null):0;
  if(gtrip&&gtrip.last&&fresh&&f.t>gtrip.lt){const d=hav(gtrip.last,p),dt=(f.t-gtrip.lt)/1000;if(v==null)v=dt>0?d/dt*3.6:0;
-  if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250){if(d>3)gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t}}
+  if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250){if(d>3)gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t;gTrk(p,v,f.t)}}
  v=v??0;
  if(!gtrip){if(v<=5||!fresh)return;
-  gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null};atrip=null;atSave();
+  gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null,vmax:0,trk:[[+p[0].toFixed(5),+p[1].toFixed(5),0,Math.round(v)]]};atrip=null;atSave();
   const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh}
   wxTemp(a&&a.temp!=null?a:{lat:f.lat,lon:f.lon}).then(t=>{if(gtrip&&gtrip.temp0==null){gtrip.temp0=t;gSave()}});
   abrpGet().catch(()=>{});gSave();atUI();return}
  if(v>5){gtrip.t1=now;gtrip.stopT=null;gtrip.lat1=f.lat;gtrip.lon1=f.lon}else if(!gtrip.stopT)gtrip.stopT=now;
  else if(now-gtrip.stopT>5*60e3){gtripEnd('Stillstand');return}
  if(now-(gtrip.sv||0)>10e3){gtrip.sv=now;gSave();atUI()}}
+// Strecke für die Fahrtdetails: Punkt alle ~80 m (Länge, Breite, Sekunden ab Start, km/h), höchstens ~800 Punkte
+function gTrk(p,v,t){const g=gtrip;if(!g)return;if(!Array.isArray(g.trk))g.trk=[];const k=g.trk,l=k.at(-1),vv=Math.round(Math.max(0,v||0));
+ if(vv<250&&vv>(g.vmax||0))g.vmax=vv;
+ if(!l||hav([l[0],l[1]],p)>=80){k.push([+p[0].toFixed(5),+p[1].toFixed(5),Math.round((t-g.t0)/1000),vv]);if(k.length>800)g.trk=k.filter((x,i)=>i%2===0||i===k.length-1)}}
 function gtripEnd(why){if(!gtrip)return;const g=gtrip;gtrip=null;g.why=why;
  if(g.km<1){gSave();atUI();return}
  gpend=g;gSave();atUI();abrpGet().catch(()=>{})}
@@ -1514,7 +1524,7 @@ function gFeed(d){const ts=d.ts?+d.ts:Date.now();
   else if(d.charging||Date.now()-gpend.t1>30*60e3)gFinal()}}
 async function gFinal(){const g=gpend;if(!g)return;gpend=null;gSave();
  if(g.soc0==null||g.sLt==null||g.sLt<g.t1-15*60e3){atMsg(`Fahrt ${n1(g.km)} km (GPS) nicht gespeichert – vom Auto kam kein aktueller Ladestand für das Fahrtende.`);return}
- await tripClose({t0:g.t0,t1:g.t1,odo0:0,odo1:g.km,soc0:g.soc0,soc1:g.sL,mov:g.mov,soh:g.soh,temp0:g.temp0,temp1:g.temp1,lat1:g.lat1,lon1:g.lon1,src:'GPS'},g.why)}
+ await tripClose({t0:g.t0,t1:g.t1,odo0:0,odo1:g.km,soc0:g.soc0,soc1:g.sL,mov:g.mov,soh:g.soh,temp0:g.temp0,temp1:g.temp1,lat1:g.lat1,lon1:g.lon1,src:'GPS',trk:g.trk,vmax:g.vmax},g.why)}
 async function tripFeed(d){lastAbrp=d;if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI();return}
  if(!autoOn()||atBusy||d.odo==null||d.soc==null)return;atBusy=true;
  try{const t=d.ts?+d.ts:Date.now();let a=atrip;
@@ -1530,9 +1540,53 @@ async function tripClose(a,why){const km=a.odo1-a.odo0,dsoc=a.soc0-a.soc1;
  if(per<8||per>60||v<5||v>200){atMsg(`Fahrt ${n1(km)} km verworfen – unplausible Werte (${n1(per)} kWh/100 km, Ø ${n0(v)} km/h).`);return}
  let tE=a.temp1;if(tE==null)tE=await wxTemp({lat:a.lat1,lon:a.lon1});const temps=[a.temp0,tE].filter(x=>x!=null);
  const z=new Date(a.t0),tr={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),km:+km.toFixed(1),kwh:+kwh.toFixed(1),v:Math.round(v),
-  temp:temps.length?Math.round(temps.reduce((x,y)=>x+y)/temps.length):null,note:`automatisch${a.src?' ('+a.src+')':''} · ${fmtT(z)}–${fmtT(new Date(a.t1))} · ${n1(a.soc0)} → ${n1(a.soc1)} % · Ende: ${why}`,auto:true};
- trips.unshift(tr);save('g9.trips',trips);renderTrips();
+  temp:temps.length?Math.round(temps.reduce((x,y)=>x+y)/temps.length):null,note:`automatisch${a.src?' ('+a.src+')':''} · ${fmtT(z)}–${fmtT(new Date(a.t1))} · ${n1(a.soc0)} → ${n1(a.soc1)} % · Ende: ${why}`,auto:true,
+  t0:a.t0,t1:a.t1,mov:Math.round(a.mov/1000),soc0:a.soc0,soc1:a.soc1,temp0:a.temp0??null,temp1:tE??null,soh:a.soh??null,why,src:a.src||'ABRP',vmax:a.vmax||null,
+  trk:Array.isArray(a.trk)&&a.trk.length>1?a.trk:null,lat1:a.lat1??null,lon1:a.lon1??null};
+ trips.unshift(tr);trips.forEach((t,i)=>{if(i>=60&&t.trk)t.trk=null});save('g9.trips',trips);renderTrips();
+ tripNames(tr);
  atMsg(`Fahrt automatisch gespeichert: ${n1(km)} km, ${n1(per)} kWh/100 km, Ø ${Math.round(v)} km/h.`)}
+// Start- und Zielort einer Fahrt nachschlagen (Photon)
+async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!=null?[tr.lon1,tr.lat1]:null);
+ const sh=x=>x&&!/^Kartenpunkt/.test(x)?x.split(', ').slice(0,2).join(', '):null;
+ if(a)tr.from=sh(await revName([a[0],a[1]]));if(b)tr.to=sh(await revName([b[0],b[1]]));save('g9.trips',trips);if(!$('#tripd').hidden&&tdCur===tr)tripShow(trips.indexOf(tr))}catch(e){}}
+/* Fahrtdetails */
+let tdMap=null,tdCur=null;
+const TD_V=[[30,'#7aa7ff','bis 30 km/h'],[60,'#2ec4b6','30–60'],[100,'#f4c542','60–100'],[999,'#ff6b5a','über 100']];
+function tdOld(t){const o={},n=t.note||'';const m=n.match(/(\d\d:\d\d)–(\d\d:\d\d)/);if(m){o.a=m[1];o.b=m[2]}
+ const s=n.match(/([\d,]+) → ([\d,]+) %/);if(s){o.s0=parseFloat(s[1].replace(',','.'));o.s1=parseFloat(s[2].replace(',','.'))}const e=n.match(/Ende: (.+)$/);if(e)o.why=e[1];return o}
+function tripShow(i){const t=trips[i];if(!t)return;tdCur=t;const o=tdOld(t),D0=t.t0?new Date(t.t0):new Date(t.date+'T12:00');
+ const a=t.t0?fmtT(new Date(t.t0)):o.a,b=t.t1?fmtT(new Date(t.t1)):o.b,durMin=t.t0&&t.t1?(t.t1-t.t0)/6e4:(o.a&&o.b?((+o.b.slice(0,2)*60+ +o.b.slice(3))-(+o.a.slice(0,2)*60+ +o.a.slice(3))+1440)%1440:null);
+ const s0=t.soc0??o.s0,s1=t.soc1??o.s1,why=t.why||o.why,per=t.kwh/t.km*100,fac=t.kwh/tripModel(t),eur=t.kwh/(1-price.loss/100)*price.enbw/100;
+ const movMin=t.mov?t.mov/60:null,vA=t.mov?t.km/(t.mov/3600):t.v;
+ const tile=(k,v,sub)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`;
+ const tmp=t.temp0!=null||t.temp1!=null?[t.temp0,t.temp1].map(x=>x!=null?n0(x)+' °C':'–').join(' → '):(t.temp!=null?t.temp+' °C':'–');
+ $('#tripd').innerHTML=`<div class="card"><div class="td-hd"><div><h2 style="margin:0">${esc(D0.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</h2>
+  <div class="note" style="margin-top:4px">${a&&b?esc(a+' – '+b+' Uhr'):''}${t.from||t.to?' · '+esc((t.from||'?')+' → '+(t.to||'?')):''}</div></div>
+  <button class="btn sec small" type="button" id="td-x" aria-label="Schließen">✕ Schließen</button></div>
+  ${t.trk?`<div id="td-map"></div><div class="td-leg">${TD_V.map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`:`<p class="note">Keine Karte – die Strecke wird erst seit v2.17 bei Fahrten mit GPS aufgezeichnet.</p>`}
+  <div class="tiles" style="margin-top:12px">
+  ${tile('Strecke',n1(t.km)+' km',t.src?'gemessen per '+esc(t.src):'')}
+  ${tile('Dauer',durMin!=null?fmtH(durMin/60):'–',movMin!=null?'davon '+fmtH(movMin/60)+' in Bewegung':'')}
+  ${tile('Ø Tempo',n0(vA)+' km/h',t.vmax?'max. '+t.vmax+' km/h':'in Bewegung')}
+  ${tile('Verbraucht',n1(t.kwh)+' kWh',s0!=null&&s1!=null?n1(s0)+' → '+n1(s1)+' %':'')}
+  ${tile('Ø Verbrauch',n1(per),'kWh/100 km')}
+  ${tile('Temperatur',tmp,t.temp0!=null||t.temp1!=null?'Start → Ende':'Ø außen')}
+  ${tile('Faktor',fac.toFixed(2).replace('.',','),'echt ÷ Modell')}
+  ${tile('Energiekosten',eur.toFixed(2).replace('.',',')+' €',n1(eur*100/t.km)+' ct/km zum EnBW-Preis')}
+  </div>${why?`<p class="note">Ende der Aufzeichnung: ${esc(why)}</p>`:''}${t.note&&!t.auto?`<p class="note">${esc(t.note)}</p>`:''}</div>`;
+ $('#tripd').hidden=false;$('#td-x').onclick=tripHide;
+ tdDrop();
+ if(t.trk&&window.L){tdMap=L.map('td-map',{zoomControl:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(tdMap);
+  const k=t.trk,ll=k.map(x=>[x[1],x[0]]),col=v=>TD_V.find(z=>v<z[0])[1];
+  for(let j=1;j<k.length;j++)L.polyline([ll[j-1],ll[j]],{color:col((k[j-1][3]+k[j][3])/2),weight:6,opacity:.9}).addTo(tdMap);
+  L.circleMarker(ll[0],{radius:8,color:'#fff',weight:2,fillColor:'#2ec4b6',fillOpacity:1}).bindTooltip('Start '+(a||'')).addTo(tdMap);
+  L.circleMarker(ll.at(-1),{radius:8,color:'#fff',weight:2,fillColor:'#ff6b5a',fillOpacity:1}).bindTooltip('Ende '+(b||'')).addTo(tdMap);
+  tdMap.fitBounds(L.latLngBounds(ll),{padding:[24,24]});setTimeout(()=>tdMap&&tdMap.invalidateSize(),60)}}
+function tdDrop(){if(tdMap){tdMap['remo'+'ve']();tdMap=null}}
+function tripHide(){$('#tripd').hidden=true;tdDrop();tdCur=null}
+$('#tripd').addEventListener('click',e=>{if(e.target.id==='tripd')tripHide()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#tripd').hidden)tripHide()});
 /* ---------- Ladevorgänge (ABRP) und Lademonitor ---------- */
 let charges=loadArr('g9.charges'),chg=null,chPrev=null;try{chg=JSON.parse(localStorage.getItem('g9.chg'))}catch(e){}
 const chgSave=()=>{try{chg?localStorage.setItem('g9.chg',JSON.stringify(chg)):localStorage.removeItem('g9.chg')}catch(e){}};
@@ -2327,6 +2381,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.17','Fahrten in „Mein Verbrauch“ antippen: Details mit Karte der Strecke (nach Tempo eingefärbt), Start- und Zielort, Dauer, Ø und max. Tempo, Verbrauch, Temperatur und Kosten. Die Strecke wird ab jetzt bei GPS-Fahrten aufgezeichnet'],
  ['2.16.2','Fahrterfassung zeigt den Akkuverbrauch seit Start (−% und kWh, ab 3 km auch Ø kWh/100 km) – in Navigation und freier Fahrt'],
  ['2.16.1','Navigation zeigt unter der Ankunft am Ziel, dass die Fahrt erfasst wird (seit wann, km, Start-Ladestand)'],
  ['2.16','Fahrzeug wählbar: Unter Einstellungen dein Auto aus einer Liste mit über 1.000 E-Autos wählen – Akku, Ladeleistung, Ladekurve und Verbrauch werden übernommen'],

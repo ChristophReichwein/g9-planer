@@ -222,7 +222,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.3</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1567,12 +1567,12 @@ async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!
  if(a)tr.from=sh(await revName([a[0],a[1]]));if(b)tr.to=sh(await revName([b[0],b[1]]));save('g9.trips',trips);if(!$('#tripd').hidden&&tdCur===tr)tripShow(trips.indexOf(tr))}catch(e){}}
 /* OBD-Bluetooth-Test (Web Bluetooth, ELM327) */
 const OBD_SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,0xae00,0xbeef,0xfee7,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','6e400001-b5a3-f393-e0a9-e50e24dcca9e','0000ffe0-0000-1000-8000-00805f9b34fb'];
-let obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=null;
+let obdNt=null,obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=null;
 // ELM327-Befehle über Bluetooth: einer nach dem anderen (Warteschlange), Antwort endet mit „>“
 async function obdMakeCmd(wr,nt,tries=4){let buf='',wait=null,chain=Promise.resolve();const dec=new TextDecoder();
  nt.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);if(buf.includes('>')&&wait){const w=wait;wait=null;w()}});
  // Android meldet direkt nach dem Verbinden gern „GATT operation failed“ – kurz warten und erneut versuchen
- for(let i=0;;i++){try{await nt.startNotifications();break}catch(e){if(i>=tries)throw e;obdLog?.(`   (Benachrichtigungen: ${e.message} – neuer Versuch ${i+1}/${tries})`);await new Promise(r=>setTimeout(r,700*(i+1)))}}
+ obdNt=nt;for(let i=0;;i++){try{await nt.startNotifications();break}catch(e){if(i>=tries)throw e;obdLog?.(`   (Benachrichtigungen: ${e.message} – neuer Versuch ${i+1}/${tries})`);await new Promise(r=>setTimeout(r,700*(i+1)))}}
  const wv=async d=>{for(let i=0;;i++){try{if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(d);else await wr.writeValue(d);return}catch(e){if(i>=2)throw e;await new Promise(r=>setTimeout(r,400))}}};
  const one=async(c,ms,q)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
   await wv(new TextEncoder().encode(c+'\r'));
@@ -1589,9 +1589,12 @@ async function obdOpen(dev,log){for(let round=0;round<2;round++){
   const srv=dev.gatt.connected?dev.gatt:await dev.gatt.connect();await new Promise(r=>setTimeout(r,800));
   const P=await obdPairs(srv);if(!P.length)throw new Error('kein Schreib-/Antwortkanal am Adapter');
   for(const [w,n] of P){log&&obdLog(`   versuche ${obdUUID(w.uuid)} → ${obdUUID(n.uuid)} …`);
-   try{const cmd=await obdMakeCmd(w,n,2);const a=await cmd('ATZ',5000,!log);if(/ELM|OBD|OK|v\d/i.test(a)){log&&obdLog('   ✓ Kanal funktioniert');return cmd}log&&obdLog('   (keine ELM-Antwort)')}
+   try{const cmd=await obdMakeCmd(w,n,0);const a=await cmd('ATZ',5000,!log);if(/ELM|OBD|OK|v\d/i.test(a)){log&&obdLog('   ✓ Kanal funktioniert');return cmd}log&&obdLog('   (keine ELM-Antwort)')}
    catch(e){log&&obdLog(`   ✗ ${e.message}`)}}}
  throw new Error('GATT: kein Kanal des Adapters ließ sich öffnen')}
+// beim Verlassen/Neuladen der Seite Benachrichtigungen sauber abmelden und trennen – sonst behält das Bluetooth des Autos Altlasten
+function obdBye(){try{obdNt?.stopNotifications?.()}catch(e){}try{obdDev?.gatt?.connected&&obdDev.gatt.disconnect()}catch(e){}}
+addEventListener('pagehide',obdBye);addEventListener('beforeunload',obdBye);
 /* OBD als Datenquelle: Ladestand, Leistung, Akkutemperatur live (alle 2 s) */
 const obdUse=()=>localStorage.getItem('g9.obd.use')!=='0';
 let obdNow=null,obdPollTm=null,obdN=0,obdAs=[],obdLF=null;
@@ -1685,7 +1688,7 @@ $('#obd-go').onclick=async()=>{$('#obd-log').textContent='';const b=$('#obd-go')
   $('#obd-xpw').hidden=false;
   if(/41\s*00/.test(r)){try{localStorage.setItem('g9.obd.name',obdDev.name||'OBD')}catch(e){}obdQ=1;obdStart();obdLog('→ Adapter ist jetzt als Datenquelle aktiv (Ladestand, Leistung, Akkutemperatur live).')}
  }catch(e){obdLog(`✗ ${e.name}: ${e.message}`);
-  if(e.name==='NotSupportedError'||/GATT/.test(e.message))obdLog('   (Bluetooth-Fehler im Adapter – bitte noch einmal „Adapter suchen“. Hilft das nicht: Adapter 10 s abziehen und wieder einstecken.)');
+  if(e.name==='NotSupportedError'||/GATT/.test(e.message))obdLog('   (Das Bluetooth des Autos verweigert das Einschalten der Antworten. Abhilfe: im Auto Bluetooth aus- und wieder einschalten oder das Auto ganz schlafen lassen – Adapter abziehen allein hilft dabei nicht.)');
   if(e.name==='NotFoundError')obdLog('   (Auswahl abgebrochen oder kein Gerät gefunden – Adapter steckt, Auto an, nicht mit anderem Gerät verbunden?)');
   if(e.name==='SecurityError'||e.name==='NotAllowedError')obdLog('   (Der Browser bzw. das Fahrzeugsystem erlaubt Bluetooth für Webseiten nicht.)')}
  finally{b.disabled=false}};

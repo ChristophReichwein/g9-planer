@@ -217,7 +217,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.15</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.15.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -760,8 +760,10 @@ const avShort=v=>v&&v.total?`${v.free} von ${v.total} frei`:'Belegung unbekannt'
 // technische Namen („749_ÖLIS_…“, „DE_VGRD_…“) durch Betreiber und Straße ersetzen
 const chName=s=>{const n=s.name||'';if(n&&!/_|\d{4,}|^[A-Z]{2}\*/.test(n)&&n.length<=60)return sname(s);
  const st=(s.addr||'').split(',')[0],op=(s.prov==='Andere'?s.op:s.prov)||'Ladepark';return st?`${op}, ${st}`:op+(s.town?' '+s.town:'')};
+// Adresse unter dem Namen; steht die Straße schon im Namen, nur PLZ und Ort
+const chAddr=s=>{const a=s.addr||'';if(!a)return '';const st=a.split(',')[0].trim();return chName(s).includes(st)?a.split(',').slice(1).join(',').trim():a};
 const chX=s=>({t:chName(s)+(s.addr?', '+s.addr:''),c:s.c});
-function chRow(s,btn,from,extra){return `<div class="ch-row"><span class="dot" style="background:${pcol(s.prov)}"></span><div class="ch-t"><b>${esc(chName(s))}</b>
+function chRow(s,btn,from,extra){return `<div class="ch-row"><span class="dot" style="background:${pcol(s.prov)}"></span><div class="ch-t"><b>${esc(chName(s))}</b>${chAddr(s)?`<div style="font-size:.95em">${esc(chAddr(s))}</div>`:''}
  <div style="color:var(--mut);font-size:.9em">${n1(s.dist)} km ${from} · ${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'? kW'}${extra||''}</div>
  <div style="color:${avCol(s.av)};font-weight:700">● ${avShort(s.av)}</div></div>${btn}</div>`}
 /* Belegung einer Station: MobiData zuerst (mit „seit wann“), sonst TomTom */
@@ -2032,7 +2034,7 @@ function chpTake(s){$('#dv-chp').hidden=true;if(!D)return;const x=chX(s),ch=+$('
  if(D.free){dvFreeTo(x);return}
  driveReplan(chpT==='dest'?{via:x,ch,last:true}:{via:x,ch})}
 function dvChAsk(s){if(!D||D.ask)return;const x=chX(s);
- dvAsk({kind:'route',lbl:'Schnelllader',title:chName(s),html:`${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'? kW'} · ${n1(s.dist)} km Luftlinie${s.addr?'<br><span class="dv-sub">'+esc(s.addr)+'</span>':''}<br><b style="color:${avCol(s.av)}">● ${avShort(s.av)}</b>`,
+ dvAsk({kind:'route',lbl:'Schnelllader',title:chName(s),html:`${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'? kW'} · ${n1(s.dist)} km Luftlinie${chAddr(s)?'<br><span class="dv-sub">'+esc(chAddr(s))+'</span>':''}<br><b style="color:${avCol(s.av)}">● ${avShort(s.av)}</b>`,
   yes:D.free?'Hierhin navigieren':'Als nächster Stopp (laden)',no:'Abbrechen',dflt:'nichts ändern.',secs:30,onYes:()=>D&&D.free?dvFreeTo(x):driveReplan({via:x,ch:80}),onNo:()=>{}})}
 // Freie Fahrt: Schnelllader mit Belegung auf der Karte (Anbieter wie in der Planung eingestellt)
 async function dvFreeCh(force){if(!D||!D.free||!D.fix||D.chBusy)return;const p=[D.fix.lon,D.fix.lat];
@@ -2068,7 +2070,7 @@ function dvDrawFree(){
  {const L0=D.chL||[];
   if(a&&L0.length){const low=Math.max((plan.res??10)+10,25);
    if(a.soc<=low){const s=L0.find(s=>s.av&&s.av.free>0)||L0[0],i=L0.indexOf(s);
-    h+=`<div class="dv-box" style="margin-top:10px;border-color:#ffc233"><div class="dv-lbl" style="color:#ffc233">Akku niedrig – nächster ${s.av&&s.av.free?'freier ':''}Schnelllader</div><div class="dv-line"><b>${esc(chName(s))}</b></div><div class="dv-sub">${n1(s.dist)} km Luftlinie · ${s.kw?Math.round(s.kw)+' kW · ':''}<span style="color:${avCol(s.av)}">${avShort(s.av)}</span></div><button class="btn" type="button" data-chgo="${i}" style="margin-top:8px">Hinfahren</button></div>`;
+    h+=`<div class="dv-box" style="margin-top:10px;border-color:#ffc233"><div class="dv-lbl" style="color:#ffc233">Akku niedrig – nächster ${s.av&&s.av.free?'freier ':''}Schnelllader</div><div class="dv-line"><b>${esc(chName(s))}</b></div>${chAddr(s)?`<div class="dv-sub">${esc(chAddr(s))}</div>`:''}<div class="dv-sub">${n1(s.dist)} km Luftlinie · ${s.kw?Math.round(s.kw)+' kW · ':''}<span style="color:${avCol(s.av)}">${avShort(s.av)}</span></div><button class="btn" type="button" data-chgo="${i}" style="margin-top:8px">Hinfahren</button></div>`;
     dvOnce('lowch'+Math.floor(a.soc/5),`Akku ${Math.round(a.soc)} Prozent. Nächster ${s.av&&s.av.free?'freier ':''}Schnelllader: ${chName(s)}, etwa ${Math.max(1,Math.round(s.dist))} Kilometer Luftlinie.`)}
    h+=`<div class="dv-sub" style="margin-top:10px">⚡ ${L0.length} Schnelllader im Umkreis von 25 km auf der Karte – grün frei, gelb knapp, rot belegt. Antippen für Details.</div>`}
   else if(D.chErr)h+=`<div class="dv-sub" style="margin-top:10px">Ladesäulen nicht abrufbar: ${esc(D.chErr)}</div>`}
@@ -2272,6 +2274,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.15.1','Schnelllader-Listen zeigen die Adresse unter dem Namen'],
  ['2.15','Statistik für heute, gestern, Woche, Monat und Jahr (km, kWh, Kosten, Ø Verbrauch)','Ladevorgänge werden über ABRP erfasst – mit kWh, Ø Leistung und Kosten nach deinem Tarif','Lademonitor mit Restzeit bis 80 % bzw. 100 %','„Dienste prüfen“ und Abfragezähler je Dienst (Einstellungen)','Hinweis, wenn eine neue Version bereitliegt, und diese Liste'],
  ['2.14','Schnelllader am Ziel (EnBW/Electra, 20 km) mit „＋ Stopp“','„⚡ Laden“ in der Navigation: Schnelllader im Umkreis von 25 km mit Belegung','Kartenansicht ohne Ziel zeigt Schnelllader mit Belegung und warnt bei niedrigem Akku','Routenart Schnellste/Kürzeste/Sparsamste und „Mautstraßen meiden“'],
  ['2.13','Tipp auf die Verkehrs-Kachel prüft sofort die Verkehrslage','Nächstes Zwischenziel mit Ankunftszeit','Navigation läuft nach einem Neustart der App weiter (20 min)','Kartenpunkt antippen → als Ziel oder Zwischenziel','Akkutemperatur in Ampelfarben'],

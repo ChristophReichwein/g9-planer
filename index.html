@@ -221,7 +221,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.18.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.18.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1569,14 +1569,14 @@ const OBD_XP=[['221109','Ladestand (SoC)',b=>(b[4]*256+b[5])/10,'%',1],['22011A'
  ['221101','Spannung',b=>(b[4]*256+b[5])/10,'V',1],['221103','Strom',b=>(b[4]*256+b[5])*0.5-1600,'A',1],
  ['221107','Akkutemperatur max.',b=>b[4]-40,'°C',0],['221108','Akkutemperatur min.',b=>b[4]-40,'°C',0],
  ['221105','Zellspannung max.',b=>(b[4]*256+b[5])/1000,'V',3],['221106','Zellspannung min.',b=>(b[4]*256+b[5])/1000,'V',3],
- ['220101','Kilometerstand',b=>b[5]*256+b[6],'km',0]];
+ ['220101','Kilometerstand',b=>b[4]*65536+b[5]*256+b[6],'km',0]];
 function obdBytes(ans){const m=ans.replace(/\s+/g,'').toUpperCase().match(/784((?:[0-9A-F]{2})+)/);if(!m)return null;
  const h=m[1];const b=[];for(let i=0;i+1<h.length;i+=2)b.push(parseInt(h.slice(i,i+2),16));return b}
 async function obdXpRead(){if(!obdCmd||obdBusy)return;obdBusy=true;
  try{if(!obdInit){obdLog('5) XPENG: Batteriesteuergerät einstellen …');for(const c of ['ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500);obdInit=true}
   const rows=[];let V=null,A=null;
   for(const [pid,name,f,u,dg] of OBD_XP){const ans=await obdCmd(pid,3000,obdQ>0),b=obdBytes(ans);let val=null,note='';
-   if(b&&b[1]===0x62&&b.length>4){val=f(b);if(pid==='221101')V=val;if(pid==='221103')A=val}else if(b&&b[1]===0x7F)note='abgelehnt';else note=ans?'keine passende Antwort':'keine Antwort';
+   if(b&&b[1]===0x62&&b.length>4){val=f(b);if(pid==='221101')V=val;if(pid==='221103')A=val}else if(b&&b[1]===0x7F)note='vom Auto nicht freigegeben';else note=ans?'keine passende Antwort':'keine Antwort';
    rows.push(`<tr><td>${name}</td><td class="n"><b>${val!=null&&isFinite(val)?val.toLocaleString('de-DE',{minimumFractionDigits:dg,maximumFractionDigits:dg})+' '+u:'–'}</b></td><td class="sub">${esc(note||ans.slice(0,40))}</td></tr>`)}
   obdQ++;if(obdQ===1)obdLog('   (weitere Abfragen nur in der Tabelle)');
   if(V!=null&&A!=null)rows.splice(4,0,`<tr><td>Leistung (V × A)</td><td class="n"><b>${(V*A/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})} kW</b></td><td class="sub">Vorzeichen: bitte beim Fahren/Laden prüfen</td></tr>`);

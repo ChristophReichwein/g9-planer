@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.25</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.25.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2432,7 +2432,7 @@ function dvDrawFree(){
  $('#dv-man').innerHTML=`<div class="mrow"><div class="mi" style="font-size:34px;line-height:48px;text-align:center">🗺</div><div><div class="mtxt" style="font-size:20px;font-weight:700">${esc(D.street||'Freie Fahrt')}</div><div class="msub">${esc(D.town||'ohne Ziel – „＋ Ziel“ startet die Navigation')}</div></div></div>`;
  const a=D.abrp,rng=dvFreeRange(),cons=dvCons();
  let h=`<div class="dv-lbl">Freie Fahrt · Akku</div><div class="dv-big">${a?Math.round(a.soc)+' %':'–'}</div>
-  <div class="dv-line">${rng!=null?`Reichweite ca. <b>${n0(rng)} km</b> bis ${plan.res??10} %`:abrp.tok?'Ladestand wird geholt …':'Ohne ABRP kein Ladestand'}</div>
+  <div class="dv-line">${rng!=null?`Reichweite ca. <b>${n0(rng)} km</b> bis ${plan.res??10} % · <b>${n0(a.soc/100*car.cap/dvCons()*100)} km</b> bis 0 %`:abrp.tok?'Ladestand wird geholt …':'Ohne ABRP kein Ladestand'}</div>
   <div class="dv-sub">${a?(a.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(a.ts)))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km (${dvConsSrc().t})</div>${dvKW()}${dvBt()}`;
  if(chg)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(chMonLine())}</div>`;
  {const ln=atLine();if(ln)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(ln)}</div>`;
@@ -2646,6 +2646,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.25.1','Freie Fahrt: Reichweite zusätzlich bis 0 %'],
  ['2.25','Reichweite ohne Ziel rechnet mit deinem gemessenen Ø der letzten 50 km (vorher Ø 10 km gemischt)','Navigation: Ankunfts-Ladestand wird live an deinen tatsächlichen Verbrauch angepasst (OBD gegen Planung)'],
  ['2.24.1','Navigation: Karte etwas schmaler, rechte Spalte breiter und kompakter – passt ohne Scrollen auf den Bildschirm im Auto'],
  ['2.24','Karte zoomt in der Navigation nicht mehr von selbst – Zoom mit + / − bleibt, wie du ihn einstellst (automatisches Zoomen in Einstellungen → Darstellung wieder einschaltbar)'],

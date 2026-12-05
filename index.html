@@ -206,6 +206,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #tripd{position:fixed;inset:0;z-index:6500;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 10px 20px}
 #tripd[hidden]{display:none}#tripd .card{width:min(980px,100%);margin:0}#td-map{height:min(46vh,380px);border-radius:12px;margin:10px 0;border:1px solid var(--line)}
 .td-hd{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.td-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.td-leg i{display:inline-block;width:18px;height:5px;border-radius:3px;margin-right:5px;vertical-align:middle}
+#dv-obd.on{border-color:var(--acc);color:var(--acc)}
 #trips tr[data-trip]{cursor:pointer}#trips tr[data-trip]:hover td{background:rgba(127,127,127,.08)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile .k{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.tile .v{font:700 24px Barlow,sans-serif;margin-top:2px}.tile .s{font-size:13px;color:var(--mut)}
 .svc td{vertical-align:top}.svc .ok{color:#1a9c55;font-weight:700}.svc .bad{color:var(--warn);font-weight:700}
@@ -221,7 +222,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.18.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -386,9 +387,11 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="scroll"><table id="cnt"></table></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
-  <h2>OBD-Adapter: Bluetooth-Test</h2>
+  <h2>OBD-Adapter (Bluetooth)</h2>
   <p class="note" style="margin-top:0">Prüft, ob dieser Browser einen OBD-Adapter per Bluetooth (z.&nbsp;B. Vgate iCar Pro 2S) ansprechen kann. Adapter in die OBD-Buchse stecken, Auto an, dann „Adapter suchen“ und den Adapter in der Liste wählen (oft „IOS-Vlink“, „Android-Vlink“, „OBDII“ o.&nbsp;ä.). Nur ein Test – es werden keine Daten übernommen. Den Adapter vorher nicht mit dem Auto selbst oder einer App koppeln bzw. Car Scanner schließen.</p>
   <div class="note" id="obd-av"></div>
+  <label class="chk" style="margin-top:8px"><label><input type="checkbox" id="obd-use">Adapter als Datenquelle verwenden, wenn verbunden (Ladestand, Leistung, Akkutemperatur live statt alle 90 s über ABRP)</label></label>
+  <p class="note" style="margin:4px 0 0">Status: <span id="obd-st"></span></p>
   <div class="actions"><button class="btn" type="button" id="obd-go">🔌 Adapter suchen</button><button class="btn sec" type="button" id="obd-cp" hidden>Protokoll kopieren</button></div>
   <div id="obd-xpw" hidden style="margin-top:12px"><h3 style="margin:0 0 6px">XPENG-Akkuwerte (Test)</h3>
    <p class="note" style="margin-top:0">Liest Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt aus dem Batteriesteuergerät (Abfragen aus dem offenen WiCAN-Profil für XPENG). Bitte den Ladestand mit der Anzeige im Auto vergleichen.</p>
@@ -427,7 +430,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  <header><div class="dv-top"><span id="dv-clock"></span><span id="dv-gps"></span>
   <button class="btn sec" type="button" id="dv-simspd" hidden>Tempo ×20</button>
   <button class="btn sec" type="button" id="dv-mute">🔊 Ton an</button><button class="btn sec" type="button" id="dv-rep" aria-label="Ansage wiederholen"><span class="lg">Ansage wiederholen</span><span class="sm">🔁 Ansage</span></button>
-  <button class="btn sec" type="button" id="dv-addb">＋ Ziel</button><button class="btn sec" type="button" id="dv-chb" aria-label="Schnelllader in der Nähe"><span class="lg">⚡ Laden</span><span class="sm">⚡ Laden</span></button><button class="btn sec" type="button" id="dv-replan" aria-label="Neu planen"><span class="lg">Neu planen</span><span class="sm">↻ Neu</span></button><button class="btn" type="button" id="dv-end">Beenden</button></div></header>
+  <button class="btn sec" type="button" id="dv-obd" hidden title="OBD-Adapter verbinden">🔌 OBD</button><button class="btn sec" type="button" id="dv-addb">＋ Ziel</button><button class="btn sec" type="button" id="dv-chb" aria-label="Schnelllader in der Nähe"><span class="lg">⚡ Laden</span><span class="sm">⚡ Laden</span></button><button class="btn sec" type="button" id="dv-replan" aria-label="Neu planen"><span class="lg">Neu planen</span><span class="sm">↻ Neu</span></button><button class="btn" type="button" id="dv-end">Beenden</button></div></header>
  <div id="dv-warn" hidden></div>
  <div id="dv-add" hidden>
   <div class="dv-lbl" style="margin-bottom:6px">Neues Ziel oder Zwischenstopp</div>
@@ -1492,6 +1495,7 @@ async function abrpGet(){
  const ts=[r.timestamp,t.utc,t.timestamp,r.last_update].map(parseTs).find(Boolean)||null;
  const num=v=>v==null||v===''||isNaN(+v)?null:+v;
  const out={soc:+t.soc,lat:t.lat,lon:t.lon,charging:!!t.is_charging,chgRaw:t.is_charging==null?null:!!t.is_charging,ts,odo:num(t.odometer),temp:num(t.ext_temp),kwh:num(t.kwh_charged),soh:num(t.soh),bt:num(t.batt_temp),keys:Object.keys(t).filter(k=>t[k]!=null&&t[k]!=='')};
+ if(obdFresh()){const o=obdNow,ch=obdChg();out.soc=o.soc;out.ts=new Date(o.t);if(o.odo)out.odo=o.odo;if(o.tmax!=null)out.bt=o.tmax;if(ch!=null){out.charging=ch;out.chgRaw=ch}out.src='OBD'}
  setTimeout(()=>{tripFeed(out);chFeed(out)},0);return out}
 /* Automatische Fahrtenerfassung: jede ABRP-Abfrage ist ein Messpunkt. Eine Fahrt endet bei Laden oder >20 min ohne neue Daten. */
 const autoOn=()=>localStorage.getItem('g9.autotrip')!=='0';
@@ -1564,6 +1568,62 @@ async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!
 /* OBD-Bluetooth-Test (Web Bluetooth, ELM327) */
 const OBD_SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,0xae00,0xbeef,0xfee7,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','6e400001-b5a3-f393-e0a9-e50e24dcca9e','0000ffe0-0000-1000-8000-00805f9b34fb'];
 let obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=null;
+// ELM327-Befehle über Bluetooth: einer nach dem anderen (Warteschlange), Antwort endet mit „>“
+async function obdMakeCmd(wr,nt){let buf='',wait=null,chain=Promise.resolve();const dec=new TextDecoder();
+ nt.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);if(buf.includes('>')&&wait){const w=wait;wait=null;w()}});
+ await nt.startNotifications();
+ const one=async(c,ms,q)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
+  const data=new TextEncoder().encode(c+'\r');if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(data);else await wr.writeValue(data);
+  await done;const ans=buf.replace(/[\r\n]+/g,' ').replace('>','').trim();if(!q)obdLog(`   ${c.padEnd(6)} → ${ans||'(keine Antwort)'}`);return ans};
+ return (c,ms=4000,q=false)=>{const r=chain.then(()=>one(c,ms,q));chain=r.catch(()=>{});return r}}
+/* OBD als Datenquelle: Ladestand, Leistung, Akkutemperatur live (alle 2 s) */
+const obdUse=()=>localStorage.getItem('g9.obd.use')!=='0';
+let obdNow=null,obdPollTm=null,obdN=0,obdAs=[],obdLF=null;
+let obdSign=+(localStorage.getItem('g9.obd.sign')||0); // 1: Entladen = positiver Strom, -1: umgekehrt, 0: noch unbekannt
+const obdFresh=()=>obdUse()&&obdCmd&&obdNow&&Date.now()-obdNow.t<15000;
+const obdKW=()=>obdNow&&obdNow.V!=null&&obdNow.A!=null?obdNow.V*obdNow.A/1000*(obdSign||1):null; // + = Verbrauch, − = Laden
+function obdChg(){if(!obdSign||!obdFresh())return null;const k=obdKW();return k!=null&&k<-1.5}
+async function obdXpInit(){for(const c of ['ATE0','ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500,obdQ>0);obdInit=true}
+async function obdVal(pid,f){const b=obdBytes(await obdCmd(pid,2500,true));return b&&b[1]===0x62&&b.length>4?f(b):null}
+async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
+ try{if(!obdInit)await obdXpInit();const W=x=>(x[4]*256+x[5]);
+  const soc=await obdVal('221109',b=>W(b)/10),V=await obdVal('221101',b=>W(b)/10),A=await obdVal('221103',b=>W(b)*0.5-1600),
+   tx=await obdVal('221107',b=>b[4]-40),tn=await obdVal('221108',b=>b[4]-40);
+  let odo=obdNow?.odo??null;if(obdN%30===0){const o=await obdVal('220101',b=>b[4]*65536+b[5]*256+b[6]);if(o)odo=o}
+  obdN++;if(soc==null||soc<=0||soc>100)return;
+  obdNow={soc,V,A,tmax:tx,tmin:tn,odo,t:Date.now()};
+  // Richtung des Stroms lernen: bei Fahrt über 25 km/h wird der Akku entladen
+  const df=D&&!D.sim&&D.fix&&Date.now()-D.fix.t<10000?D.fix:(gFix&&Date.now()-gFix.t<10000?gFix:null);let v=df?.v??null;
+  if(df){const l=obdLF;if(v==null&&l&&df.t>l.t)v=hav([l.lon,l.lat],[df.lon,df.lat])/((df.t-l.t)/1000)*3.6;if(!l||df.t>l.t)obdLF={lat:df.lat,lon:df.lon,t:df.t}}v=v??0;
+  if(!obdSign&&A!=null&&v>25&&Math.abs(A)>5){obdAs.push(A);if(obdAs.length>=10){const m=median(obdAs);obdSign=m>0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
+  if(!obdUse())return;
+  if(D&&!D.sim){const ch=obdChg();D.abrp={...(D.abrp||{}),soc,ts:new Date(obdNow.t),t:obdNow.t,km:D.km,charging:ch??D.abrp?.charging??false,bt:tx??D.abrp?.bt,src:'obd'};dvDraw()}
+  if(obdN%10===1)obdFeed();obdUI()}
+ catch(e){}finally{obdBusy=false}}
+// alle ~20 s wie eine ABRP-Abfrage in Fahrterfassung und Ladeerkennung einspeisen
+function obdFeed(){if(!obdFresh())return;const o=obdNow,a=lastAbrp,ch=obdChg();
+ const d={soc:o.soc,odo:o.odo,bt:o.tmax,ts:new Date(o.t),charging:ch??(a&&a.ts&&Date.now()-a.ts<10*60e3?a.charging:false),chgRaw:ch,
+  lat:gFix?.lat??a?.lat,lon:gFix?.lon??a?.lon,temp:a?.temp??null,soh:a?.soh??null,kwh:null,keys:['OBD'],src:'OBD'};
+ tripFeed(d);chFeed(d)}
+function obdStart(){clearInterval(obdPollTm);obdN=0;obdPollTm=setInterval(obdPoll,2000);obdPoll();obdUI()}
+function obdStop(){clearInterval(obdPollTm);obdPollTm=null;obdCmd=null;obdInit=false;obdNow=null;obdUI()}
+// Verbindung ohne Test-Protokoll (Navi-Knopf, automatisches Wiederverbinden)
+async function obdConnect(dev){const srv=await dev.gatt.connect();const svcs=await srv.getPrimaryServices();let wr=null,nt=null;
+ for(const sv of svcs){let w=null,n=null;for(const c of await sv.getCharacteristics().catch(()=>[])){if(!n&&(c.properties.notify||c.properties.indicate))n=c;if(!w&&(c.properties.write||c.properties.writeWithoutResponse))w=c}
+  if(w&&n){wr=w;nt=n;break}}
+ if(!wr||!nt)throw new Error('kein Datenkanal am Adapter');
+ obdDev=dev;obdQ=1;obdInit=false;const cmd=await obdMakeCmd(wr,nt);obdCmd=cmd;await cmd('ATZ',5000,true);
+ dev.addEventListener?.('gattserverdisconnected',()=>{obdStop();if(D)dvToast('OBD-Adapter getrennt – Werte wieder von ABRP.')});
+ try{localStorage.setItem('g9.obd.name',dev.name||'OBD')}catch(e){}obdStart()}
+async function obdAuto(){if(!obdUse()||obdCmd||!navigator.bluetooth?.getDevices||!localStorage.getItem('g9.obd.name'))return;
+ try{const ds=await navigator.bluetooth.getDevices();const d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))||ds[0];if(d)await obdConnect(d)}catch(e){}}
+async function obdBtn(){if(obdCmd){const k=obdKW();dvToast(`OBD verbunden: ${obdNow?n1(obdNow.soc)+' %':'…'}${k!=null?' · '+n1(k)+' kW':''}`);return}
+ try{dvToast('Verbinde OBD-Adapter …');let d=null;if(navigator.bluetooth.getDevices){const ds=await navigator.bluetooth.getDevices();d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))}
+  if(!d)d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:OBD_SVC});await obdConnect(d);dvToast('OBD-Adapter verbunden – Ladestand jetzt live.')}
+ catch(e){dvToast('OBD-Adapter: '+(e.name==='NotFoundError'?'keine Auswahl':e.message))}}
+function obdUI(){const b=$('#dv-obd');if(b){b.hidden=!('bluetooth' in navigator)||!obdUse()||!localStorage.getItem('g9.obd.name');b.classList.toggle('on',!!obdCmd)}
+ const st=$('#obd-st');if(st)st.innerHTML=obdCmd?`<b style="color:var(--acc)">● verbunden</b>${obdNow?` · ${n1(obdNow.soc)} %${obdKW()!=null?' · '+n1(obdKW())+' kW':''}${obdNow.tmax!=null?' · Akku '+obdNow.tmax+' °C':''}`:''}${obdSign?'':' · Stromrichtung wird bei der nächsten Fahrt gelernt'}`:
+  (localStorage.getItem('g9.obd.name')?`nicht verbunden (zuletzt „${esc(localStorage.getItem('g9.obd.name'))}“) – in der Navigation „🔌 OBD“ tippen`:'noch kein Adapter verbunden – unten „Adapter suchen“')}
 // XPENG Batteriesteuergerät (Anfrage 0x704, Antwort 0x784), Bytes wie im WiCAN-Profil: B0 = Längenbyte, B1 = 0x62, B2/B3 = Kennung, ab B4 Daten
 const OBD_XP=[['221109','Ladestand (SoC)',b=>(b[4]*256+b[5])/10,'%',1],['22011A','Akkuzustand (SoH)',b=>(b[4]*256+b[5])/10,'%',1],
  ['221101','Spannung',b=>(b[4]*256+b[5])/10,'V',1],['221103','Strom',b=>(b[4]*256+b[5])*0.5-1600,'A',1],
@@ -1572,16 +1632,16 @@ const OBD_XP=[['221109','Ladestand (SoC)',b=>(b[4]*256+b[5])/10,'%',1],['22011A'
  ['220101','Kilometerstand',b=>b[4]*65536+b[5]*256+b[6],'km',0]];
 function obdBytes(ans){const m=ans.replace(/\s+/g,'').toUpperCase().match(/784((?:[0-9A-F]{2})+)/);if(!m)return null;
  const h=m[1];const b=[];for(let i=0;i+1<h.length;i+=2)b.push(parseInt(h.slice(i,i+2),16));return b}
-async function obdXpRead(){if(!obdCmd||obdBusy)return;obdBusy=true;
- try{if(!obdInit){obdLog('5) XPENG: Batteriesteuergerät einstellen …');for(const c of ['ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500);obdInit=true}
+let obdRd=false;async function obdXpRead(){if(!obdCmd||obdRd)return;obdRd=true;
+ try{if(!obdInit){obdLog('5) XPENG: Batteriesteuergerät einstellen …');await obdXpInit()}
   const rows=[];let V=null,A=null;
   for(const [pid,name,f,u,dg] of OBD_XP){const ans=await obdCmd(pid,3000,obdQ>0),b=obdBytes(ans);let val=null,note='';
    if(b&&b[1]===0x62&&b.length>4){val=f(b);if(pid==='221101')V=val;if(pid==='221103')A=val}else if(b&&b[1]===0x7F)note='vom Auto nicht freigegeben';else note=ans?'keine passende Antwort':'keine Antwort';
    rows.push(`<tr><td>${name}</td><td class="n"><b>${val!=null&&isFinite(val)?val.toLocaleString('de-DE',{minimumFractionDigits:dg,maximumFractionDigits:dg})+' '+u:'–'}</b></td><td class="sub">${esc(note||ans.slice(0,40))}</td></tr>`)}
   obdQ++;if(obdQ===1)obdLog('   (weitere Abfragen nur in der Tabelle)');
-  if(V!=null&&A!=null)rows.splice(4,0,`<tr><td>Leistung (V × A)</td><td class="n"><b>${(V*A/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})} kW</b></td><td class="sub">Vorzeichen: bitte beim Fahren/Laden prüfen</td></tr>`);
+  if(V!=null&&A!=null)rows.splice(4,0,`<tr><td>Leistung</td><td class="n"><b>${(V*A/1000*(obdSign||1)).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})} kW</b></td><td class="sub">${obdSign?'+ = Verbrauch, − = Laden':'Richtung wird bei der nächsten Fahrt gelernt'}</td></tr>`);
   $('#obd-xpt').innerHTML=`<tr><th>Wert</th><th class="n">gelesen</th><th>Rohantwort</th></tr>`+rows.join('')+`<tr><td colspan="3" class="sub">Stand ${new Date().toLocaleTimeString('de-DE')}</td></tr>`}
- catch(e){obdLog('✗ '+e.name+': '+e.message)}finally{obdBusy=false}}
+ catch(e){obdLog('✗ '+e.name+': '+e.message)}finally{obdRd=false}}
 function obdLog(t){const el=$('#obd-log');el.hidden=false;el.textContent+=t+'\n';el.scrollTop=el.scrollHeight;$('#obd-cp').hidden=false}
 async function obdAvail(){const el=$('#obd-av');if(!el)return;
  if(!('bluetooth' in navigator)){el.innerHTML='<b style="color:#e5534b">✗ Dieser Browser hat kein Web Bluetooth</b> – ein OBD-Adapter lässt sich hier nicht direkt ansprechen.'+(/iPhone|iPad/.test(navigator.userAgent)?' (Auf iPhone/iPad gibt es Web Bluetooth grundsätzlich nicht.)':'');$('#obd-go').disabled=true;return false}
@@ -1605,23 +1665,21 @@ $('#obd-go').onclick=async()=>{$('#obd-log').textContent='';const b=$('#obd-go')
   if(!svcs.length){obdLog('   ✗ Kein bekannter Datendienst – bitte Protokoll schicken, dann ergänze ich die Kennung.');return}
   if(!wr||!nt){obdLog('   ✗ Kein Schreib-/Lesekanal gefunden.');return}
   obdLog(`4) Sende ELM327-Befehle über ${obdUUID(wr.uuid)} → Antwort über ${obdUUID(nt.uuid)}`);
-  let buf='',wait=null;const dec=new TextDecoder();
-  nt.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);if(buf.includes('>')&&wait){const w=wait;wait=null;w()}});
-  await nt.startNotifications();
-  const cmd=async(c,ms=4000,q=false)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
-   const data=new TextEncoder().encode(c+'\r');if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(data);else await wr.writeValue(data);
-   await done;const ans=buf.replace(/[\r\n]+/g,' ').replace('>','').trim();if(!q)obdLog(`   ${c.padEnd(6)} → ${ans||'(keine Antwort)'}`);return ans};
+  const cmd=await obdMakeCmd(wr,nt);
   await cmd('ATZ',5000);await cmd('ATE0');await cmd('ATI');await cmd('AT@1');await cmd('ATRV');await cmd('ATSP0');
-  obdCmd=cmd;obdDev.addEventListener?.('gattserverdisconnected',()=>{obdCmd=null;obdInit=false;obdLog('Verbindung zum Adapter getrennt.')});
+  obdCmd=cmd;obdDev.addEventListener?.('gattserverdisconnected',()=>{obdStop();obdLog('Verbindung zum Adapter getrennt.')});
   const r=await cmd('0100',8000);
   if(/41\s*00/.test(r)){obdLog('✓ Das Auto antwortet über OBD – der Adapter funktioniert in diesem Browser. Weiter mit „🔋 Akkuwerte lesen“.');$('#obd-xpw').hidden=false}
   else if(/SEARCHING|UNABLE|NO DATA|ERROR|STOPPED|CAN ERROR/i.test(r))obdLog('● Adapter antwortet, aber das Auto (noch) nicht – Zündung/Auto an? Trotzdem gutes Zeichen: die Verbindung Browser ↔ Adapter klappt.');
   else obdLog('● Verbindung zum Adapter steht – Antwort des Autos unklar. Bitte Protokoll schicken.');
   $('#obd-xpw').hidden=false;
+  if(/41\s*00/.test(r)){try{localStorage.setItem('g9.obd.name',obdDev.name||'OBD')}catch(e){}obdQ=1;obdStart();obdLog('→ Adapter ist jetzt als Datenquelle aktiv (Ladestand, Leistung, Akkutemperatur live).')}
  }catch(e){obdLog(`✗ ${e.name}: ${e.message}`);
   if(e.name==='NotFoundError')obdLog('   (Auswahl abgebrochen oder kein Gerät gefunden – Adapter steckt, Auto an, nicht mit anderem Gerät verbunden?)');
   if(e.name==='SecurityError'||e.name==='NotAllowedError')obdLog('   (Der Browser bzw. das Fahrzeugsystem erlaubt Bluetooth für Webseiten nicht.)')}
  finally{b.disabled=false}};
+$('#obd-use').checked=obdUse();$('#obd-use').onchange=e=>{localStorage.setItem('g9.obd.use',e.target.checked?'1':'0');obdUI()};
+obdUI();setTimeout(obdAuto,1500);
 $('#obd-xp').onclick=()=>{if(!obdCmd){obdLog('Bitte zuerst „Adapter suchen“.');return}obdXpRead()};
 $('#obd-live').onchange=e=>{clearInterval(obdTm);obdTm=null;if(e.target.checked){obdXpRead();obdTm=setInterval(()=>{if(!obdCmd){clearInterval(obdTm);$('#obd-live').checked=false;return}obdXpRead()},3000)}};
 $('#obd-cp').onclick=async()=>{try{await navigator.clipboard.writeText($('#obd-log').textContent);$('#obd-cp').textContent='Kopiert ✓'}catch(e){$('#obd-cp').textContent='Kopieren nicht möglich – Screenshot?'}setTimeout(()=>$('#obd-cp').textContent='Protokoll kopieren',2500)};
@@ -1683,13 +1741,13 @@ function chKW(c){const P=c.pts||[];if(P.length<2)return null;let i=P.length-2;wh
  const a=P[i],b=P.at(-1),h=(b[0]-a[0])/3.6e6;if(h<=0||b[1]<=a[1])return null;return (b[1]-a[1])/100*car.cap/h}
 function chRemainH(soc,to,kw){if(soc>=to)return 0;const st=chg?.kwSt||car.peak;let h=chargeTime(soc/100*car.cap,to/100*car.cap,st);
  if(kw){const exp=Math.max(1,Math.min(st,kwAt(soc))*0.95);h/=Math.max(0.25,Math.min(1.3,kw/exp))}return h}
-function chMon(){if(!chg)return null;const kw=chKW(chg),age=Date.now()-chg.t1;
- const socNow=Math.min(100,chg.soc1+(kw&&age<40*60e3?kw*Math.min(age,20*60e3)/3.6e6/car.cap*100:0));
+function chMon(){if(!chg)return null;const ok=obdFresh()&&obdChg(),kw=ok?-obdKW():chKW(chg),age=ok?0:Date.now()-chg.t1;
+ const socNow=ok?obdNow.soc:Math.min(100,chg.soc1+(kw&&age<40*60e3?kw*Math.min(age,20*60e3)/3.6e6/car.cap*100:0));
  const tgt=D&&D.at&&D.at.to>socNow?Math.round(D.at.to):socNow<80?80:100;
  return{socNow,kw,tgt,h:chRemainH(socNow,tgt,kw),h100:tgt<100?chRemainH(socNow,100,kw):null,age,mins:(chg.t1-chg.t0)/60e3,kwh:Math.max(0,chg.soc1-chg.soc0)/100*car.cap}}
 function chMonHtml(sub='sub'){const m=chMon();if(!m)return '';
  return `<div class="tiles"><div class="tile"><div class="k">Ladestand</div><div class="v">${Math.round(m.socNow)} %</div><div class="s">gemeldet ${n1(chg.soc1)} % · ${fmtT(new Date(chg.t1))}</div></div>
-  <div class="tile"><div class="k">Leistung</div><div class="v">${m.kw?Math.round(m.kw)+' kW':'–'}</div><div class="s">${m.kw?'aus den letzten Werten':'noch zu wenig Werte'}${chg.kwSt?' · Säule '+Math.round(chg.kwSt)+' kW':''}</div></div>
+  <div class="tile"><div class="k">Leistung</div><div class="v">${m.kw?Math.round(m.kw)+' kW':'–'}</div><div class="s">${m.kw?(obdFresh()&&obdChg()?'live vom OBD-Adapter':'aus den letzten Werten'):'noch zu wenig Werte'}${chg.kwSt?' · Säule '+Math.round(chg.kwSt)+' kW':''}</div></div>
   <div class="tile"><div class="k">bis ${m.tgt} %</div><div class="v">${m.h>0?fmtH(m.h):'erreicht'}</div><div class="s">${m.h>0?'fertig ca. '+fmtT(new Date(Date.now()+m.h*3600e3)):''}${m.h100?' · 100 % in '+fmtH(m.h100):''}</div></div>
   <div class="tile"><div class="k">Bisher</div><div class="v">${n1(m.kwh)} kWh</div><div class="s">seit ${fmtT(new Date(chg.t0))}${chg.name?' · '+esc(chg.name):''}</div></div></div>`}
 function chMonLine(){const m=chMon();if(!m)return '';return `⚡ Lädt: jetzt ca. ${Math.round(m.socNow)} %${m.kw?' · '+Math.round(m.kw)+' kW':''} · bis ${m.tgt} % ${m.h>0?'noch ca. '+fmtH(m.h):'erreicht'}`}
@@ -2109,13 +2167,15 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  const jam=dvJam(),v=D.fix?.v,lim=D.lim;
  $('#dv-side').innerHTML=`<div class="dv-row"><div class="dv-box"><div class="dv-lbl">Tempo</div><div class="dv-mid" style="color:${lim&&v>lim+5?'var(--warn)':'inherit'}">${v!=null?Math.round(v):'–'} <small>km/h</small></div></div>
    ${lim?`<div class="dv-box dv-limbox"><div class="dv-lim">${lim}</div></div>`:''}
-   <div class="dv-box"><div class="dv-lbl">Akku</div><div class="dv-mid">${Math.round(soc.v)} %</div><div class="dv-sub">${soc.src==='auto'?'vom Auto, '+esc(ago(soc.age)):'nach Plan'}</div>${dvBt()}</div></div>
+   <div class="dv-box"><div class="dv-lbl">Akku</div><div class="dv-mid">${Math.round(soc.v)} %</div><div class="dv-sub">${soc.src==='auto'?(D.abrp?.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(soc.age))):'nach Plan'}</div>${dvKW()}${dvBt()}</div></div>
   ${dvZwBox()}<div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
   <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))} +${fmtH(jam.delay/3600)}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))} · ${n1(jam.len)} km lang</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':'Ohne TomTom-Schlüssel keine Verkehrsdaten'}</div>`}</div>`;
  $('#dv-warn').innerHTML=warn.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');$('#dv-warn').hidden=!warn.length;
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
 
 // Akkutemperatur vom Auto (ABRP), Ampelfarben: unter 15 °C rot, unter 20 °C gelb
+function dvKW(){if(!obdFresh())return '';const k=obdKW();if(k==null)return '';
+ return `<div class="dv-sub" style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${k<0?'lädt '+n1(-k):n1(k)} kW${obdSign?'':' (Richtung noch unbekannt)'}</div>`}
 function dvBt(){const b=D&&D.abrp&&D.abrp.bt;if(b==null||isNaN(b))return '';const c=b<15?'#ff5a45':b<20?'#ffc233':'#3ddc84';
  return `<div class="dv-sub" style="color:${c}">● ${Math.round(b)} °C${b<15?' kalt':b<20?' kühl':''}</div><div class="dv-sub" style="font-size:13px">Akkutemperatur</div>`}
 // nächstes Zwischenziel mit Ankunftszeit (Ladezeiten davor eingerechnet)
@@ -2245,7 +2305,7 @@ function dvDrawFree(){
  const a=D.abrp,rng=dvFreeRange(),cons=dvCons();
  let h=`<div class="dv-lbl">Freie Fahrt · Akku</div><div class="dv-big">${a?Math.round(a.soc)+' %':'–'}</div>
   <div class="dv-line">${rng!=null?`Reichweite ca. <b>${n0(rng)} km</b> bis ${plan.res??10} %`:abrp.tok?'Ladestand wird geholt …':'Ohne ABRP kein Ladestand'}</div>
-  <div class="dv-sub">${a?'vom Auto, '+esc(ago(a.ts))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km</div>${dvBt()}`;
+  <div class="dv-sub">${a?(a.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(a.ts)))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km</div>${dvKW()}${dvBt()}`;
  if(chg)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(chMonLine())}</div>`;
  {const ln=atLine();if(ln)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(ln)}</div>`;
  else if(abrp.tok&&autoOn())h+='<div class="dv-sub" style="margin-top:10px">Fahrt wird automatisch erfasst, sobald du losfährst (ab 5 km/h).</div>'}
@@ -2327,6 +2387,7 @@ async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvS
 $('#dv-end').onclick=()=>driveStop();
 $('#free').onclick=()=>driveFree();
 $('#dv-mute').onclick=()=>{if(!D)return;D.mute=!D.mute;localStorage.setItem(dvMuteKey,D.mute?'1':'0');if(D.mute)speechSynthesis.cancel();dvDraw()};
+$('#dv-obd').onclick=obdBtn;
 $('#dv-rep').onclick=()=>{if(!D)return;if(D.free){const m0=D.mute;D.mute=false;const r=dvFreeRange();dvSay(D.abrp?`Akku ${Math.round(D.abrp.soc)} Prozent, Reichweite etwa ${Math.round(r)} Kilometer.`:'Kein Ladestand vom Auto verfügbar.',1);D.mute=m0;return}const m=D.mute;D.mute=false;const n=D.next,x=D.N&&D.ii>=0?D.N.ins[D.ii]:null;
  dvSay((x&&D.m!=null&&!/WAYPOINT|ARRIVE|arrive/.test(x.man)?`In ${sayM(x.m-D.m)}: ${x.msg}. `:'')+(D.at?`Am Ladestopp. Laden auf ${Math.round(D.at.to)} Prozent.`:n&&D.nx?`Nächster Ladestopp ${short(n)} in ${sayKm(D.nx.dk)}, Ankunft etwa ${fmtT(D.nx.eta)} mit ${Math.round(D.nx.arr)} Prozent.`:`Ziel in ${sayKm(Math.max(0.1,D.dest?.dkm??0))}, Ankunft mit etwa ${Math.round(D.dest?.soc??0)} Prozent.`),1);D.mute=m};
 $('#dv-replan').onclick=()=>driveReplan();
@@ -2456,6 +2517,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.19','OBD-Adapter als Datenquelle: Ist ein Bluetooth-OBD-Adapter verbunden (z. B. Vgate iCar Pro 2S), kommen Ladestand, Leistung und Akkutemperatur live alle 2 s statt alle 90 s über ABRP – für Navigation, freie Fahrt, Fahrterfassung und Lademonitor. In der Navigation verbindet „🔌 OBD“'],
  ['2.18.1','Bluetooth-Test: „🔋 Akkuwerte lesen“ holt Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt über den OBD-Adapter'],
  ['2.18','Einstellungen → „OBD-Adapter: Bluetooth-Test“: prüft, ob der Browser einen OBD-Adapter (z. B. Vgate iCar Pro 2S) per Bluetooth erreicht'],
  ['2.17','Fahrten in „Mein Verbrauch“ antippen: Details mit Karte der Strecke (nach Tempo eingefärbt), Start- und Zielort, Dauer, Ø und max. Tempo, Verbrauch, Temperatur und Kosten. Die Strecke wird ab jetzt bei GPS-Fahrten aufgezeichnet'],

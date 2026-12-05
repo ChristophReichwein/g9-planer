@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.21.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.22</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -380,6 +380,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="row3" id="carf"></div>
   <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönlichen Faktor aus „Mein Verbrauch“ verwenden</label></label>
   <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte (XPENG G9 Performance 2025) zurücksetzen</button></div>
+ </div>
+ <div class="card" style="max-width:760px;margin-top:16px">
+  <h2>Ladekurve aus eigenen Ladungen</h2>
+  <p class="note" style="margin-top:0">Ist der OBD-Adapter beim Laden verbunden, zeichnet die App die echte Ladeleistung je Prozent Ladestand auf (mit Akkutemperatur). Aus allen Schnellladungen lernt sie die höchste erreichte Leistung je Ladestand – damit rechnet der Planer Ladezeiten. Kalter Akku oder schwache Säule drücken die Kurve; Ausreißer einfach löschen.</p>
+  <label class="chk"><label><input type="checkbox" id="cc-use">Gemessene Ladekurve für die Planung verwenden</label></label>
+  <div id="cc-w" style="margin-top:8px"></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>Dienste prüfen</h2>
@@ -634,10 +640,50 @@ const activeFactor=()=>car.usefac?(personalFactor()||1):1;
 /* G9 MY26: bis 525 kW, 10–80 % in ca. 12 min (Herstellerangabe) – Kurve: voll bis 30 %, dann abfallend */
 const curve=s=>s<=30?1:s<=70?1-(s-30)/40*0.45:Math.max(0.12,0.55-(s-70)/30*0.4);
 // Ladeleistung des Autos bei Ladestand s (%): eigene Kurve aus der Fahrzeugliste (skaliert auf „Max. Ladeleistung“), sonst G9-Kurve
-function kwAt(s){const c=car.curve;if(!Array.isArray(c)||c.length<2)return car.peak*curve(s);
+function kwAtM(s){const c=car.curve;if(!Array.isArray(c)||c.length<2)return car.peak*curve(s);
  const mx=Math.max(...c.map(p=>p[1]))||1,k=car.peak/mx;if(s<=c[0][0])return c[0][1]*k;
  for(let i=1;i<c.length;i++)if(s<=c[i][0]){const a=c[i-1],b=c[i];return (a[1]+(b[1]-a[1])*(s-a[0])/Math.max(1e-6,b[0]-a[0]))*k}
  return Math.max(1,c.at(-1)[1]*k)}
+/* ---------- gemessene Ladekurve (OBD) ---------- */
+// je Ladung: pro 1 % Ladestand [SoC, höchste kW, Akkutemp. °C, Sekunden seit Beginn]; gelernt wird je 2 %-Schritt die höchste je gemessene Leistung (Säulen begrenzen oft)
+let ccur=JSON.parse(localStorage.getItem('g9.ccur')||'null'),ccCache=null;
+const ccList=()=>{try{return JSON.parse(localStorage.getItem('g9.ccurve')||'[]')}catch(e){return[]}};
+const ccUse=()=>localStorage.getItem('g9.ccurve.use')!=='0';
+function ccCurve(){if(ccCache!==null)return ccCache||null;const L=ccList().filter(x=>x.peak>=40);const b={};
+ for(const x of L)for(const [s,kw] of x.pts){const k=Math.round(s/2)*2;b[k]=Math.max(b[k]||0,kw)}
+ const c=Object.entries(b).map(([s,v])=>[+s,v]).sort((a,b)=>a[0]-b[0]);ccCache=c.length>=4?c:false;return ccCache||null}
+let ccOff=false;
+function kwAt(s){const M=!ccOff&&ccUse()&&ccCurve();if(!M)return kwAtM(s);
+ const lo=M[0],hi=M.at(-1);
+ // außerhalb des gemessenen Bereichs: Modellkurve, auf den Randwert der Messung angepasst
+ if(s<lo[0])return kwAtM(s)*Math.min(1.5,Math.max(0.3,lo[1]/Math.max(1,kwAtM(lo[0]))));
+ if(s>hi[0])return Math.max(1,kwAtM(s)*Math.min(1.5,Math.max(0.3,hi[1]/Math.max(1,kwAtM(hi[0])))));
+ for(let i=1;i<M.length;i++)if(s<=M[i][0]){const a=M[i-1],b=M[i];return a[1]+(b[1]-a[1])*(s-a[0])/Math.max(1e-6,b[0]-a[0])}
+ return lo[1]}
+function ccEnd(){if(!ccur)return;const p=Object.entries(ccur.p).map(([s,v])=>[+s,...v]).sort((a,b)=>a[0]-b[0]);
+ if(p.length>=5){const L=ccList();L.unshift({t0:ccur.t0,t1:ccur.t1,s0:p[0][0],s1:p.at(-1)[0],peak:Math.max(...p.map(x=>x[1])),pts:p});localStorage.setItem('g9.ccurve',JSON.stringify(L.slice(0,12)))}
+ ccur=null;localStorage['remo'+'veItem']('g9.ccur');ccCache=null;ccUI()}
+function ccRec(kw,soc,temp,chg){const now=Date.now();if(ccur&&now-ccur.t1>90e3)ccEnd();
+ if(!chg||kw==null||soc==null||-kw<=0)return;const P=Math.round(-kw*10)/10;
+ if(!ccur)ccur={t0:now,t1:now,n:0,p:{}};ccur.t1=now;const k=Math.floor(soc),o=ccur.p[k];
+ if(!o)ccur.p[k]=[P,temp??null,Math.round((now-ccur.t0)/1000)];else if(P>o[0])o[0]=P;
+ if(!o||++ccur.n%15===0)localStorage.setItem('g9.ccur',JSON.stringify(ccur))}
+if(ccur&&Date.now()-ccur.t1>10*60e3)setTimeout(ccEnd,0);
+function ccUI(){const w=$('#cc-w');if(!w)return;const L=ccList(),M=ccCurve();$('#cc-use').checked=ccUse();
+ const W=600,H=210,x=s=>30+s/100*(W-40),mx=Math.max(car.peak,...L.map(l=>l.peak),50),y=k=>H-22-k/mx*(H-36);
+ let g=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px;height:auto;display:block">`;
+ for(const v of [0,25,50,75,100])g+=`<line x1="${x(v)}" x2="${x(v)}" y1="8" y2="${H-22}" stroke="#8884" /><text x="${x(v)}" y="${H-6}" font-size="11" text-anchor="middle" fill="currentColor">${v} %</text>`;
+ for(const k of [0,mx/2,mx])g+=`<text x="26" y="${y(k)+4}" font-size="11" text-anchor="end" fill="currentColor">${Math.round(k)}</text>`;
+ let pm='';for(let s=0;s<=100;s+=2)pm+=(s?'L':'M')+x(s).toFixed(1)+' '+y(kwAtM(s)).toFixed(1);g+=`<path d="${pm}" fill="none" stroke="#93a0ab" stroke-width="2" stroke-dasharray="5 4"/>`;
+ L.slice(0,6).forEach((l,i)=>{let d='';l.pts.forEach((p,j)=>d+=(j?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1));g+=`<path d="${d}" fill="none" stroke="#2cc7c0" stroke-opacity="${i?0.35:0.9}" stroke-width="${i?1.5:2.5}"/>`});
+ if(ccur){let d='';Object.entries(ccur.p).sort((a,b)=>a[0]-b[0]).forEach(([s,v],j)=>d+=(j?'L':'M')+x(+s).toFixed(1)+' '+y(v[0]).toFixed(1));g+=`<path d="${d}" fill="none" stroke="#f4c542" stroke-width="2.5"/>`}
+ g+='</svg>';
+ const rows=L.map((l,i)=>{const act=(l.t1-l.t0)/3600e3;ccOff=true;const mod=chargeTime(l.s0/100*car.cap,l.s1/100*car.cap,l.peak*1.05);ccOff=false;
+   const tp=l.pts.map(p=>p[2]).filter(v=>v!=null);
+   return `<tr><td>${new Date(l.t0).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} ${fmtT(new Date(l.t0))}</td><td class="n">${l.s0}→${l.s1} %</td><td class="n">${Math.round(l.peak)} kW</td><td class="n">${tp.length?Math.min(...tp)+'–'+Math.max(...tp)+' °C':'–'}</td><td class="n">${fmtH(act)}</td><td class="n sub">${l.peak>=40?fmtH(mod):'(AC)'}</td><td><button class="btn sec" type="button" data-ccdel="${i}" title="Löschen">×</button></td></tr>`}).join('');
+ w.innerHTML=(L.length||ccur?g:'')+`<p class="note" style="margin:6px 0">${ccur?'<b style="color:#f4c542">● Ladung wird gerade aufgezeichnet</b> (gelb) · ':''}${L.length?'Türkis: gemessen (kräftig = letzte Ladung) · gestrichelt: bisherige Kurve des Planers. ':''}${M?`<b>Gelernte Kurve aktiv</b> – ${M[0][0]}–${M.at(-1)[0]} % aus ${L.filter(x=>x.peak>=40).length} Schnellladung(en).`:'Noch keine Schnellladung (über 40 kW) aufgezeichnet.'}</p>`+
+  (L.length?`<div class="scroll"><table><tr><th>Beginn</th><th class="n">Ladestand</th><th class="n">Spitze</th><th class="n">Akku</th><th class="n">gedauert</th><th class="n">Modell sagte</th><th></th></tr>${rows}</table></div>`:'');
+ w.querySelectorAll('[data-ccdel]').forEach(b=>b.onclick=()=>{if(!confirm('Diese Ladung aus der Ladekurve löschen?'))return;const L2=ccList();L2.splice(+b.dataset.ccdel,1);localStorage.setItem('g9.ccurve',JSON.stringify(L2));ccCache=null;ccUI()})}
 function chargeTime(fromKWh,toKWh,stKW){let h=0;const step=car.cap/200;
  for(let e=fromKWh;e<toKWh;e+=step){const p=Math.max(1,Math.min(stKW,kwAt(e/car.cap*100))*0.95);h+=Math.min(step,toKWh-e)/p}return h}
 
@@ -1434,6 +1480,7 @@ function renderCar(){
  CAR_F.forEach(([k])=>$('#c-'+k).onchange=e=>{const v=parseFloat(e.target.value);if(v>0){car[k]=v;save('g9.car',car);renderTrips()}});
  $('#usefac').checked=car.usefac;
 }
+$('#cc-use').onchange=e=>{localStorage.setItem('g9.ccurve.use',e.target.checked?'1':'0');ccUI()};ccUI();
 $('#usefac').onchange=e=>{car.usefac=e.target.checked;save('g9.car',car)};
 $('#car-reset').onclick=()=>{car={...CAR_DEF,usefac:car.usefac};save('g9.car',car);renderCar();renderTrips();$('#ev-st').textContent='Startwerte für den XPENG G9 Performance (2025) gesetzt.'};
 /* Fahrzeugliste: Open EV Data (Tijs Teulings, MIT) – wird einmal geladen und 30 Tage auf dem Gerät gemerkt */
@@ -1629,7 +1676,8 @@ async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
   if(!obdSign&&A!=null&&v>25&&Math.abs(A)>5){obdAs.push(A);if(obdAs.length>=10){const m=median(obdAs);obdSign=m>0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
   // … oder im Stand beim Laden: meldet ABRP „lädt“ und fließen mehr als 5 A, ist das die Laderichtung
   const la=lastAbrp;if(!obdSign&&A!=null&&v<3&&Math.abs(A)>5&&la&&la.charging&&la.ts&&Date.now()-la.ts<20*60e3){obdAc.push(A);if(obdAc.length>=5){const m=median(obdAc);obdSign=m<0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
-  {const k=A!=null&&V!=null?V*A/1000*(obdSign||1):null;obdChgN=obdSign&&k!=null&&k<-1.5&&v<3?obdChgN+1:0}
+  {const k=A!=null&&V!=null?V*A/1000*(obdSign||1):null;obdChgN=obdSign&&k!=null&&k<-1.5&&v<3?obdChgN+1:0;
+   ccRec(obdSign?k:null,soc,tx,obdChgN>=8);if(obdN%5===0&&ccur)ccUI()}
   if(!obdUse())return;
   if(D&&!D.sim){const ch=obdChg();D.abrp={...(D.abrp||{}),soc,ts:new Date(obdNow.t),t:obdNow.t,km:D.km,charging:ch??D.abrp?.charging??false,bt:tx??D.abrp?.bt,src:'obd'};dvDraw()}
   if(obdN%10===1)obdFeed();obdUI()}
@@ -1796,7 +1844,7 @@ function chMonHtml(sub='sub'){const m=chMon();if(!m)return '';
  return `<div class="tiles"><div class="tile"><div class="k">Ladestand</div><div class="v">${Math.round(m.socNow)} %</div><div class="s">gemeldet ${n1(chg.soc1)} % · ${fmtT(new Date(chg.t1))}</div></div>
   <div class="tile"><div class="k">Leistung</div><div class="v">${m.kw?Math.round(m.kw)+' kW':'–'}</div><div class="s">${m.kw?(obdFresh()&&obdChg()?'live vom OBD-Adapter':'aus den letzten Werten'):'noch zu wenig Werte'}${chg.kwSt?' · Säule '+Math.round(chg.kwSt)+' kW':''}</div></div>
   <div class="tile"><div class="k">bis ${m.tgt} %</div><div class="v">${m.h>0?fmtH(m.h):'erreicht'}</div><div class="s">${m.h>0?'fertig ca. '+fmtT(new Date(Date.now()+m.h*3600e3)):''}${m.h100?' · 100 % in '+fmtH(m.h100):''}</div></div>
-  <div class="tile"><div class="k">Bisher</div><div class="v">${n1(m.kwh)} kWh</div><div class="s">seit ${fmtT(new Date(chg.t0))}${chg.name?' · '+esc(chg.name):''}</div></div></div>`}
+  <div class="tile"><div class="k">Bisher</div><div class="v">${n1(m.kwh)} kWh</div><div class="s">seit ${fmtT(new Date(chg.t0))}${chg.name?' · '+esc(chg.name):''}</div></div></div>${ccur?`<p class="note" style="margin:6px 0 0">● Ladekurve wird aufgezeichnet (${Object.keys(ccur.p).length} Prozentpunkte${obdNow?.tmax!=null?' · Akku '+obdNow.tmax+' °C':''}) – Auswertung unter Einstellungen.</p>`:''}`}
 function chMonLine(){const m=chMon();if(!m)return '';return `⚡ Lädt: jetzt ca. ${Math.round(m.socNow)} %${m.kw?' · '+Math.round(m.kw)+' kW':''} · bis ${m.tgt} % ${m.h>0?'noch ca. '+fmtH(m.h):'erreicht'}`}
 async function chEnd(why){const c=chg;chg=null;chgSave();chUI();if(!c)return;const dsoc=c.soc1-c.soc0;if(dsoc<1)return;
  let kwhB=dsoc/100*car.cap;if(c.kwh0!=null&&c.kwh1!=null){const k=c.kwh1-c.kwh0;if(k>kwhB*0.6&&k<kwhB*1.4)kwhB=k}
@@ -2564,6 +2612,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.22','Ladekurve aus eigenen Ladungen: Mit OBD-Adapter zeichnet die App beim Laden die echte Leistung je Prozent auf und rechnet Ladezeiten danach (Einstellungen → Ladekurve)','Vergleich je Ladung: wie lange es gedauert hat und was der Planer vorhergesagt hatte'],
  ['2.21.2','Fahrtaufzeichnung: Rekuperation beim Bremsen wurde als Laden erkannt und hat die Fahrt neu begonnen – „lädt“ zählt jetzt nur noch im Stand','Navigation: TomTom-Fehler „vehicleHeading 360“ behoben'],
  ['2.21.1','Lademonitor: Restzeit an der Wallbox (AC) stimmt jetzt – gerechnet wird mit der gemessenen Ladeleistung statt mit der Schnellladekurve'],
  ['2.21','Oben neben der Versionsnummer steht „🔌 Adapter verbunden“, solange der OBD-Adapter verbunden ist'],

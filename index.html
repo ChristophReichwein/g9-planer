@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.21.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.21.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1611,7 +1611,9 @@ let obdNow=null,obdPollTm=null,obdN=0,obdAs=[],obdAc=[],obdLF=null;
 let obdSign=+(localStorage.getItem('g9.obd.sign')||0); // 1: Entladen = positiver Strom, -1: umgekehrt, 0: noch unbekannt
 const obdFresh=()=>obdUse()&&obdCmd&&obdNow&&Date.now()-obdNow.t<15000;
 const obdKW=()=>obdNow&&obdNow.V!=null&&obdNow.A!=null?obdNow.V*obdNow.A/1000*(obdSign||1):null; // + = Verbrauch, − = Laden
-function obdChg(){if(!obdSign||!obdFresh())return null;const k=obdKW();return k!=null&&k<-1.5}
+// „lädt“ nur im Stand und wenn der Strom mind. ~15 s in den Akku fließt – Rekuperation beim Bremsen zählt nicht
+let obdChgN=0;
+function obdChg(){if(!obdSign||!obdFresh())return null;return obdChgN>=8}
 async function obdXpInit(){for(const c of ['ATE0','ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500,obdQ>0);obdInit=true}
 async function obdVal(pid,f){const b=obdBytes(await obdCmd(pid,2500,true));return b&&b[1]===0x62&&b.length>4?f(b):null}
 async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
@@ -1627,6 +1629,7 @@ async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
   if(!obdSign&&A!=null&&v>25&&Math.abs(A)>5){obdAs.push(A);if(obdAs.length>=10){const m=median(obdAs);obdSign=m>0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
   // … oder im Stand beim Laden: meldet ABRP „lädt“ und fließen mehr als 5 A, ist das die Laderichtung
   const la=lastAbrp;if(!obdSign&&A!=null&&v<3&&Math.abs(A)>5&&la&&la.charging&&la.ts&&Date.now()-la.ts<20*60e3){obdAc.push(A);if(obdAc.length>=5){const m=median(obdAc);obdSign=m<0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
+  {const k=A!=null&&V!=null?V*A/1000*(obdSign||1):null;obdChgN=obdSign&&k!=null&&k<-1.5&&v<3?obdChgN+1:0}
   if(!obdUse())return;
   if(D&&!D.sim){const ch=obdChg();D.abrp={...(D.abrp||{}),soc,ts:new Date(obdNow.t),t:obdNow.t,km:D.km,charging:ch??D.abrp?.charging??false,bt:tx??D.abrp?.bt,src:'obd'};dvDraw()}
   if(obdN%10===1)obdFeed();obdUI()}
@@ -1947,7 +1950,7 @@ function ttNav(r){
  const lp=r.legs.map(l=>l.points.length),N=navBuild(co,lp,ins,lim,jams,'TomTom');N.mw=mw;N.lp=lp;return N}
 // sp = Stützpunkte der bisherigen Route: dann liefert TomTom [aktualisierte bisherige Route, bessere Alternative?]
 async function navTomTom(pts,hd,sp){
- const u=`https://api.tomtom.com/routing/1/calculateRoute/${pts.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(':')}/json?key=${encodeURIComponent(ttKey)}&traffic=true${rtOpt()}&travelMode=car&instructionsType=text&language=de-DE&sectionType=traffic&sectionType=speedLimit&sectionType=motorway${hd!=null?'&vehicleHeading='+Math.round((hd+360)%360):''}${sp?'&maxAlternatives=1&alternativeType=betterRoute':''}`;
+ const u=`https://api.tomtom.com/routing/1/calculateRoute/${pts.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(':')}/json?key=${encodeURIComponent(ttKey)}&traffic=true${rtOpt()}&travelMode=car&instructionsType=text&language=de-DE&sectionType=traffic&sectionType=speedLimit&sectionType=motorway${hd!=null?'&vehicleHeading='+(Math.round((hd%360+360)%360)%360):''}${sp?'&maxAlternatives=1&alternativeType=betterRoute':''}`;
  const opt=sp?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({supportingPoints:sp.map(c=>({latitude:+c[1].toFixed(6),longitude:+c[0].toFixed(6)}))})}:{};
  const j=await getJSON(u,opt,20000);if(!j.routes?.[0])throw new Error('TomTom fand keine Route');
  const out=j.routes.map(ttNav);return sp?out:out[0]}
@@ -2561,6 +2564,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.21.2','Fahrtaufzeichnung: Rekuperation beim Bremsen wurde als Laden erkannt und hat die Fahrt neu begonnen – „lädt“ zählt jetzt nur noch im Stand','Navigation: TomTom-Fehler „vehicleHeading 360“ behoben'],
  ['2.21.1','Lademonitor: Restzeit an der Wallbox (AC) stimmt jetzt – gerechnet wird mit der gemessenen Ladeleistung statt mit der Schnellladekurve'],
  ['2.21','Oben neben der Versionsnummer steht „🔌 Adapter verbunden“, solange der OBD-Adapter verbunden ist'],
  ['2.20.1','OBD: Schon beim Öffnen der Seite – der erste Tipp irgendwo öffnet die Auswahl mit deinem Adapter (oben erscheint ein Hinweis)'],

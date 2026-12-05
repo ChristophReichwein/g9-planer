@@ -217,7 +217,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.15.1</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.15.2</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -271,7 +271,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <select id="minfree"><option value="0">egal (Belegung nur anzeigen)</option><option value="1">1 Säule</option><option value="2">2 Säulen</option><option value="4">4 Säulen</option></select></div></div>
    </div>
   </div>
-  <div class="gorow"><button class="btn" id="go">Routen berechnen</button><button class="btn sec" id="free" type="button">🗺 Kartenansicht ohne Ziel</button><div class="status" id="st"></div></div>
+  <div class="gorow"><button class="btn" id="go">Routen berechnen</button><button class="btn sec" id="free" type="button">🗺 Kartenansicht ohne Ziel</button><button class="btn sec" id="rt-clear" type="button" hidden>✕ Route löschen</button><div class="status" id="st"></div></div>
    <details class="note" style="margin-top:8px"><summary style="cursor:pointer">Wie wählt der Planer die Ladestopps?</summary>Bei der Stoppwahl kommen zuerst Lader mit der bevorzugten Leistung (z. B. 400 kW) dran, sofern einer sinnvoll in Reichweite liegt; dann EnBW vor Electra. Teilen sich zwei Autos eine Säule, halbiert sich die Leistung – das rechnet der Planer mit ein (kleine Parks vorsichtiger, in der nächsten Stunde nach Live-Belegung). Live-Belegung kommt kostenlos von MobiData BW: Ladeparks, die komplett gestört sind, werden nicht eingeplant, und Ladestopps der nächsten 2 Stunden werden gemieden, wenn dort gerade zu wenige Säulen frei sind. Am Ziel kommst du mit dem eingestellten Ladestand an, weil du zu Hause nicht laden kannst.</details>
  </div>
  <div id="res-wrap">
@@ -1165,7 +1165,15 @@ function render(){
  drawChart(r);drawMap(r);
  fillAvail(r,++rtok);jamGeo(r,rtok);fillDz(rtok);
  $('#drive-go').onclick=()=>driveStart(false);$('#drive-sim').onclick=()=>driveStart(20);
+ $('#rt-clear').hidden=false;
 }
+// Route löschen: Ergebnisse, Ziel und Zwischenziele weg – Start und Einstellungen bleiben
+const RES_EMPTY=$('#res-side').innerHTML;
+$('#rt-clear').onclick=()=>{R=[];sel=0;rtok++;$('#res-side').innerHTML=RES_EMPTY;$('#res-more').innerHTML='';
+ if(map){layer.clearLayers();map.closePopup();map.setView([50.5,9.5],6)}
+ for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
+ pick.to=null;$('#to').value='';try{localStorage.removeItem('g9.last.to')}catch(e){}favUI();
+ $('#rt-clear').hidden=true;status('Route gelöscht.');window.scrollTo({top:0,behavior:'smooth'})};
 let rtok=0;
 const minsAgo=d=>d?Math.max(0,Math.round((Date.now()-d)/60000)):null;
 const evChip=e=>{const m=minsAgo(e.since),kw=e.kw?Math.round(e.kw)+' kW':'';
@@ -2274,6 +2282,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.15.2','„✕ Route löschen“ neben „Routen berechnen“ räumt die Planung wieder auf'],
  ['2.15.1','Schnelllader-Listen zeigen die Adresse unter dem Namen'],
  ['2.15','Statistik für heute, gestern, Woche, Monat und Jahr (km, kWh, Kosten, Ø Verbrauch)','Ladevorgänge werden über ABRP erfasst – mit kWh, Ø Leistung und Kosten nach deinem Tarif','Lademonitor mit Restzeit bis 80 % bzw. 100 %','„Dienste prüfen“ und Abfragezähler je Dienst (Einstellungen)','Hinweis, wenn eine neue Version bereitliegt, und diese Liste'],
  ['2.14','Schnelllader am Ziel (EnBW/Electra, 20 km) mit „＋ Stopp“','„⚡ Laden“ in der Navigation: Schnelllader im Umkreis von 25 km mit Belegung','Kartenansicht ohne Ziel zeigt Schnelllader mit Belegung und warnt bei niedrigem Akku','Routenart Schnellste/Kürzeste/Sparsamste und „Mautstraßen meiden“'],

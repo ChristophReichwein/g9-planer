@@ -225,7 +225,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.23</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.23.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1672,8 +1672,8 @@ function cwFeed(kw,f,now,v){const dt=cw.t?Math.min(10,(now-cw.t)/1000):0;cw.t=no
  if(kw!=null&&now-cw.mv<3*60e3&&!(kw<0&&v<3))cw.e+=kw*dt/3600; // nur während der Fahrt (inkl. kurzer Stopps) zählen, nicht beim Parken
  const l=cw.pts.at(-1);if(cw.km-l[0]>=0.5){cw.pts.push([+cw.km.toFixed(3),+cw.e.toFixed(4)]);while(cw.pts.length>2&&cw.km-cw.pts[1][0]>105)cw.pts.shift();localStorage.setItem('g9.cw',JSON.stringify(cw))}}
 function cwAvg(x){const P=cw.pts;if(!P.length||cw.km-P[0][0]<x*0.95)return null;let i=P.length-1;while(i>0&&cw.km-P[i][0]<x)i--;const r=P[i],dk=cw.km-r[0];return dk>0.5?(cw.e-r[1])/dk*100:null}
-function cwLine(){const a=[10,50,100].map(x=>[x,cwAvg(x)]);if(a.every(v=>v[1]==null))return cw.km>0.5?`<div class="dv-sub" style="font-size:13px">Ø-Verbrauch ab 10 km Strecke (noch ${Math.max(1,Math.ceil(10-(cw.km-cw.pts[0][0])))} km)</div>`:'';
- return `<div class="dv-sub" style="font-size:14px">Ø ${a.map(([x,v])=>`${x} km: <b>${v==null?'–':n1(v)}</b>`).join(' · ')} kWh/100 km</div>`}
+function cwLine(){const have=cw.km-cw.pts[0][0];
+ return `<div class="dv-sub" style="font-size:14px">Ø${[10,50,100].some(x=>cwAvg(x)!=null)?' (kWh/100 km)':''} ${[10,50,100].map(x=>{const v=cwAvg(x);return `${x} km: ${v!=null?'<b>'+n1(v)+'</b>':'<span style="opacity:.75">noch '+Math.max(1,Math.ceil(x*0.95-have))+' km</span>'}`}).join(' · ')}</div>`}
 function obdChg(){if(!obdSign||!obdFresh())return null;return obdChgN>=8}
 async function obdXpInit(){for(const c of ['ATE0','ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500,obdQ>0);obdInit=true}
 async function obdVal(pid,f){const b=obdBytes(await obdCmd(pid,2500,true));return b&&b[1]===0x62&&b.length>4?f(b):null}
@@ -2627,6 +2627,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.23.1','Ø 10/50/100 km stehen immer da – solange zu wenig Strecke gemessen ist, mit „noch x km“'],
  ['2.23','Unter der aktuellen Leistung: Ø-Verbrauch der letzten 10, 50 und 100 km (mit OBD-Adapter, auch über mehrere Fahrten)','Rekuperation wird als „↺ … kW Rekuperation“ angezeigt statt „lädt“'],
  ['2.22.1','Fahrtaufzeichnung: GPS-Zittern im Stand (Parkhaus, zwischen Häusern) startet keine Fahrt mehr und zählt keine Kilometer – mit OBD-Adapter prüft die App zusätzlich, ob das Auto wirklich fährt'],
  ['2.22','Ladekurve aus eigenen Ladungen: Mit OBD-Adapter zeichnet die App beim Laden die echte Leistung je Prozent auf und rechnet Ladezeiten danach (Einstellungen → Ladekurve)','Vergleich je Ladung: wie lange es gedauert hat und was der Planer vorhergesagt hatte'],

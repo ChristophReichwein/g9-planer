@@ -222,7 +222,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.4</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.5</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1602,7 +1602,7 @@ function obdBye(){try{obdNt?.stopNotifications?.()}catch(e){}try{obdDev?.gatt?.c
 addEventListener('pagehide',obdBye);addEventListener('beforeunload',obdBye);
 /* OBD als Datenquelle: Ladestand, Leistung, Akkutemperatur live (alle 2 s) */
 const obdUse=()=>localStorage.getItem('g9.obd.use')!=='0';
-let obdNow=null,obdPollTm=null,obdN=0,obdAs=[],obdLF=null;
+let obdNow=null,obdPollTm=null,obdN=0,obdAs=[],obdAc=[],obdLF=null;
 let obdSign=+(localStorage.getItem('g9.obd.sign')||0); // 1: Entladen = positiver Strom, -1: umgekehrt, 0: noch unbekannt
 const obdFresh=()=>obdUse()&&obdCmd&&obdNow&&Date.now()-obdNow.t<15000;
 const obdKW=()=>obdNow&&obdNow.V!=null&&obdNow.A!=null?obdNow.V*obdNow.A/1000*(obdSign||1):null; // + = Verbrauch, − = Laden
@@ -1620,6 +1620,8 @@ async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
   const df=D&&!D.sim&&D.fix&&Date.now()-D.fix.t<10000?D.fix:(gFix&&Date.now()-gFix.t<10000?gFix:null);let v=df?.v??null;
   if(df){const l=obdLF;if(v==null&&l&&df.t>l.t)v=hav([l.lon,l.lat],[df.lon,df.lat])/((df.t-l.t)/1000)*3.6;if(!l||df.t>l.t)obdLF={lat:df.lat,lon:df.lon,t:df.t}}v=v??0;
   if(!obdSign&&A!=null&&v>25&&Math.abs(A)>5){obdAs.push(A);if(obdAs.length>=10){const m=median(obdAs);obdSign=m>0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
+  // … oder im Stand beim Laden: meldet ABRP „lädt“ und fließen mehr als 5 A, ist das die Laderichtung
+  const la=lastAbrp;if(!obdSign&&A!=null&&v<3&&Math.abs(A)>5&&la&&la.charging&&la.ts&&Date.now()-la.ts<20*60e3){obdAc.push(A);if(obdAc.length>=5){const m=median(obdAc);obdSign=m<0?1:-1;localStorage.setItem('g9.obd.sign',String(obdSign))}}
   if(!obdUse())return;
   if(D&&!D.sim){const ch=obdChg();D.abrp={...(D.abrp||{}),soc,ts:new Date(obdNow.t),t:obdNow.t,km:D.km,charging:ch??D.abrp?.charging??false,bt:tx??D.abrp?.bt,src:'obd'};dvDraw()}
   if(obdN%10===1)obdFeed();obdUI()}
@@ -1643,7 +1645,7 @@ async function obdBtn(){if(obdCmd){const k=obdKW();dvToast(`OBD verbunden: ${obd
   if(!d)d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:OBD_SVC});await obdConnect(d);dvToast('OBD-Adapter verbunden – Ladestand jetzt live.')}
  catch(e){dvToast('OBD-Adapter: '+(e.name==='NotFoundError'?'keine Auswahl':e.message))}}
 function obdUI(){const b=$('#dv-obd');if(b){b.hidden=!('bluetooth' in navigator)||!obdUse()||!localStorage.getItem('g9.obd.name');b.classList.toggle('on',!!obdCmd)}
- const st=$('#obd-st');if(st)st.innerHTML=obdCmd?`<b style="color:var(--acc)">● verbunden</b>${obdNow?` · ${n1(obdNow.soc)} %${obdKW()!=null?' · '+n1(obdKW())+' kW':''}${obdNow.tmax!=null?' · Akku '+obdNow.tmax+' °C':''}`:''}${obdSign?'':' · Stromrichtung wird bei der nächsten Fahrt gelernt'}`:
+ const st=$('#obd-st');if(st)st.innerHTML=obdCmd?`<b style="color:var(--acc)">● verbunden</b>${obdNow?` · ${n1(obdNow.soc)} %${obdKW()!=null?' · '+n1(obdKW())+' kW':''}${obdNow.tmax!=null?' · Akku '+obdNow.tmax+' °C':''}`:''}${obdSign?'':' · Stromrichtung wird bei der nächsten Fahrt oder Ladung gelernt'}`:
   (localStorage.getItem('g9.obd.name')?`nicht verbunden (zuletzt „${esc(localStorage.getItem('g9.obd.name'))}“) – in der Navigation „🔌 OBD“ tippen`:'noch kein Adapter verbunden – unten „Adapter suchen“')}
 // XPENG Batteriesteuergerät (Anfrage 0x704, Antwort 0x784), Bytes wie im WiCAN-Profil: B0 = Längenbyte, B1 = 0x62, B2/B3 = Kennung, ab B4 Daten
 const OBD_XP=[['221109','Ladestand (SoC)',b=>(b[4]*256+b[5])/10,'%',1],['22011A','Akkuzustand (SoH)',b=>(b[4]*256+b[5])/10,'%',1],
@@ -1660,7 +1662,7 @@ let obdRd=false;async function obdXpRead(){if(!obdCmd||obdRd)return;obdRd=true;
    if(b&&b[1]===0x62&&b.length>4){val=f(b);if(pid==='221101')V=val;if(pid==='221103')A=val}else if(b&&b[1]===0x7F)note='vom Auto nicht freigegeben';else note=ans?'keine passende Antwort':'keine Antwort';
    rows.push(`<tr><td>${name}</td><td class="n"><b>${val!=null&&isFinite(val)?val.toLocaleString('de-DE',{minimumFractionDigits:dg,maximumFractionDigits:dg})+' '+u:'–'}</b></td><td class="sub">${esc(note||ans.slice(0,40))}</td></tr>`)}
   obdQ++;if(obdQ===1)obdLog('   (weitere Abfragen nur in der Tabelle)');
-  if(V!=null&&A!=null)rows.splice(4,0,`<tr><td>Leistung</td><td class="n"><b>${(V*A/1000*(obdSign||1)).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})} kW</b></td><td class="sub">${obdSign?'+ = Verbrauch, − = Laden':'Richtung wird bei der nächsten Fahrt gelernt'}</td></tr>`);
+  if(V!=null&&A!=null)rows.splice(4,0,`<tr><td>Leistung</td><td class="n"><b>${(V*A/1000*(obdSign||1)).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})} kW</b></td><td class="sub">${obdSign?'+ = Verbrauch, − = Laden':'Richtung wird bei der nächsten Fahrt oder Ladung gelernt'}</td></tr>`);
   $('#obd-xpt').innerHTML=`<tr><th>Wert</th><th class="n">gelesen</th><th>Rohantwort</th></tr>`+rows.join('')+`<tr><td colspan="3" class="sub">Stand ${new Date().toLocaleTimeString('de-DE')}</td></tr>`}
  catch(e){obdLog('✗ '+e.name+': '+e.message)}finally{obdRd=false}}
 function obdLog(t){const el=$('#obd-log');el.hidden=false;el.textContent+=t+'\n';el.scrollTop=el.scrollHeight;$('#obd-cp').hidden=false}
@@ -2536,6 +2538,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.19.5','OBD: Die Stromrichtung wird auch beim Laden gelernt (wenn ABRP „lädt“ meldet)'],
  ['2.19.4','OBD: Lässt das Auto die Antworten des Adapters nicht einschalten, fragt die App sie laufend ab (Ausweichweg)'],
  ['2.19.2','OBD: Klappt ein Datenkanal des Adapters nicht, probiert die App den zweiten und baut die Verbindung notfalls neu auf'],
  ['2.19','OBD-Adapter als Datenquelle: Ist ein Bluetooth-OBD-Adapter verbunden (z. B. Vgate iCar Pro 2S), kommen Ladestand, Leistung und Akkutemperatur live alle 2 s statt alle 90 s über ABRP – für Navigation, freie Fahrt, Fahrterfassung und Lademonitor. In der Navigation verbindet „🔌 OBD“'],

@@ -4,6 +4,27 @@ Persönlicher Routenplaner für den XPENG G9 Performance: Routenvergleich, Lades
 
 Läuft komplett im Browser (`index.html`). Fahrten und Einstellungen bleiben lokal im Browser gespeichert.
 
+## Eigene Kopie einrichten
+
+Privates Projekt, ohne Gewähr. Wer den Planer selbst nutzen möchte, bekommt in fünf Minuten eine eigene, völlig unabhängige App – mit eigenen Zugängen, Fahrten und Einstellungen. Es läuft nichts über dieses Repo oder seine Zugänge.
+
+1. **Fork anlegen:** Bei GitHub anmelden, oben rechts auf **Fork** → **Create fork** klicken.
+2. **GitHub Pages einschalten:** Im eigenen Fork **Settings → Pages**, bei „Source“ **Deploy from a branch**, Branch **main**, Ordner **/(root)**, **Save**.
+3. **Öffnen:** Nach 1–2 Minuten läuft die App unter `https://<dein-name>.github.io/g9-planer/`. Auf dem Handy über „Teilen → Zum Home-Bildschirm“ (iPhone) bzw. „App installieren“ (Android) als App ablegen.
+4. **Eigene Zugänge eintragen** (in der App unter **Einstellungen**; sie bleiben nur im Speicher des jeweiligen Geräts, nie im Code oder im Repo):
+   - **TomTom** (Live-Verkehr, Navikarte, Abbiegehinweise): kostenloses Konto auf developer.tomtom.com, dort einen API-Schlüssel erzeugen und unter „TomTom: Live-Verkehr“ eintragen. Ohne Schlüssel plant die App mit OSRM, nur ohne Verkehr.
+   - **ABRP** (Ladestand, Standort und Kilometerstand vom Auto): in der ABRP-App das eigene Auto verknüpfen, dort unter Live-Daten einen Token erzeugen und unter „ABRP: Ladestand vom Auto“ eintragen. Optional – ohne ABRP gibt man den Ladestand von Hand ein.
+5. **Anpassen** (ebenfalls unter Einstellungen bzw. Planen):
+   - **Fahrzeugwerte** („XPENG G9 Performance – Modellwerte“): Bei einem anderen Auto nutzbare Akkukapazität, Gewicht, Luftwiderstand (cw·A) und max. Ladeleistung anpassen, sonst stimmen Verbrauch und Ladestopps nicht. Die Form der Ladekurve bleibt die eines 800-V-Autos wie dem G9 – bei anderen Autos sind die Ladezeiten daher nur Näherungen. Der persönliche Faktor aus eigenen Fahrten gleicht den Verbrauch mit der Zeit an.
+   - **Ladetarife** auf die eigenen Preise setzen.
+   - **Ladeanbieter** und Mindestleistung in der Planung wählen.
+
+**Updates:** Erscheint im Fork „This branch is … commits behind“, holt **Sync fork → Update branch** die neueste Version. Die App zeigt danach „Neu laden“.
+
+**Übertragen zwischen Geräten:** Einstellungen → App & Datensicherung. Zugänge nur mitsichern, wenn die Datei bei dir bleibt.
+
+Lizenz: MIT (siehe `LICENSE`). Die Säulendaten von MobiData BW stehen unter CC BY 4.0 – der Quellenhinweis unten und in der App bleibt bitte erhalten.
+
 Seit v1.0: Live-Belegung je Ladepunkt („lädt seit … min“, gestört, frei) und geschätzte Wartezeit über MobiData BW, Ladekosten je Stopp und Route nach eigenen Tarifen, gestörte Ladeparks werden nicht eingeplant, Stopps meiden oder Ausweichlader übernehmen, Ladeparks aus der Karte als Ladestopp übernehmen, Hinweis zum Akku-Vorwärmen, letzte Ziele.
 
 Seit v1.4/1.5: Lader nur bis zu einem einstellbaren Abstand neben der Strecke (Standard 10 km); Raststätten der Gegenrichtung an der Autobahn werden ausgeblendet (Lader in Orten, Gewerbegebieten und Autohöfen bleiben), der Umweg zu Ladern abseits der Strecke wird eingerechnet. Kilometerstand über ABRP (falls das Auto ihn liefert) und Fahrterfassung per „Fahrtbeginn merken“ / „Fahrtende übernehmen“.

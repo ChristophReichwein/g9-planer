@@ -222,7 +222,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </head>
 <body>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.3</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.19.4</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1572,10 +1572,15 @@ let obdNt=null,obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=
 async function obdMakeCmd(wr,nt,tries=4){let buf='',wait=null,chain=Promise.resolve();const dec=new TextDecoder();
  nt.addEventListener('characteristicvaluechanged',e=>{buf+=dec.decode(e.target.value);if(buf.includes('>')&&wait){const w=wait;wait=null;w()}});
  // Android meldet direkt nach dem Verbinden gern „GATT operation failed“ – kurz warten und erneut versuchen
- obdNt=nt;for(let i=0;;i++){try{await nt.startNotifications();break}catch(e){if(i>=tries)throw e;obdLog?.(`   (Benachrichtigungen: ${e.message} – neuer Versuch ${i+1}/${tries})`);await new Promise(r=>setTimeout(r,700*(i+1)))}}
+ let poll=false;obdNt=nt;
+ for(let i=0;;i++){try{await nt.startNotifications();break}catch(e){
+  if(i>=tries){if(nt.properties.read){poll=true;obdNt=null;obdLog?.('   (Antworten lassen sich nicht einschalten – frage sie stattdessen laufend ab)');break}throw e}
+  obdLog?.(`   (Benachrichtigungen: ${e.message} – neuer Versuch ${i+1}/${tries})`);await new Promise(r=>setTimeout(r,700*(i+1)))}}
  const wv=async d=>{for(let i=0;;i++){try{if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(d);else await wr.writeValue(d);return}catch(e){if(i>=2)throw e;await new Promise(r=>setTimeout(r,400))}}};
  const one=async(c,ms,q)=>{buf='';const done=new Promise(r=>{wait=r;setTimeout(()=>{if(wait===r){wait=null;r()}},ms)});
   await wv(new TextEncoder().encode(c+'\r'));
+  if(poll){const end=Date.now()+ms;let last='';while(Date.now()<end&&!buf.includes('>')){try{const t=dec.decode(await nt.readValue());if(t&&t!==last&&t!==c+'\r'){buf+=t;last=t}}catch(e){}if(!buf.includes('>'))await new Promise(r=>setTimeout(r,60))}
+   if(wait){const w=wait;wait=null;w()}}
   await done;const ans=buf.replace(/[\r\n]+/g,' ').replace('>','').trim();if(!q)obdLog(`   ${c.padEnd(6)} → ${ans||'(keine Antwort)'}`);return ans};
  return (c,ms=4000,q=false)=>{const r=chain.then(()=>one(c,ms,q));chain=r.catch(()=>{});return r}}
 // alle Schreib-/Antwort-Paare des Adapters (je Dienst), bevorzugt getrennte Kanäle (z. B. 0x2AF1 → 0x2AF0), dann kombinierte (z. B. Vgate bef8d6c9…)
@@ -2531,6 +2536,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.19.4','OBD: Lässt das Auto die Antworten des Adapters nicht einschalten, fragt die App sie laufend ab (Ausweichweg)'],
  ['2.19.2','OBD: Klappt ein Datenkanal des Adapters nicht, probiert die App den zweiten und baut die Verbindung notfalls neu auf'],
  ['2.19','OBD-Adapter als Datenquelle: Ist ein Bluetooth-OBD-Adapter verbunden (z. B. Vgate iCar Pro 2S), kommen Ladestand, Leistung und Akkutemperatur live alle 2 s statt alle 90 s über ABRP – für Navigation, freie Fahrt, Fahrterfassung und Lademonitor. In der Navigation verbindet „🔌 OBD“'],
  ['2.18.1','Bluetooth-Test: „🔋 Akkuwerte lesen“ holt Ladestand, Akkuzustand, Spannung, Strom, Temperaturen und Zellspannungen direkt über den OBD-Adapter'],

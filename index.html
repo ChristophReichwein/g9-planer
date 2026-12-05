@@ -137,7 +137,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #dv-gps{color:#93a0ab;font-size:16px;margin-right:auto}
 #dv-warn{background:#4a1d12;color:#ffb59e;font:600 21px Barlow,sans-serif;padding:8px 16px}
 #dv-warn[hidden]{display:none}
-.dv-wrap{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:12px;padding:12px;flex:1;min-height:0}
+.dv-wrap{display:grid;grid-template-columns:minmax(0,1fr) clamp(430px,40vw,660px);gap:12px;padding:12px;flex:1;min-height:0}
 .dv-mapcol{position:relative;border-radius:16px;overflow:hidden;background:#1b2229;min-height:300px}
 #dv-map{position:absolute;inset:0;background:#1b2229;transition:transform .8s linear}
 #dv-mode{position:absolute;left:12px;bottom:24px;z-index:800;display:flex;border-radius:12px;overflow:hidden;border:1px solid #3a4550;box-shadow:0 3px 12px #0008}
@@ -179,6 +179,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 .dv-zn{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;background:#e8edf1;color:#14181d;font:700 14px Barlow,sans-serif;padding:0 4px}
 .dv-pin{white-space:nowrap;transform:rotate(var(--rot,0deg));transition:transform .8s;color:#fff;font:700 15px/26px Barlow,sans-serif;border:2px solid #fff;border-radius:14px;text-align:center;box-shadow:0 1px 5px #0009}
 .dv-me{width:40px;height:40px;transition:transform .6s;filter:drop-shadow(0 2px 4px #000a)}
+@media (max-height:700px) and (min-width:901px){.dv-wrap{padding:8px;gap:8px}.dv-col{gap:8px}#dv-main{padding:8px 12px}.dv-box{padding:6px 12px}.dv-big{font-size:46px;margin:2px 0}.dv-mid{font-size:30px}.dv-sub{font-size:15px}.dv-lim{width:54px;height:54px;border-width:6px;font-size:22px;line-height:42px}}
 @media (max-width:900px){.dv-wrap{grid-template-columns:1fr;grid-template-rows:55vh auto;overflow:auto}}
 .dv-list{margin-top:8px;border-top:1px solid #2a323b;padding-top:6px}
 .dv-list summary{cursor:pointer;font:600 18px Barlow,sans-serif;color:#9fd8ff;padding:6px 0;list-style:none}
@@ -225,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.24</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.24.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2631,6 +2632,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.24.1','Navigation: Karte etwas schmaler, rechte Spalte breiter und kompakter – passt ohne Scrollen auf den Bildschirm im Auto'],
  ['2.24','Karte zoomt in der Navigation nicht mehr von selbst – Zoom mit + / − bleibt, wie du ihn einstellst (automatisches Zoomen in Einstellungen → Darstellung wieder einschaltbar)'],
  ['2.23.1','Ø 10/50/100 km stehen immer da – solange zu wenig Strecke gemessen ist, mit „noch x km“'],
  ['2.23','Unter der aktuellen Leistung: Ø-Verbrauch der letzten 10, 50 und 100 km (mit OBD-Adapter, auch über mehrere Fahrten)','Rekuperation wird als „↺ … kW Rekuperation“ angezeigt statt „lädt“'],

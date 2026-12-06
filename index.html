@@ -240,7 +240,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.34</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.35</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2331,7 +2331,15 @@ function dvSocNow(){const a=D.abrp;if(a&&a.km!=null&&Date.now()-a.t<20*60e3){
   return{v:at?a.soc:a.soc-dvE(a.km,D.km),src:'auto',age:a.ts}}
  return{v:dvPlanSoc(D.km),src:'plan'}}
 async function dvAbrp(){if(!abrp.tok||!D||D.sim)return;try{const d=await abrpGet();if(!D)return;D.abrp={soc:d.soc,ts:d.ts,t:Date.now(),km:D.km,charging:d.charging,bt:d.bt};dvDraw()}catch(e){}}
-async function dvAvail(){if(D&&D.free)return;const s=D&&D.next;if(!s||s.own)return;try{const v=await avail(s,D.P.minkw);if(D&&D.next===s){D.av={id:s.id,v,t:Date.now()};dvDraw()}}catch(e){}}
+async function dvAvail(){if(D&&D.free)return;const s=D&&D.next;if(!s||s.own)return;try{const v=await avail(s,D.P.minkw);if(D&&D.next===s){D.av={id:s.id,v,t:Date.now()};dvDraw();dvFullWarn(s,v)}}catch(e){}}
+// nächster Ladestopp komplett belegt oder gestört: fragen, ob neu geplant werden soll (einmal je Stopp, nicht in der Simulation)
+function dvFullWarn(s,v){if(!D||D.sim||D.ask||!v||!v.total||v.free>0||D.said.has('full'+s.id))return;D.said.add('full'+s.id);
+ const broken=v.oos>=v.total,why=broken?'alle Ladepunkte gestört':`alle ${v.total} Ladepunkte belegt`,nm=s.own?s.name:sname(s);
+ dvAsk({kind:'charge',lbl:'Ladestopp prüfen',title:`${nm}: ${why}`,
+  html:`Dein nächster Ladestopp meldet gerade <b style="color:var(--warn)">${why}</b>${broken?'':' – bis zu deiner Ankunft kann sich das noch ändern'}.<br>„Neu planen“ sucht ab hier einen anderen Lader mit freien Plätzen.`,
+  yes:'Neu planen',no:'Trotzdem hinfahren',dflt:'weiter zum geplanten Lader.',secs:60,
+  say:`Achtung: Am nächsten Ladestopp sind ${broken?'alle Ladepunkte gestört':'gerade alle Ladepunkte belegt'}. Soll ich einen anderen Lader suchen? Bitte am Bildschirm wählen.`,
+  onYes:()=>driveReplan(),onNo:()=>{}})}
 // Zeit (s) bis zu einem Planungs-km: über die Navigationsroute, wenn vorhanden
 function dvTto(km){if(D.N&&D.m!=null){const N=D.N;const i=N.wp.findIndex(w=>Math.abs(w.km-km)<0.05);
   const mT=i>=0?N.legEnd[i]:km>=D.dist-0.05?N.cm.at(-1):null;if(mT!=null)return Math.max(0,N.tAt(mT)-N.tAt(D.m))}
@@ -2909,6 +2917,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.35','Navigation: Ist der nächste Ladestopp komplett belegt oder gestört, fragt die App (mit Ansage), ob sie einen anderen Lader einplanen soll'],
  ['2.34','Mehrtagesreise: Zwischenziel mit Übernachtung (8–15 h) und „AC 11 kW über Nacht“ laden','Ziel-Akku je Favorit merken (z. B. Zuhause 10 %) – wird beim Ziel automatisch eingesetzt','Wetterwarnungen über den Routen: Glätte, Sturmböen, Starkregen mit km und Uhrzeit','Abfahrtszeit-Check: „Lohnt sich später losfahren?“ mit TomTom-Verkehrsprognose'],
  ['2.33','Annehmlichkeiten an Ladern: 🚻 WC, 🍴 Essen, ☕ Café, 🛒 Einkauf, 🅿️ Raststätte – im Fahrplan je Ladestopp und in „⚡ Ladesäulen“, dort auch als Filter (aus OpenStreetMap)','Statistik: Ladekosten je Anbieter mit Ø ct/kWh'],
  ['2.32','TomTom-Kontingent aufgebraucht? Die App pausiert TomTom automatisch bis Mitternacht und plant solange mit OpenStreetMap/MobiData – „TomTom jetzt wieder versuchen“ unter Einstellungen','Navigationskarte wahlweise von OpenStreetMap (spart TomTom-Kontingent)','Abfragen-Zähler zeigt auch die Monatssumme'],

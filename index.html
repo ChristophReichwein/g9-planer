@@ -50,7 +50,7 @@ main{max-width:1400px;margin:0 auto;padding:16px max(2vw,10px)}
 .leaflet-control-layers-expanded{padding:3px 8px!important;font-size:13px}.leaflet-control-layers-base label{margin:2px 0}.leaflet-control-layers-base label>span,.leaflet-control-layers-base label>div{display:flex;align-items:center;gap:5px}.leaflet-control-layers input{width:14px!important;height:14px!important;min-height:0!important;margin:0!important;padding:0!important}
 #res-side .alts{margin-top:0}#res-more .two{margin-top:16px}
 @media(max-width:1000px){.fgrid{grid-template-columns:1fr 1fr}.fgrid .fcol:first-child{grid-column:1/-1}}
-@media(max-width:700px){.gorow .btn,.gorow .status{flex:1 1 100%}.fgrid,.pgrid{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}#map{height:300px}}
+@media(max-width:700px){.gorow .btn,.gorow .status{flex:1 1 100%}.fgrid,.pgrid{grid-template-columns:minmax(0,1fr)}.mapcol{position:static;display:contents}#map{height:300px;order:1}#res-side{order:2}#res-left{order:3}#res-left .card:first-child{margin-top:0}}
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -239,7 +239,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.28.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.28.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2677,6 +2677,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.28.2','Handy: „Wohin die Energie geht“ steht jetzt ganz unten, unter Routen und Fahrplan'],
  ['2.28.1','Ladesäulen-Suche: Leistung wählbar (alle, ab 150, 300 oder 400 kW), Anbieter einzeln anhakbar (EnBW, Electra, alle Anbieter) – die Auswahl wird gemerkt'],
  ['2.28','Planen übersichtlicher: Fahrplan mit „Navigation starten · Simulation · Google Maps“ direkt unter den Routen, Karte flacher, „Ladestand entlang der Strecke“ entfällt','Neu im Kopf: „⚡ Ladesäulen“ – jederzeit Schnelllader um deinen Standort, am Ziel oder ums Auto suchen (Umkreis 20 km), mit Belegung und Ankunfts-Ladestand; als Ziel, Zwischenstopp oder direkt hinfahren'],
  ['2.27','Satellitenansicht: in Planen oben rechts „🛰 Satellit“, in Navigation, Kartenansicht ohne Ziel und Simulation unten links neben der Ausrichtung – mit Straßen und Ortsnamen darüber'],

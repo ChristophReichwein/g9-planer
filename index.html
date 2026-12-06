@@ -235,11 +235,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  <div class="seg" style="align-items:center"><label>Umkreis <select id="chm-r"><option value="10">10 km</option><option value="20" selected>20 km</option><option value="30">30 km</option><option value="50">50 km</option></select></label>
   <label>Leistung <select id="chm-kw"><option value="0">alle</option><option value="150">ab 150 kW</option><option value="300">ab 300 kW</option><option value="400">ab 400 kW</option></select></label>
   <span class="chk"><label><input type="checkbox" id="chm-enbw"> EnBW</label></span><span class="chk"><label><input type="checkbox" id="chm-electra"> Electra</label></span><span class="chk"><label><input type="checkbox" id="chm-all"> alle Anbieter</label></span></div>
+ <div class="seg" style="align-items:center;margin-top:0"><span class="note" style="margin:0">Nur mit:</span><span class="chk"><label><input type="checkbox" id="chm-wc"> 🚻 WC</label></span><span class="chk"><label><input type="checkbox" id="chm-food"> 🍴 Essen / Café</label></span></div>
  <div id="chm-l"></div>
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.32</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.33</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -908,10 +909,11 @@ function chmPos(){if(chmAt==='to')return pick.to?pick.to.c:null;if(chmAt==='car'
 function chmSoc(){return obdNow&&obdNow.soc!=null?obdNow.soc:lastAbrp&&lastAbrp.soc!=null?lastAbrp.soc:null}
 // Filter merken: Leistung und Anbieter
 let chmF=(()=>{try{return JSON.parse(localStorage.getItem('g9.chm'))}catch(e){return null}})()||{kw:300,enbw:true,electra:true,all:false};
-function chmFUI(){$('#chm-kw').value=String(chmF.kw);$('#chm-enbw').checked=chmF.all||chmF.enbw;$('#chm-electra').checked=chmF.all||chmF.electra;$('#chm-all').checked=chmF.all}
+function chmFUI(){$('#chm-wc').checked=!!chmF.wc;$('#chm-food').checked=!!chmF.food;$('#chm-kw').value=String(chmF.kw);$('#chm-enbw').checked=chmF.all||chmF.enbw;$('#chm-electra').checked=chmF.all||chmF.electra;$('#chm-all').checked=chmF.all}
 function chmFSet(e){const id=e.target.id;if(id==='chm-all'){chmF.all=e.target.checked;if(chmF.all)chmF.enbw=chmF.electra=true}
  else if(id==='chm-enbw'||id==='chm-electra'){chmF[id.slice(4)]=e.target.checked;if(!e.target.checked)chmF.all=false}
  else if(id==='chm-kw')chmF.kw=+e.target.value;
+ else if(id==='chm-wc'||id==='chm-food'){chmF[id.slice(4)]=e.target.checked;localStorage.setItem('g9.chm',JSON.stringify(chmF));chmAm();return}
  localStorage.setItem('g9.chm',JSON.stringify(chmF));chmFUI();chmLoad()}
 function chmOpen(){$('#chm').hidden=false;chmFUI();if(chmAt==='to'&&!pick.to)chmAt='me';chmLoad()}
 function chmClose(){$('#chm').hidden=true}
@@ -929,14 +931,19 @@ async function chmLoad(){const box=$('#chm-l'),tok=++chmTok;
   if(chmF.kw){const m=chmF.kw*0.95;l=l.filter(s=>!s.kw||s.kw>=m)}
   chmL=l.slice(0,30);const soc=chmSoc(),from=chmAt==='to'?'vom Ziel':chmAt==='car'?'vom Auto':'von dir';
   box.innerHTML=chmL.length?chmL.map((s,i)=>{const arr=soc!=null&&chmAt!=='to'?soc-s.dist*1.3*dvCons()/car.cap*100:null;
-   return chRow(s,`<div class="ch-b"><button class="btn sec small" type="button" data-chm="to" data-i="${i}">Als Ziel</button><button class="btn sec small" type="button" data-chm="via" data-i="${i}">＋ Zwischenstopp</button><button class="btn small" type="button" data-chm="go" data-i="${i}">🧭 Hinfahren</button></div>`,from,arr!=null?` · Ankunft ca. ${Math.max(0,Math.round(arr))} %`:'')}).join('')
-   :'<p class="note">Keine passenden Schnelllader in diesem Umkreis gefunden.</p>'}
+   return chRow(s,`<div class="ch-b"><button class="btn sec small" type="button" data-chm="to" data-i="${i}">Als Ziel</button><button class="btn sec small" type="button" data-chm="via" data-i="${i}">＋ Zwischenstopp</button><button class="btn small" type="button" data-chm="go" data-i="${i}">🧭 Hinfahren</button></div><div class="am-l" data-ami="${i}" style="flex-basis:100%;font-size:.95em;padding-left:20px"></div>`,from,arr!=null?` · Ankunft ca. ${Math.max(0,Math.round(arr))} %`:'')}).join('')
+   :'<p class="note">Keine passenden Schnelllader in diesem Umkreis gefunden.</p>';chmAm(tok)}
  catch(e){if(tok===chmTok)box.innerHTML=`<p class="note">Ladesäulen gerade nicht abrufbar (${esc(e.message||String(e))}).</p>`}}
+// WC/Essen nachladen, anzeigen und filtern
+async function chmAm(tok){const draw=()=>{let shown=0;$$('#chm-l [data-ami]').forEach(el=>{const s=chmL[+el.dataset.ami];const f=s?amGet(s.c):null;el.innerHTML=f==null?'<span style="color:var(--mut)">WC/Essen wird geprüft …</span>':amHtml(f);
+  const ok=f==null||((!chmF.wc||f.includes('wc')||f.includes('rast'))&&(!chmF.food||f.some(x=>x==='food'||x==='cafe'||x==='rast')));const row=el.closest('.ch-row');if(row)row.hidden=!ok;if(ok)shown++});
+  let n=$('#chm-amn');if(!shown&&chmL.length){if(!n){n=document.createElement('p');n.id='chm-amn';n.className='note';$('#chm-l').appendChild(n)}n.textContent='Keine Lader mit diesen Annehmlichkeiten im Umkreis – Filter „Nur mit“ lockern oder Umkreis vergrößern.'}else if(n)n['remo'+'ve']()};
+ draw();if(tok==null)return;try{await amenities(chmL)}catch(e){}if(tok===chmTok)draw()}
 function chmPlan(){$$('nav button').find(b=>b.dataset.v==='plan')?.click()}
 $('#hdr-ch').onclick=chmOpen;$('#chm-x').onclick=chmClose;$('#chm').addEventListener('click',e=>{if(e.target.id==='chm')chmClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#chm').hidden)chmClose()});
 $$('#chm-at button').forEach(b=>b.onclick=()=>{chmAt=b.dataset.at;chmLoad()});
-$('#chm-r').onchange=chmLoad;['#chm-kw','#chm-enbw','#chm-electra','#chm-all'].forEach(q=>$(q).onchange=chmFSet);
+$('#chm-r').onchange=chmLoad;['#chm-kw','#chm-enbw','#chm-electra','#chm-all','#chm-wc','#chm-food'].forEach(q=>$(q).onchange=chmFSet);
 $('#chm-l').addEventListener('click',e=>{const b=e.target.closest('[data-chm]');if(!b)return;const s=chmL[+b.dataset.i];if(!s)return;const x=chX(s),k=b.dataset.chm;chmClose();
  if(k==='go'){if(typeof D!=='undefined'&&D){if(D.free)dvFreeTo(x);else driveReplan({to:x,keep:false});return}
   const c=gFix?[gFix.lon,gFix.lat]:null;if(c){pick.from={t:'Aktueller Standort',c};$('#from').value='Aktueller Standort'}
@@ -946,6 +953,27 @@ $('#chm-l').addEventListener('click',e=>{const b=e.target.closest('[data-chm]');
  if(k==='to'){toPick(x);status(`${chName(s)} als Ziel gesetzt – wird berechnet …`)}
  else{addVia(x,0,80);saveVias();status(`${chName(s)} als Zwischenstopp eingetragen (laden auf 80 %) – wird berechnet …`)}
  if(pick.to)$('#go').click()});
+/* ---------- Annehmlichkeiten am Lader (OpenStreetMap, im Umkreis von ca. 250 m) ---------- */
+const AM=[['wc','🚻','WC'],['food','🍴','Essen'],['cafe','☕','Café'],['shop','🛒','Einkauf'],['rast','🅿️','Raststätte']];
+let amStore=(()=>{try{return JSON.parse(localStorage.getItem('g9.am'))||{}}catch(e){return{}}})();
+const amKey=c=>c[1].toFixed(4)+','+c[0].toFixed(4);
+const amGet=c=>{const x=amStore[amKey(c)];return x&&Date.now()-x[1]<30*864e5?x[0]:null};
+function amTags(t){const f=[];const a=t.amenity||'',sh=t.shop||'',hw=t.highway||'';
+ if(a==='toilets'||t.toilets==='yes')f.push('wc');if(a==='restaurant'||a==='fast_food')f.push('food');if(a==='cafe'||sh==='bakery')f.push('cafe');
+ if(sh==='convenience'||sh==='supermarket'||a==='fuel')f.push('shop');if(hw==='services'||hw==='rest_area')f.push('rast');if(hw==='services')f.push('wc','food');return f}
+async function amenities(list){const todo=[...new Map(list.filter(s=>s&&s.c&&amGet(s.c)==null).map(s=>[amKey(s.c),s.c])).values()];
+ const EP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ for(let i=0;i<todo.length;i+=12){const bt=todo.slice(i,i+12);
+  const q='[out:json][timeout:25];('+bt.map(([lo,la])=>{const a=`(around:250,${la.toFixed(5)},${lo.toFixed(5)})`;return `nwr${a}[amenity~"^(toilets|restaurant|fast_food|cafe|fuel)$"];nwr${a}[shop~"^(convenience|supermarket|bakery)$"];nwr(around:400,${la.toFixed(5)},${lo.toFixed(5)})[highway~"^(services|rest_area)$"];`}).join('')+');out center tags;';
+  let j=null;for(let k=0;k<EP.length&&!j;k++){try{j=await getJSON(EP[k]+'?data='+encodeURIComponent(q),{},30000)}catch(e){}}
+  if(!j)continue;const now=Date.now();
+  for(const c of bt){const f=new Set();for(const e of j.elements||[]){const la=e.lat??e.center?.lat,lo=e.lon??e.center?.lon;if(la==null)continue;
+    const d=hav(c,[lo,la]),hw=e.tags?.highway;if(d<=(hw?420:270))amTags(e.tags||{}).forEach(x=>f.add(x))}
+   amStore[amKey(c)]=[[...f],now]}}
+ const ks=Object.keys(amStore);if(ks.length>600)for(const k of ks.sort((a,b)=>amStore[a][1]-amStore[b][1]).slice(0,ks.length-600))delete amStore[k];
+ try{localStorage.setItem('g9.am',JSON.stringify(amStore))}catch(e){}
+ return list.map(s=>s&&s.c?amGet(s.c):null)}
+const amHtml=f=>f==null?'':f.length?AM.filter(a=>f.includes(a[0])).map(a=>`<span title="${a[2]}" style="white-space:nowrap">${a[1]} ${a[2]}</span>`).join(' · '):'<span style="color:var(--mut)">keine Angaben zu WC/Essen in der Nähe</span>';
 function chRow(s,btn,from,extra){return `<div class="ch-row"><span class="dot" style="background:${pcol(s.prov)}"></span><div class="ch-t"><b>${esc(chName(s))}</b>${chAddr(s)?`<div style="font-size:.95em">${esc(chAddr(s))}</div>`:''}
  <div style="color:var(--mut);font-size:.9em">${n1(s.dist)} km ${from} · ${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'? kW'}${extra||''}</div>
  <div style="color:${avCol(s.av)};font-weight:700">● ${avShort(s.av)}</div></div>${btn}</div>`}
@@ -1321,6 +1349,7 @@ function render(){
  const P=plan;
  const stopLi=(s,i)=>`<li><span class="tm">${fmtT(s.eta)}</span><div><div class="nm"><span class="dot" style="background:${pcol(s.prov)}"></span>${i+1}. ${esc(s.own?s.name:sname(s))}${s.own?' <span class="tag">dein Ladestopp</span>':''}</div>
    ${!s.own&&s.addr?`<div class="sub">${esc(s.addr)}</div>`:''}
+   <div class="sub" id="am-${i}"></div>
    <div class="sub">${esc(s.label||s.prov)}${s.op&&s.prov==='Andere'?' ('+esc(s.op)+')':''} · ${s.kw?Math.round(s.kw)+' kW':'Leistung unbekannt'}${s.pil?' · '+(s.pilKnown?'':'ca. ')+s.pil+' Säule'+(s.pil>1?'n':''):''} · km ${n0(s.km)} · ${n1(s.T)} °C</div>
    ${s.kwWhy?`<div class="sub">⚡ ${esc(s.kwWhy)}.</div>`:''}
    ${s.det?`<div class="sub">↪ ${n1(s.off/1000)} km neben der Strecke – Umweg ca. ${Math.round(s.det*60)} min (in der Ladezeit enthalten).</div>`:''}
@@ -1361,7 +1390,7 @@ function render(){
      :'<p class="note">Verkehr ist nicht eingerechnet. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr.</p>'}</div>`;
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
  drawChart(r);if(map)map.invalidateSize();drawMap(r);tcmpFill(r);
- fillAvail(r,++rtok);jamGeo(r,rtok);
+ fillAvail(r,++rtok);jamGeo(r,rtok);amFill(r,rtok);
  $('#drive-go').onclick=()=>driveStart(false);$('#drive-sim').onclick=()=>driveStart(20);
  $('#rt-clear').hidden=false;
 }
@@ -1413,6 +1442,8 @@ async function fillAlts(r,s,i,tok){
    <div class="av">${avTxt(av)}</div>
    <div class="actions" style="margin-top:6px"><button class="btn sec small" type="button" data-take="${esc(x.id)}">Stattdessen hier laden</button><a class="btn sec small" href="https://maps.apple.com/?daddr=${x.c[1]},${x.c[0]}">Apple Karten</a></div></div>`}));
  if(tok===rtok&&$('#alt-'+i))box.innerHTML=rows.join('')}
+async function amFill(r,tok){const L=r.stops.filter(s=>!s.own);const show=()=>r.stops.forEach((s,i)=>{const el=$('#am-'+i);if(el&&!s.own)el.innerHTML=amHtml(amGet(s.c))});show();
+ try{await amenities(L)}catch(e){}if(tok===rtok&&R[sel]===r)show()}
 async function fillAvail(r,tok){
  await Promise.all(r.stops.map(async(s,i)=>{
   let v;try{v=await avail(s,plan.minkw)}catch(e){if(tok===rtok&&$('#av-'+i))$('#av-'+i).innerHTML=`<span class="sub">Belegung nicht abrufbar (${esc(e.message)})</span>`;return}
@@ -1984,6 +2015,7 @@ function renderStats(){const el=$('#stats');if(!el)return;const[a,b]=stRange(stR
   <div class="tile"><div class="k">Geladen</div><div class="v">${n1(ckwh)} kWh</div><div class="s">${C.length} ${C.length===1?'Ladevorgang':'Ladevorgänge'}</div></div>
   <div class="tile"><div class="k">Ladekosten</div><div class="v">${eur(ceur)}</div><div class="s">${C.length?'erfasste Ladevorgänge':'keine erfasst'}</div></div>
   <div class="tile"><div class="k">Fahrstrom</div><div class="v">${eur(est)}</div><div class="s">${km>0?n1(est/km*100)+' ct/km · ':''}zum EnBW-Preis</div></div></div>
+  ${C.length?`<p class="note">Geladen nach Anbieter: ${Object.entries(C.reduce((o,c)=>{const k=c.prov==='home'?'Zuhause':c.prov==='enbw'?'EnBW':c.prov==='electra'?'Electra':c.prov==='other'?'Andere':(c.prov||'?');o[k]=o[k]||{k:0,e:0};o[k].k+=c.kwh;o[k].e+=c.eur;return o},{})).map(([k,v])=>`${esc(k)} ${n1(v.k)} kWh für ${eur(v.e)}${v.k>0?` (${n0(v.e/v.k*100)} ct/kWh)`:''}`).join(' · ')}</p>`:''}
   ${!T.length&&!C.length?'<p class="note">In diesem Zeitraum ist noch nichts erfasst.</p>':''}`}
 $$('#st-seg button').forEach(b=>b.onclick=()=>{stR=b.dataset.r;$$('#st-seg button').forEach(x=>x.classList.toggle('on',x===b));renderStats()});
 function atMsg(t){try{localStorage.setItem('g9.atmsg',JSON.stringify({t:Date.now(),m:t}))}catch(e){}atUI()}
@@ -2842,6 +2874,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.33','Annehmlichkeiten an Ladern: 🚻 WC, 🍴 Essen, ☕ Café, 🛒 Einkauf, 🅿️ Raststätte – im Fahrplan je Ladestopp und in „⚡ Ladesäulen“, dort auch als Filter (aus OpenStreetMap)','Statistik: Ladekosten je Anbieter mit Ø ct/kWh'],
  ['2.32','TomTom-Kontingent aufgebraucht? Die App pausiert TomTom automatisch bis Mitternacht und plant solange mit OpenStreetMap/MobiData – „TomTom jetzt wieder versuchen“ unter Einstellungen','Navigationskarte wahlweise von OpenStreetMap (spart TomTom-Kontingent)','Abfragen-Zähler zeigt auch die Monatssumme'],
  ['2.31','Ladekurve nach Akkutemperatur: aus deinen Ladungen lernt die App Kurven für kalten, milden und warmen Akku (Einstellungen → Ladekurve)','Bei kaltem Wetter steht am Ladestopp, wie viele Minuten Vorwärmen spart – aus deinen Ladungen oder geschätzt'],
  ['2.30','Tempo-Vergleich unter den Routen: dieselbe Strecke mit 10 und 20 km/h weniger – mit Tipp, wann sich langsamer lohnt (weniger Ladestopps, kaum später da), per Tipp übernehmen'],

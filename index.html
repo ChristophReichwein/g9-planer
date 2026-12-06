@@ -247,7 +247,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1820,6 +1820,7 @@ function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFi
   // Strecke erst zählen, wenn sich die Position deutlich über die GPS-Ungenauigkeit hinaus bewegt hat (sonst summiert sich Zittern im Stand)
   if((f.acc||10)<=60&&d/Math.max(dt,1)*3.6<250&&!idle&&d>Math.max(15,(f.acc||10)*1.5)){gtrip.km+=d/1000;if(v>5||d/Math.max(dt,1)*3.6>5)gtrip.mov+=dt*1000;gtrip.last=p;gtrip.lt=f.t;gTrk(p,v,f.t)}}
  if(gtrip&&fresh)gtrip.hb=f.t;
+ if(gtrip){if(!gtrip.kh)gtrip.kh=[];const lh=gtrip.kh.at(-1);if(!lh||now-lh[0]>=20e3){gtrip.kh.push([now,+gtrip.km.toFixed(3)]);if(gtrip.kh.length>600)gtrip.kh=gtrip.kh.filter((x,i)=>i%2===0)}}
  v=v??0;if(f.v==null&&v>5&&!(kwO!=null&&kwO>3)&&(f.acc||10)>25)v=0; // geschätztes Tempo bei ungenauem GPS ohne Bestätigung: kein Fahrtbeginn
  if(!gtrip){if(v<=5||!fresh)return;
   gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null,vmax:0,trk:[[+p[0].toFixed(5),+p[1].toFixed(5),0,Math.round(v)]]};atrip=null;atSave();
@@ -1830,6 +1831,9 @@ function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFi
  else if(now-gtrip.stopT>5*60e3){gtripEnd('Stillstand');return}
  if(now-(gtrip.sv||0)>10e3){gtrip.sv=now;gSave();atUI()}}
 // Strecke für die Fahrtdetails: Punkt alle ~80 m (Länge, Breite, Sekunden ab Start, km/h), höchstens ~800 Punkte
+// gefahrene km zu einem Zeitpunkt (Ladestand vom Auto ist oft einige Minuten alt)
+function gKmAt(ts){const g=gtrip;if(!g)return 0;const h=g.kh||[];if(!h.length||ts>=Date.now()-20e3)return g.km;
+ let a=[g.t0,0];for(const x of h){if(x[0]>ts){const f=(ts-a[0])/Math.max(1,x[0]-a[0]);return a[1]+(x[1]-a[1])*Math.max(0,Math.min(1,f))}a=x}return a[1]}
 function gTrk(p,v,t){const g=gtrip;if(!g)return;if(!Array.isArray(g.trk))g.trk=[];const k=g.trk,l=k.at(-1),vv=Math.round(Math.max(0,v||0));
  if(vv<250&&vv>(g.vmax||0))g.vmax=vv;
  if(!l||hav([l[0],l[1]],p)>=80){k.push([+p[0].toFixed(5),+p[1].toFixed(5),Math.round((t-g.t0)/1000),vv]);if(k.length>800)g.trk=k.filter((x,i)=>i%2===0||i===k.length-1)}}
@@ -1839,7 +1843,7 @@ function gtripEnd(why){if(!gtrip)return;const g=gtrip;gtrip=null;g.why=why;
 function gFeed(d){const ts=d.ts?+d.ts:Date.now();
  if(gtrip){if(d.charging){gtripEnd('Ladestopp')}
   else{if(ts<=gtrip.t0&&(gtrip.s0t==null||ts>gtrip.s0t)||gtrip.soc0==null){gtrip.soc0=d.soc;gtrip.s0t=ts}
-   if(ts>gtrip.t0){gtrip.sL=d.soc;gtrip.sLt=ts}if(d.soh!=null)gtrip.soh=d.soh;if(d.temp!=null)gtrip.temp1=d.temp;gSave()}}
+   if(ts>gtrip.t0){gtrip.sL=d.soc;gtrip.sLt=ts;gtrip.sLkm=gKmAt(ts)}if(d.soh!=null)gtrip.soh=d.soh;if(d.temp!=null)gtrip.temp1=d.temp;gSave()}}
  if(gpend){if(!d.charging&&ts>=gpend.t1-3*60e3&&ts<=gpend.t1+20*60e3){gpend.sL=d.soc;gpend.sLt=ts;gFinal()}
   else if(d.charging||Date.now()-gpend.t1>30*60e3)gFinal()}}
 async function gFinal(){const g=gpend;if(!g)return;gpend=null;gSave();
@@ -2148,7 +2152,7 @@ function atMsg(t){try{localStorage.setItem('g9.atmsg',JSON.stringify({t:Date.now
 function atUse(s0,s1,km,soh){if(s0==null||s1==null)return '';const d=s0-s1;if(d<0.05)return ' · Akku bisher ±0 %';
  const kwh=d/100*(soh>50&&soh<=100?car.cap*soh/100:car.cap);return ` · Akku −${n1(d)} % (${n1(kwh)} kWh${km>=3?', Ø '+n1(kwh/km*100)+' kWh/100 km':''})`}
 function atLine(){if(!autoOn())return '';
- if(gtrip)return `● Fahrt wird erfasst (GPS) seit ${fmtT(new Date(gtrip.t0))}: ${n1(gtrip.km)} km${gtrip.soc0!=null?' · Start '+n1(gtrip.soc0)+' %':''}${atUse(gtrip.soc0,gtrip.sL,gtrip.km,gtrip.soh)}${gtrip.stopT?' · steht':''}`;
+ if(gtrip)return `● Fahrt wird erfasst (GPS) seit ${fmtT(new Date(gtrip.t0))}: ${n1(gtrip.km)} km${gtrip.soc0!=null?' · Start '+n1(gtrip.soc0)+' %':''}${atUse(gtrip.soc0,gtrip.sL,gtrip.sLkm??gtrip.km,gtrip.soh)}${gtrip.sLt&&Date.now()-gtrip.sLt>3*60e3?` (Akkustand von ${fmtT(new Date(gtrip.sLt))})`:''}${gtrip.stopT?' · steht':''}`;
  if(gpend)return `Fahrt beendet (${n1(gpend.km)} km) – warte auf aktuellen Ladestand vom Auto …`;
  if(atrip&&atrip.odo1>atrip.odo0+0.5)return `● Fahrt wird erfasst seit ${fmtT(new Date(atrip.t0))}: ${n1(atrip.odo1-atrip.odo0)} km, ${n1(atrip.soc0)} → ${n1(atrip.soc1)} %${atUse(atrip.soc0,atrip.soc1,atrip.odo1-atrip.odo0,atrip.soh)}`;return ''}
 function atUI(){const ind=$('#at-ind'),ln=atLine();if(ind){ind.hidden=!/●/.test(ln);}const el=$('#tr-ast');if(!el)return;$('#tr-auto').checked=autoOn();let h='';
@@ -2479,7 +2483,7 @@ function dvLogic(){const km=D.km,P=D.P;if(km==null)return;
  if(next!==D.next){D.next=next;D.av=null;dvAvail()}
  D.at=atStop||null;
  dvKf();const soc=dvSocNow();
- let s2=soc.v,k0=km,tH=0;for(const s of D.stops.filter(s=>s.km>km+0.3)){s2-=dvEf(k0,s.km);s2=Math.max(s2,s.to);tH+=s.own?Math.max(s.h,(s.stay||0)/60):s.h;k0=s.km}
+ let s2=soc.v,k0=km,tH=0;for(const s of D.stops.filter(s=>s.km>km+0.3&&s.km<D.dist-0.5)){ /* Laden am Ziel selbst kommt erst nach der Ankunft */s2-=dvEf(k0,s.km);s2=Math.max(s2,s.to);tH+=s.own?Math.max(s.h,(s.stay||0)/60):s.h;k0=s.km}
  s2-=dvEf(k0,D.dist);
  D.dest={soc:s2,eta:new Date(Date.now()+dvTto(D.dist)*1000+tH*3600e3),dkm:D.N&&D.m!=null?(D.N.cm.at(-1)-D.m)/1000:D.dist-km};
  if(atStop){dvOnce('at'+atStop.id,`Ladestopp ${short(atStop)} erreicht. Laden auf ${Math.round(atStop.to)} Prozent, etwa ${Math.max(1,Math.round(atStop.h*60))} Minuten.`,1);return}
@@ -3038,6 +3042,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.41.1','Navigation: Ziel zeigt die Ankunft vor dem Laden, wenn am Ziel geladen wird (vorher fälschlich schon mit dem geladenen Akku)','Fahrt-Erfassung: Verbrauch nur über die Strecke bis zum Zeitpunkt des Akkustands vom Auto – kein zu niedriger Ø mehr bei verzögerten Daten'],
  ['2.41','Navigation übersichtlicher: Vollbild ohne Adressleiste (abschaltbar unter Einstellungen), Tempo und Tempolimit auf der Karte, Akku kompakt in einer Zeile, Ziel und Verkehr nebeneinander, Zwischenziel nicht mehr doppelt, wenn es der nächste Ladestopp ist'],
  ['2.40','Navigation „＋ Ziel“: Favoriten und letzte Ziele direkt zum Antippen'],
  ['2.39','Verkehrsmeldungen der Autobahn GmbH (kostenlos, ohne Schlüssel) als Ersatz, wenn TomTom keinen Verkehr liefert: Staus, Unfälle und Sperrungen in der Planung und in der Navigation (Karte, Verkehrsfeld, Ansage beim Antippen)'],

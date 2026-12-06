@@ -35,6 +35,10 @@ header h1{font:700 22px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;margin:0;l
 header h1 b{color:#2cc7c0}
 nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
 nav button{background:transparent;color:#c5ced5;border:1px solid #333c45;border-radius:8px;padding:8px 14px;font:600 15px Barlow,sans-serif;min-height:40px;cursor:pointer}
+.hdr-ch{margin-left:auto;background:#1e252c;color:#2cc7c0;border:1px solid #2cc7c0;border-radius:8px;padding:8px 14px;font:700 15px Barlow,sans-serif;min-height:40px;cursor:pointer}
+#chm{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}#chm[hidden]{display:none}
+#chm .box{background:var(--panel);color:var(--ink,inherit);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;padding:16px 18px;box-shadow:0 10px 40px #0008}
+#chm .seg{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}#chm .seg .btn.on{outline:3px solid var(--acc)}#chm .ch-row{flex-wrap:wrap}#chm .ch-b{display:flex;gap:6px;flex-wrap:wrap}
 nav button.on{background:#2cc7c0;color:#0d1114;border-color:#2cc7c0}
 main{max-width:1400px;margin:0 auto;padding:16px max(2vw,10px)}
 .view{display:none}.view.on{display:block}
@@ -42,10 +46,11 @@ main{max-width:1400px;margin:0 auto;padding:16px max(2vw,10px)}
 .fgrid .row{gap:10px}.fgrid select{width:100%}
 .gorow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.gorow .btn{min-width:240px}.gorow .status{flex:1;margin:0}
 .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
-.mapcol{position:sticky;top:10px}
+.mapcol{position:static;min-width:0}#res-left .card{margin-top:14px}#res-side .fp{margin-top:14px}
+.leaflet-control-layers-expanded{padding:3px 8px!important;font-size:13px}.leaflet-control-layers-base label{margin:2px 0}.leaflet-control-layers-base label>span,.leaflet-control-layers-base label>div{display:flex;align-items:center;gap:5px}.leaflet-control-layers input{width:14px!important;height:14px!important;min-height:0!important;margin:0!important;padding:0!important}
 #res-side .alts{margin-top:0}#res-more .two{margin-top:16px}
 @media(max-width:1000px){.fgrid{grid-template-columns:1fr 1fr}.fgrid .fcol:first-child{grid-column:1/-1}}
-@media(max-width:700px){.gorow .btn,.gorow .status{flex:1 1 100%}.fgrid,.pgrid{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}#map{height:55vh}}
+@media(max-width:700px){.gorow .btn,.gorow .status{flex:1 1 100%}.fgrid,.pgrid{grid-template-columns:minmax(0,1fr)}.mapcol{position:static}#map{height:300px}}
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -71,7 +76,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .inline{display:flex;gap:6px}.inline input{flex:1}.inline select{width:auto;flex:none;padding:8px 6px}
 .status{margin-top:12px;font-size:14px;color:var(--mut);min-height:20px}
 .status.err{color:var(--warn)}
-#map{height:calc(100vh - 100px);max-height:820px;min-height:320px;border-radius:12px;border:1px solid var(--line);z-index:0}
+#map{height:380px;border-radius:12px;border:1px solid var(--line);z-index:0}
 .alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
 .alt{text-align:left;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ink);font:15px Barlow,sans-serif}
 .alt.on{border-color:var(--acc);background:var(--acc2)}
@@ -224,14 +229,22 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </style>
 </head>
 <body>
+<div id="chm" hidden role="dialog" aria-modal="true" aria-label="Ladesäulen in der Nähe"><div class="box">
+ <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;flex:1">⚡ Ladesäulen in der Nähe</h2><button class="btn sec small" type="button" id="chm-x">✕ Schließen</button></div>
+ <div class="seg" id="chm-at"><button class="btn sec small" type="button" data-at="me">📍 Um meinen Standort</button><button class="btn sec small" type="button" data-at="to">🏁 Am Ziel</button><button class="btn sec small" type="button" data-at="car">🚗 Um das Auto</button></div>
+ <div class="seg" style="align-items:center"><label>Umkreis <select id="chm-r"><option value="10">10 km</option><option value="20" selected>20 km</option><option value="30">30 km</option><option value="50">50 km</option></select></label>
+  <label class="chk"><input type="checkbox" id="chm-mine" checked> nur meine Anbieter</label><label class="chk"><input type="checkbox" id="chm-kw" checked> ab <span id="chm-kwv">150</span> kW</label></div>
+ <div id="chm-l"></div>
+</div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.27</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.28</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
   <button data-v="car">Einstellungen</button>
  </nav>
+ <button type="button" id="hdr-ch" class="hdr-ch" title="Schnelllader in der Nähe suchen">⚡ Ladesäulen</button>
 </header>
 <main>
 
@@ -285,7 +298,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  </div>
  <div id="res-wrap">
   <div class="pgrid">
-   <div class="mapcol"><div id="map"></div></div>
+   <div class="mapcol"><div id="map"></div><div id="res-left"></div></div>
    <div id="res-side"><div class="empty card">Start und Ziel eingeben, dann vergleiche ich bis zu drei Routen mit Verbrauch, Wetter und Ladestopps.</div></div>
   </div>
   <div id="res-more"></div>
@@ -841,6 +854,43 @@ const chName=s=>{const n=s.name||'';if(n&&!/_|\d{4,}|^[A-Z]{2}\*/.test(n)&&n.len
 // Adresse unter dem Namen; steht die Straße schon im Namen, nur PLZ und Ort
 const chAddr=s=>{const a=s.addr||'';if(!a)return '';const st=a.split(',')[0].trim();return chName(s).includes(st)?a.split(',').slice(1).join(',').trim():a};
 const chX=s=>({t:chName(s)+(s.addr?', '+s.addr:''),c:s.c});
+/* ---------- Ladesäulen-Suche aus dem Kopf (jederzeit) ---------- */
+let chmAt='me',chmL=[],chmTok=0;
+function chmPos(){if(chmAt==='to')return pick.to?pick.to.c:null;if(chmAt==='car')return lastAbrp&&lastAbrp.lat!=null?[lastAbrp.lon,lastAbrp.lat]:null;
+ if(typeof D!=='undefined'&&D&&D.fix)return[D.fix.lon,D.fix.lat];return gFix?[gFix.lon,gFix.lat]:null}
+function chmSoc(){return obdNow&&obdNow.soc!=null?obdNow.soc:lastAbrp&&lastAbrp.soc!=null?lastAbrp.soc:null}
+function chmOpen(){$('#chm').hidden=false;$('#chm-kwv').textContent=plan.minkw||150;if(chmAt==='to'&&!pick.to)chmAt='me';chmLoad()}
+function chmClose(){$('#chm').hidden=true}
+async function chmLoad(){const box=$('#chm-l'),tok=++chmTok;
+ $$('#chm-at button').forEach(b=>{b.classList.toggle('on',b.dataset.at===chmAt);if(b.dataset.at==='to')b.hidden=!pick.to;if(b.dataset.at==='car')b.hidden=!(lastAbrp&&lastAbrp.lat!=null)});
+ let c=chmPos();
+ if(!c&&chmAt==='me'){box.innerHTML='<p class="note">Standort wird ermittelt …</p>';
+  try{c=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(q=>ok([q.coords.longitude,q.coords.latitude]),no,{enableHighAccuracy:true,timeout:15000,maximumAge:30000}))}
+  catch(e){if(tok===chmTok)box.innerHTML='<p class="note">Standort nicht verfügbar – bitte Ortung erlauben oder „Am Ziel“ wählen.</p>';return}}
+ if(!c){box.innerHTML='<p class="note">Für diese Auswahl ist kein Ort bekannt.</p>';return}
+ if(tok!==chmTok)return;box.innerHTML='<p class="note">Suche Schnelllader …</p>';
+ const mine=$('#chm-mine').checked;let ops=mine?{enbw:plan.enbw,electra:plan.electra,other:plan.other}:{enbw:false,electra:false,other:true};if(!ops.enbw&&!ops.electra&&!ops.other)ops={enbw:true,electra:true,other:false};
+ try{let l=await mdNear(c,+$('#chm-r').value,ops);if(tok!==chmTok)return;
+  if($('#chm-kw').checked){const m=(plan.minkw||150)*0.95;l=l.filter(s=>!s.kw||s.kw>=m)}
+  chmL=l.slice(0,30);const soc=chmSoc(),from=chmAt==='to'?'vom Ziel':chmAt==='car'?'vom Auto':'von dir';
+  box.innerHTML=chmL.length?chmL.map((s,i)=>{const arr=soc!=null&&chmAt!=='to'?soc-s.dist*1.3*dvCons()/car.cap*100:null;
+   return chRow(s,`<div class="ch-b"><button class="btn sec small" type="button" data-chm="to" data-i="${i}">Als Ziel</button><button class="btn sec small" type="button" data-chm="via" data-i="${i}">＋ Zwischenstopp</button><button class="btn small" type="button" data-chm="go" data-i="${i}">🧭 Hinfahren</button></div>`,from,arr!=null?` · Ankunft ca. ${Math.max(0,Math.round(arr))} %`:'')}).join('')
+   :'<p class="note">Keine passenden Schnelllader in diesem Umkreis gefunden.</p>'}
+ catch(e){if(tok===chmTok)box.innerHTML=`<p class="note">Ladesäulen gerade nicht abrufbar (${esc(e.message||String(e))}).</p>`}}
+function chmPlan(){$$('nav button').find(b=>b.dataset.v==='plan')?.click()}
+$('#hdr-ch').onclick=chmOpen;$('#chm-x').onclick=chmClose;$('#chm').addEventListener('click',e=>{if(e.target.id==='chm')chmClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#chm').hidden)chmClose()});
+$$('#chm-at button').forEach(b=>b.onclick=()=>{chmAt=b.dataset.at;chmLoad()});
+['#chm-r','#chm-mine','#chm-kw'].forEach(q=>$(q).onchange=chmLoad);
+$('#chm-l').addEventListener('click',e=>{const b=e.target.closest('[data-chm]');if(!b)return;const s=chmL[+b.dataset.i];if(!s)return;const x=chX(s),k=b.dataset.chm;chmClose();
+ if(k==='go'){if(typeof D!=='undefined'&&D){if(D.free)dvFreeTo(x);else driveReplan({to:x,keep:false});return}
+  const c=gFix?[gFix.lon,gFix.lat]:null;if(c){pick.from={t:'Aktueller Standort',c};$('#from').value='Aktueller Standort'}
+  toPick(x);for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
+  depManual=false;$('#dep').value=nowLocal();chmPlan();window.driveResume='gps';$('#go').click();return}
+ chmPlan();
+ if(k==='to'){toPick(x);status(`${chName(s)} als Ziel gesetzt – wird berechnet …`)}
+ else{addVia(x,0,80);saveVias();status(`${chName(s)} als Zwischenstopp eingetragen (laden auf 80 %) – wird berechnet …`)}
+ if(pick.to)$('#go').click()});
 function chRow(s,btn,from,extra){return `<div class="ch-row"><span class="dot" style="background:${pcol(s.prov)}"></span><div class="ch-t"><b>${esc(chName(s))}</b>${chAddr(s)?`<div style="font-size:.95em">${esc(chAddr(s))}</div>`:''}
  <div style="color:var(--mut);font-size:.9em">${n1(s.dist)} km ${from} · ${esc(s.prov==='Andere'&&s.op?s.op:s.prov)} · ${s.kw?Math.round(s.kw)+' kW':'? kW'}${extra||''}</div>
  <div style="color:${avCol(s.av)};font-weight:700">● ${avShort(s.av)}</div></div>${btn}</div>`}
@@ -1182,7 +1232,7 @@ function setTo(id,v){const r=R[sel];if(!r)return;
  Object.assign(r,nx);render();
  status(v===''?'Ladeziel wieder vom Planer – Rest neu berechnet.':`Laden auf ${v} % übernommen – Ladezeit, Kosten und weitere Stopps neu berechnet.`)}
 let dzL=[];
-async function fillDz(tok){const box=$('#dz');if(!box||!pick.to)return;
+async function fillDz(tok){const box=$('#dz');if(!box||!pick.to)return; // (seit v2.28 ohne Karte – Suche über „⚡ Ladesäulen“ im Kopf)
  try{const l=await mdNear(pick.to.c,20,{enbw:true,electra:true,other:false});if(tok!==rtok)return;dzL=l.slice(0,8);
   box.innerHTML=dzL.length?dzL.map((s,i)=>chRow(s,`<button class="btn sec small" type="button" data-dz="${i}">＋ Stopp</button>`,'vom Ziel')).join(''):'<p class="note">Keine EnBW- oder Electra-Schnelllader im Umkreis von 20 km gefunden.</p>'}
  catch(e){if(tok===rtok)box.innerHTML=`<p class="note">Lader am Ziel gerade nicht abrufbar (${esc(e.message)}).</p>`}}
@@ -1224,12 +1274,9 @@ function render(){
   ${r.prefInfo?`<p class="note" style="margin:-4px 0 12px">⚡ ${esc(r.prefInfo)}</p>`:''}
   ${r.avoid.size?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Von dir gemieden:</b> ${[...r.avoid].map(id=>esc(sname(r.S.find(x=>x.id===id)||{name:'Ladestation'}))).join(', ')} <button class="btn sec small" type="button" data-unavoid>Zurücksetzen</button></div>`:''}
   ${r.blocked.length?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Umgeplant wegen Belegung:</b> ${r.blocked.map(b=>`${esc(b.name)} (km ${n0(b.km)}, ${b.free} von ${b.total} frei)`).join(', ')} – stattdessen andere Ladestopps gewählt.</div>`:''}
-  <div class="card"><h2>Ladestand entlang der Strecke</h2><div class="fig"><svg id="chart"></svg></div>
-   <div class="actions"><a class="btn" href="${gUrl}">Mit Stopps in Google Maps öffnen (inkl. Verkehr)</a></div></div>
-  <div class="card" style="margin-top:14px"><h2>Laden am Ziel</h2><p class="note" style="margin-top:0">EnBW und Electra im Umkreis von 20 km um ${esc(pick.to.t.split(',')[0])}, Belegung von jetzt. „＋ Stopp“ setzt den Lader als letzten Halt vor dem Ziel (laden auf 80 %) und rechnet neu.</p><div id="dz"><p class="note">Suche Schnelllader …</p></div></div>`;
- $('#res-more').innerHTML=`
-  <div class="two">
-   <div class="card"><h2>Fahrplan</h2><div class="actions" style="margin-bottom:10px"><button class="btn" type="button" id="drive-go">🧭 Navigation starten</button><button class="btn sec small" type="button" id="drive-sim" title="Fährt die Route im Zeitraffer ab – zum Ausprobieren">Simulation</button></div><ul class="tl">${tl}</ul></div>
+  <div class="card fp"><h2>Fahrplan</h2><div class="actions" style="margin-bottom:10px"><button class="btn" type="button" id="drive-go">🧭 Navigation starten</button><button class="btn sec small" type="button" id="drive-sim" title="Fährt die Route im Zeitraffer ab – zum Ausprobieren">Simulation</button><a class="btn sec small" href="${gUrl}" target="_blank" rel="noopener" title="Mit allen Stopps in Google Maps öffnen (inkl. Verkehr)">🗺 Google Maps</a></div><ul class="tl">${tl}</ul></div>`;
+ $('#res-more').innerHTML='';
+ $('#res-left').innerHTML=`
    <div class="card"><h2>Wohin die Energie geht</h2><div class="bars">${bars}</div>
     <p class="note">Gesamt ${n1(r.E)} kWh für ${n0(r.dist)} km (${n1(r.E/r.dist*100)} kWh/100 km). Ø Tempo ${n0(r.dist/r.drive)} km/h, max. ${plan.vmax} km/h.</p>
     <p class="note">Strom für die ganze Fahrt ≈ ${eur(r.E/(1-price.loss/100)*price.enbw/100)} zum EnBW-Preis (${n1(r.E/(1-price.loss/100)*price.enbw/r.dist)} ct/km). An den Ladestopps nachgeladen: ${n1(r.stops.reduce((a,s)=>a+s.cost.kwh,0))} kWh für ${eur(r.cost)}.</p>
@@ -1237,17 +1284,16 @@ function render(){
     <p class="note">Prognose von Open-Meteo (in Deutschland v. a. Wettermodell des DWD), stündlich, etwa alle 40 km – jeweils zu der Uhrzeit, zu der du dort bist, Ladepausen eingerechnet. Wind ist auf deine Fahrtrichtung umgerechnet (Gegenwind kostet, Rückenwind spart); Böen bleiben unberücksichtigt.</p>
     ${r.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
     ${r.rt.src==='tomtom'?(r.rt.jams.length?`<h3>Verkehr (TomTom, Stand ${fmtT(new Date())})</h3><ul class="tl">${r.rt.jams.map((j,i)=>jamItem(r,j,i)).join('')}</ul>`:'<p class="note">Aktuell keine nennenswerten Verkehrsstörungen (TomTom).</p>')
-     :'<p class="note">Verkehr ist nicht eingerechnet. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr.</p>'}</div>
-  </div>`;
+     :'<p class="note">Verkehr ist nicht eingerechnet. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr.</p>'}</div>`;
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
- drawChart(r);drawMap(r);
- fillAvail(r,++rtok);jamGeo(r,rtok);fillDz(rtok);
+ drawChart(r);if(map)map.invalidateSize();drawMap(r);
+ fillAvail(r,++rtok);jamGeo(r,rtok);
  $('#drive-go').onclick=()=>driveStart(false);$('#drive-sim').onclick=()=>driveStart(20);
  $('#rt-clear').hidden=false;
 }
 // Route löschen: Ergebnisse, Ziel und Zwischenziele weg – Start und Einstellungen bleiben
 const RES_EMPTY=$('#res-side').innerHTML;
-$('#rt-clear').onclick=()=>{R=[];sel=0;rtok++;$('#res-side').innerHTML=RES_EMPTY;$('#res-more').innerHTML='';
+$('#rt-clear').onclick=()=>{R=[];sel=0;rtok++;$('#res-side').innerHTML=RES_EMPTY;$('#res-more').innerHTML='';$('#res-left').innerHTML='';
  if(map){layer.clearLayers();map.closePopup();map.setView([50.5,9.5],6)}
  for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
  pick.to=null;$('#to').value='';try{localStorage.removeItem('g9.last.to')}catch(e){}favUI();
@@ -2622,6 +2668,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.28','Planen übersichtlicher: Fahrplan mit „Navigation starten · Simulation · Google Maps“ direkt unter den Routen, Karte flacher, „Ladestand entlang der Strecke“ entfällt','Neu im Kopf: „⚡ Ladesäulen“ – jederzeit Schnelllader um deinen Standort, am Ziel oder ums Auto suchen (Umkreis 20 km), mit Belegung und Ankunfts-Ladestand; als Ziel, Zwischenstopp oder direkt hinfahren'],
  ['2.27','Satellitenansicht: in Planen oben rechts „🛰 Satellit“, in Navigation, Kartenansicht ohne Ziel und Simulation unten links neben der Ausrichtung – mit Straßen und Ortsnamen darüber'],
  ['2.26.5','Fahrtaufzeichnung: „steht“ erschien beim Rollen (wenig Leistung) und unter Brücken/in Tunneln – jetzt zählt das GPS-Tempo, und ohne GPS-Empfang erkennt die App über den OBD-Adapter, dass du weiterfährst'],
  ['2.26.3','Mein Verbrauch: Feld „Fahrt eintragen“ (Car-Scanner, Eingabe von Hand) entfernt – der Schalter für die automatische Erfassung steht jetzt bei „Dein persönlicher Faktor“'],

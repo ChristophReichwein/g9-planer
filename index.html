@@ -240,7 +240,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.36</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.37</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -575,6 +575,15 @@ function addVia(x,stay=0,ch=0,before=null){
 $('#addvia').onclick=()=>{addVia();$('#'+vias.at(-1).id).focus()};
 try{(JSON.parse(localStorage.getItem('g9.vias'))||[]).forEach(v=>addVia(v.x,v.stay,v.ch||0))}catch(e){}
 geoBox('from');geoBox('to',true,()=>favUI());
+/* Start ist standardmäßig der aktuelle Standort – die Position wird erst beim Berechnen frisch geholt */
+function fromHere(){pick.from={t:'Aktueller Standort',here:true,c:null};$('#from').value='Aktueller Standort'}
+async function hereFix(){if(gFix&&Date.now()-gFix.t<120e3)return[gFix.lon,gFix.lat];
+ if(navigator.geolocation)try{return await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(q=>ok([q.coords.longitude,q.coords.latitude]),no,{enableHighAccuracy:true,timeout:12000,maximumAge:60000}))}catch(e){}
+ if(gFix&&Date.now()-gFix.t<15*60e3)return[gFix.lon,gFix.lat];
+ return lastAbrp&&lastAbrp.lat!=null&&Date.now()/1000-(lastAbrp.ts||0)<3600?[lastAbrp.lon,lastAbrp.lat]:null}
+fromHere();
+// nach längerer Pause (Auto aus, App im Hintergrund) wieder vom aktuellen Standort starten
+{let hidT=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)hidT=Date.now();else if(hidT&&Date.now()-hidT>20*60e3&&!(typeof D!=='undefined'&&D)&&!pick.from?.here){fromHere();status('Start wieder auf „Aktueller Standort“ gesetzt.')}})}
 let recent=loadArr('g9.recent'),favs=loadArr('g9.favs');
 const toPick=x=>{pick.to=x;$('#to').value=x.t;save('g9.last.to',x);favUI()};
 function renderRecent(){
@@ -609,7 +618,7 @@ $('#to').addEventListener('input',favUI);$('#socd').addEventListener('input',soc
 function addRecent(x){if(!x||x.t==='Aktueller Standort'||x.t==='Standort des Autos')return;recent=[x,...recent.filter(r=>r.t!==x.t)].slice(0,10);save('g9.recent',recent);renderRecent()}
 renderRecent();
 $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfügbar',1);return}
- status('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{pick.from={c:[p.coords.longitude,p.coords.latitude],t:'Aktueller Standort'};$('#from').value='Aktueller Standort';status('')},()=>status('Standort wurde nicht freigegeben',1),{enableHighAccuracy:true,timeout:15000})};
+ status('Standort wird ermittelt …');navigator.geolocation.getCurrentPosition(p=>{pick.from={c:[p.coords.longitude,p.coords.latitude],t:'Aktueller Standort',here:true};$('#from').value='Aktueller Standort';status('')},()=>status('Standort wurde nicht freigegeben',1),{enableHighAccuracy:true,timeout:15000})};
 
 /* ---------- Formular ---------- */
 const pad=n=>String(n).padStart(2,'0');
@@ -969,7 +978,7 @@ $$('#chm-at button').forEach(b=>b.onclick=()=>{chmAt=b.dataset.at;chmLoad()});
 $('#chm-r').onchange=chmLoad;['#chm-kw','#chm-enbw','#chm-electra','#chm-all','#chm-wc','#chm-food'].forEach(q=>$(q).onchange=chmFSet);
 $('#chm-l').addEventListener('click',e=>{const b=e.target.closest('[data-chm]');if(!b)return;const s=chmL[+b.dataset.i];if(!s)return;const x=chX(s),k=b.dataset.chm;chmClose();
  if(k==='go'){if(typeof D!=='undefined'&&D){if(D.free)dvFreeTo(x);else driveReplan({to:x,keep:false});return}
-  const c=gFix?[gFix.lon,gFix.lat]:null;if(c){pick.from={t:'Aktueller Standort',c};$('#from').value='Aktueller Standort'}
+  const c=gFix?[gFix.lon,gFix.lat]:null;if(c){pick.from={t:'Aktueller Standort',here:true,c};$('#from').value='Aktueller Standort'}
   toPick(x);for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
   depManual=false;$('#dep').value=nowLocal();chmPlan();window.driveResume='gps';$('#go').click();return}
  chmPlan();
@@ -1285,6 +1294,7 @@ $('#go').onclick=async()=>{
  // Ladestand frisch vom Auto holen – außer du hast ihn selbst eingetippt
  if(abrp.tok&&!socManual&&typeof window.driveResume!=='number'){status('Ladestand wird vom Auto geholt …');
   try{await Promise.race([abrpFill(),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
+ if(pick.to&&(!pick.from||pick.from.here||!$('#from').value.trim())){status('Standort wird ermittelt …');const c=await hereFix();if(!c){status('Aktueller Standort nicht verfügbar – bitte Ortung erlauben oder einen Start eingeben.',1);return}pick.from={t:'Aktueller Standort',here:true,c};$('#from').value='Aktueller Standort'}
  const P={...readPlan()};if(!pick.from||!pick.to){status('Bitte Start und Ziel aus der Vorschlagsliste wählen.',1);return}
  const vv=vias.filter(v=>pick[v.id]||$('#'+v.id).value.trim());
  if(vv.some(v=>!pick[v.id])){status('Bitte jedes Zwischenziel aus der Vorschlagsliste wählen (oder mit ✕ entfernen).',1);return}
@@ -2691,7 +2701,7 @@ function navResSave(){if(!D||D.sim||D.arrived)return;try{const o=D.free?{free:tr
  if(!o.free&&!o.to)return;o.t=Date.now();if(D.fix)o.pos=[D.fix.lon,D.fix.lat];localStorage.setItem('g9.navres',JSON.stringify(o))}catch(e){}}
 function navResClear(){try{localStorage.removeItem('g9.navres')}catch(e){}}
 addEventListener('pagehide',navResSave);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')navResSave()});
-function driveStop(keep){if(!D)return;if(!keep)navResClear();dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
+function driveStop(keep){if(!D)return;if(!keep)setTimeout(fromHere,0);if(!keep)navResClear();dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
  try{speechSynthesis.cancel()}catch(e){}if(D.lay)D.lay.remove();if(D.chLay)D.chLay.remove();if(D.me)D.me.remove();$('#dv-chp').hidden=true;D=null;if(!keep){$('#drive').hidden=true;document.body.style.overflow=''}}
 async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvSocNow().v);
  const p=[D.fix.lon,D.fix.lat];
@@ -2701,7 +2711,7 @@ async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvS
  if(opt.to){if(!opt.keep)for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
   pick.to=opt.to;$('#to').value=opt.to.t;save('g9.last.to',opt.to)}
  if(opt.via){const first=opt.last?null:vias.find(v=>pick[v.id]);addVia(opt.via,opt.stay||0,opt.ch||0,first?first.id:null);saveVias()}
- pick.from={t:'Aktueller Standort',c:p};$('#from').value='Aktueller Standort';$('#soc0').value=Math.max(1,Math.min(100,soc));depManual=false;$('#dep').value=nowLocal();
+ pick.from={t:'Aktueller Standort',here:true,c:p};$('#from').value='Aktueller Standort';$('#soc0').value=Math.max(1,Math.min(100,soc));depManual=false;$('#dep').value=nowLocal();
  dvBanner('Ladeplanung wird ab hier neu berechnet …');
  const sim=D.sim?D.simSpd:0;driveStop(true);window.driveResume=sim||'gps';
  $('#go').click()}
@@ -2725,7 +2735,7 @@ $$('#chp-tab button').forEach(b=>b.onclick=()=>{chpT=b.dataset.t;$$('#chp-ops [d
 $$('#chp-ops [data-op]').forEach(i=>i.onchange=()=>chpLoad());
 $('#chp-list').addEventListener('click',e=>{const b=e.target.closest('[data-chp]');if(b&&chpL[+b.dataset.chp])chpTake(chpL[+b.dataset.chp])});
 $('#dv-main').addEventListener('click',e=>{const b=e.target.closest('[data-chgo]');if(!b||!D||!D.chL)return;const s=D.chL[+b.dataset.chgo];if(s)dvFreeTo(chX(s))});
-function dvFreeTo(x){if(D&&D.fix){pick.from={t:'Aktueller Standort',c:[D.fix.lon,D.fix.lat]};$('#from').value='Aktueller Standort'}
+function dvFreeTo(x){if(D&&D.fix){pick.from={t:'Aktueller Standort',here:true,c:[D.fix.lon,D.fix.lat]};$('#from').value='Aktueller Standort'}
  pick.to=x;$('#to').value=x.t;save('g9.last.to',x);for(const v of [...vias])document.querySelector(`#vias [data-id="${v.id}"] button[aria-label]`)?.click();
  depManual=false;$('#dep').value=nowLocal();dvBanner('Route wird berechnet …');driveStop(true);window.driveResume='gps';$('#go').click()}
 const dvqGo=kind=>{const x=pick.dvq;if(!x){$('#dvq-st').textContent='Bitte einen Ort aus der Vorschlagsliste wählen.';return}
@@ -2897,7 +2907,7 @@ function navResume(o){
  pick.to=o.to;$('#to').value=o.to.t;save('g9.last.to',o.to);favUI();
  if(o.soc)$('#soc0').value=Math.max(1,Math.min(100,o.soc));depManual=false;$('#dep').value=nowLocal();
  status('Navigation wird fortgesetzt – Position wird bestimmt …');
- const go=c=>{pick.from={t:'Aktueller Standort',c};$('#from').value='Aktueller Standort';window.driveResume='gps';$('#go').click()};
+ const go=c=>{pick.from={t:'Aktueller Standort',here:true,c};$('#from').value='Aktueller Standort';window.driveResume='gps';$('#go').click()};
  if(!('geolocation' in navigator)){if(o.pos)go(o.pos);else status('Kein Standort verfügbar – bitte Start eintragen.',1);return}
  navigator.geolocation.getCurrentPosition(p=>go([p.coords.longitude,p.coords.latitude]),()=>{if(o.pos)go(o.pos);else status('Kein Standort verfügbar – bitte Start eintragen.',1)},{enableHighAccuracy:true,timeout:10000,maximumAge:60000})}
 {let o=null;try{o=JSON.parse(localStorage.getItem('g9.navres'))}catch(e){}

@@ -240,7 +240,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.38</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.39</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -520,7 +520,7 @@ const fmtT=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const n1=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1});
 const n0=v=>Math.round(v).toLocaleString('de-DE');
 // Abfragezähler je Dienst und Tag (nur auf diesem Gerät)
-const SVC_NAME=h=>/Kartenkacheln/.test(h)?h:/tomtom/.test(h)?'TomTom':/open-meteo/.test(h)?'Open-Meteo':/brightsky/.test(h)?'Bright Sky (DWD)':/opentopodata/.test(h)?'OpenTopoData':/iternio/.test(h)?'ABRP':/mobidata/.test(h)?'MobiData BW':/githubusercontent/.test(h)?'Open EV Data (Fahrzeugliste)':/osrm/.test(h)?'OSRM (Routen ohne TomTom)':/photon/.test(h)?'Photon (Adresssuche)':/overpass/.test(h)?'Overpass (OpenStreetMap)':h;
+const SVC_NAME=h=>/Kartenkacheln/.test(h)?h:/tomtom/.test(h)?'TomTom':/open-meteo/.test(h)?'Open-Meteo':/brightsky/.test(h)?'Bright Sky (DWD)':/opentopodata/.test(h)?'OpenTopoData':/iternio/.test(h)?'ABRP':/mobidata/.test(h)?'MobiData BW':/githubusercontent/.test(h)?'Open EV Data (Fahrzeugliste)':/osrm/.test(h)?'OSRM (Routen ohne TomTom)':/photon/.test(h)?'Photon (Adresssuche)':/overpass/.test(h)?'Overpass (OpenStreetMap)':/autobahn/.test(h)?'Autobahn GmbH (Verkehr)':h;
 function apiHit(h,n=1){try{const d=new Date(),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let o=JSON.parse(localStorage.getItem('g9.cnt')||'null');
  if(!o||o.d!==day)o={d:day,c:{},prev:o&&o.d?{d:o.d,c:o.c}:o?.prev||null,m:o?.m};const k=SVC_NAME(h);o.c[k]=(o.c[k]||0)+n;
  const mo=day.slice(0,7);if(!o.m||o.m.d!==mo)o.m={d:mo,c:{}};o.m.c[k]=(o.m.c[k]||0)+n;localStorage.setItem('g9.cnt',JSON.stringify(o))}catch(e){}}
@@ -776,9 +776,9 @@ let osrmToll=null;
 const RT_NAME={fastest:'Schnellste',shortest:'Kürzeste',eco:'Sparsamste'};
 const rtOpt=()=>`&routeType=${plan.rtype||'fastest'}${plan.notoll?'&avoid=tollRoads':''}`;
 async function osrm(pts){
- const u=`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p[0]+','+p[1]).join(';')}?alternatives=${pts.length===2?3:'false'}&overview=full&geometries=geojson&annotations=distance,duration&steps=false`;
+ const u=`https://router.project-osrm.org/route/v1/driving/${pts.map(p=>p[0]+','+p[1]).join(';')}?alternatives=${pts.length===2?3:'false'}&overview=full&geometries=geojson&annotations=distance,duration&steps=true`;
  let j;if(plan.notoll){try{j=await getJSON(u+'&exclude=toll')}catch(e){osrmToll=false}}else osrmToll=null;if(!j)j=await getJSON(u);else osrmToll=true;if(j.code!=='Ok'||!j.routes?.length)throw new Error('Keine Route gefunden');
- return j.routes.slice(0,3).map(r=>({...r,legM:r.legs.map(l=>l.distance)}))}
+ return j.routes.slice(0,3).map(r=>({...r,refs:r.legs.flatMap(l=>(l.steps||[]).map(x=>x.ref||'')),legs:r.legs.map(({steps,...l})=>l),legM:r.legs.map(l=>l.distance)}))}
 function chunks(rt,vmax){
  const co=rt.geometry.coordinates,an=rt.legs.flatMap(l=>[l.annotation]);
  const dist=an.flatMap(a=>a.distance),dur=an.flatMap(a=>a.duration);
@@ -1452,10 +1452,10 @@ function render(){
     <p class="note">Prognose von Open-Meteo (in Deutschland v. a. Wettermodell des DWD), stündlich, etwa alle 40 km – jeweils zu der Uhrzeit, zu der du dort bist, Ladepausen eingerechnet. Wind ist auf deine Fahrtrichtung umgerechnet (Gegenwind kostet, Rückenwind spart); Böen bleiben unberücksichtigt.</p>
     ${r.notes.map(n=>`<p class="note">${esc(n)}</p>`).join('')}
     ${r.rt.src==='tomtom'?(r.rt.jams.length?`<h3>Verkehr (TomTom, Stand ${fmtT(new Date())})</h3><ul class="tl">${r.rt.jams.map((j,i)=>jamItem(r,j,i)).join('')}</ul>`:'<p class="note">Aktuell keine nennenswerten Verkehrsstörungen (TomTom).</p>')
-     :'<p class="note">Verkehr ist nicht eingerechnet. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr.</p>'}</div>`;
+     :`<div id="ab-pl"><p class="note">Verkehr ist nicht eingerechnet${ttKey?'':'. Mit einem TomTom-Schlüssel (Reiter „Fahrzeug“) plant die App mit Live-Verkehr'}.</p></div>`}</div>`;
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
  drawChart(r);if(map)map.invalidateSize();drawMap(r);tcmpFill(r);
- fillAvail(r,++rtok);jamGeo(r,rtok);amFill(r,rtok);
+ fillAvail(r,++rtok);jamGeo(r,rtok);amFill(r,rtok);abPlan(r,rtok).catch(()=>{});
  if($('#depc-go'))$('#depc-go').onclick=()=>depCheck(r);
  $('#drive-go').onclick=()=>driveStart(false);$('#drive-sim').onclick=()=>driveStart(20);
  $('#rt-clear').hidden=false;
@@ -1559,8 +1559,57 @@ function drawChart(r){
   s.innerHTML=`<path d="${area}" fill="var(--line)" opacity=".7"/>${g}<path d="${line}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>${st}`};
  if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(s);
 }
+/* ---------- Verkehrsmeldungen der Autobahn GmbH (kostenlos, ohne Schlüssel) – Ersatz, wenn TomTom keinen Verkehr liefert ---------- */
+const AB='https://verkehr.autobahn.de/o/autobahn/',abCache=new Map();let abErr='';
+const abRoads=refs=>[...new Set(refs.flatMap(r=>String(r||'').split(/[;\/,]/)).map(r=>(r.trim().match(/^A\s?(\d{1,3})$/)||[])[1]).filter(Boolean).map(n=>'A'+n))].slice(0,14);
+const AB_CAUSE=[[/falschfahrer/i,'Falschfahrer'],[/unfall/i,'Unfall'],[/vollsperrung|gesperrt|sperrung/i,'Sperrung'],[/pannenfahrzeug|liegengebliebene/i,'Pannenfahrzeug'],[/gegenst[äa]nde|ladung/i,'Gegenstände auf der Fahrbahn'],
+ [/baustelle|bauarbeiten/i,'Baustelle'],[/fahrstreifen|spur/i,'Fahrstreifen gesperrt'],[/gl[äa]tte|schnee|eis/i,'Glätte'],[/bergung/i,'Bergungsarbeiten'],[/stockend/i,'stockender Verkehr']];
+function abParse(x,road,svc){if(!x||x.future===true||x.future==='true')return null;
+ const ls=[],g=x.geometry;if(g?.type==='LineString')ls.push(...g.coordinates);else if(g?.type==='MultiLineString')g.coordinates.forEach(l=>ls.push(...l));
+ const c=x.coordinate&&x.coordinate.lat!=null?[+x.coordinate.long,+x.coordinate.lat]:ls[0];if(!c||!isFinite(c[0])||!isFinite(c[1]))return null;
+ const d=(Array.isArray(x.description)?x.description:[]).map(v=>String(v).replace(/\s+/g,' ').trim()).filter(Boolean),txt=[x.title,x.subtitle,...d].join(' ');
+ if(svc==='closure'&&/anschlussstelle|auffahrt|ausfahrt|rastanlage|rastst[äa]tte|parkplatz|tank/i.test(txt)&&!/vollsperrung/i.test(txt))return null; // nur Auf-/Abfahrt gesperrt
+ let delay=+x.delayTimeValue||0;if(!delay){const m=txt.match(/(?:Verz[öo]gerung|Zeitverlust|Wartezeit)[^\d]{0,20}(\d+)\s*Min/i);if(m)delay=+m[1]}
+ const t=String(x.abnormalTrafficType||''),blocked=svc==='closure'||String(x.isBlocked)==='true';
+ const cat=blocked?'ROAD_CLOSURE':/STATIONARY|QUEUING/.test(t)||/\bStau\b/i.test(txt)?'JAM':'AB';
+ const desc=AB_CAUSE.filter(([re])=>re.test(txt)).map(([,n])=>n).filter(n=>!(cat==='ROAD_CLOSURE'&&n==='Sperrung')).slice(0,3);
+ const ft=String(x.title||'').replace(/^A\s?\d+\s*\|\s*/,'').split(/\s+-\s+|\s+–\s+/);
+ return{id:x.identifier||road+c.join(),road:road.replace(/^A/,'A '),svc,cat,c,ls,desc,delay:delay*60,v:+x.averageSpeed||null,ifrom:ft[0]||'',ito:ft[1]||'',sub:String(x.subtitle||''),txt:d.slice(0,4)}}
+async function abFetch(roads){const out=new Map();abErr='';
+ await Promise.all(roads.map(async rd=>{for(const svc of ['warning','closure']){const k=rd+'|'+svc,h=abCache.get(k);let L=h&&Date.now()-h.t<4*60e3?h.l:null;
+  if(!L){try{const j=await getJSON(`${AB}${rd}/services/${svc}`,{},15000);L=(j[svc]||[]).map(x=>abParse(x,rd,svc)).filter(Boolean);abCache.set(k,{t:Date.now(),l:L})}catch(e){abErr=e.message;L=h?.l||[]}}
+  for(const x of L)out.set(x.id,x)}}));return[...out.values()]}
+// Meldungen auf die Strecke legen (nur in Fahrtrichtung): Strecke alle ~150 m mit km in ein Raster, Meldung muss < 250 m daneben liegen
+function abMatch(co,items){const G=new Map(),S=0.02,key=(x,y)=>Math.floor(x/S)+':'+Math.floor(y/S);let km=0;
+ const add=(p,k)=>{const q=key(p[0],p[1]);let a=G.get(q);if(!a)G.set(q,a=[]);a.push([p[0],p[1],k])};add(co[0],0);
+ for(let i=1;i<co.length;i++){const d=hav(co[i-1],co[i])/1000,n=Math.max(1,Math.ceil(d/0.15));for(let k=1;k<=n;k++){const t=k/n;add([co[i-1][0]+(co[i][0]-co[i-1][0])*t,co[i-1][1]+(co[i][1]-co[i-1][1])*t],km+d*t)}km+=d}
+ const near=p=>{let b=null,bd=250;const gx=Math.floor(p[0]/S),gy=Math.floor(p[1]/S);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const q of G.get((gx+dx)+':'+(gy+dy))||[]){const d=hav(p,q);if(d<bd){bd=d;b=q[2]}}return b};
+ const out=[];for(const x of items){let k0,k1,dir=true;
+  if(x.ls.length>1&&hav(x.ls[0],x.ls.at(-1))>250){const st=Math.max(1,Math.floor(x.ls.length/12)),P=x.ls.filter((c,i)=>i%st===0).concat([x.ls.at(-1)]),K=P.map(near),ok=K.filter(v=>v!=null);
+   if(K[0]==null||K.at(-1)==null||ok.length<K.length*0.6)continue;if(K.at(-1)<K[0]-0.1)continue; // Gegenrichtung
+   k0=Math.min(...ok);k1=Math.max(...ok)}
+  else{const k=near(x.c);if(k==null)continue;k0=k1=k;dir=false}
+  out.push({...x,km:k0,len:Math.max(0,k1-k0),dir,inc:true,ab:true,iroad:x.road})}
+ return out.sort((a,b)=>a.km-b.km)}
+// Planung: Meldungen für die gewählte Route (nur wenn ohne TomTom-Verkehr gerechnet)
+async function abPlan(r,tok){const box=$('#ab-pl');if(!box||r.rt.src==='tomtom')return;const roads=abRoads(r.rt.refs||[]);
+ if(!roads.length){box.innerHTML='<p class="note">Verkehr ist nicht eingerechnet (keine Autobahn auf der Strecke für Meldungen der Autobahn GmbH).</p>';return}
+ box.innerHTML=`<p class="note">Verkehrsmeldungen der Autobahn GmbH werden geladen (${roads.join(', ')}) …</p>`;
+ const L=abMatch(r.rt.geometry.coordinates,await abFetch(roads));if(tok!==rtok||R[sel]!==r)return;r.ab=L;
+ const it=j=>{const eta=jamEta(r,j);return `<li><span class="tm">km ${n0(j.km)}</span><div><div class="nm">${esc(jamName(j))}${j.delay>=60?' +'+fmtH(j.delay/3600):''} auf der ${esc(j.road)}${esc(jamSpan(j))}</div>
+  <div class="sub">${j.len>=0.3?n1(j.len)+' km lang · ':''}${j.sub?esc(j.sub)+' · ':''}du bist ca. ${fmtT(eta)} dort${j.dir?'':' · Fahrtrichtung nicht sicher'}</div>${j.txt.length?`<div class="sub" style="color:var(--mut)">${j.txt.map(esc).join(' · ')}</div>`:''}</div></li>`};
+ box.innerHTML=(L.length?`<h3>Verkehr (Autobahn GmbH, Stand ${fmtT(new Date())})</h3><ul class="tl">${L.slice(0,12).map(it).join('')}</ul>`:`<p class="note">Autobahn GmbH: aktuell keine Staus oder Sperrungen auf deiner Strecke (${roads.join(', ')}).</p>`)
+  +`<p class="note">${abErr?'Nicht alle Meldungen abrufbar ('+esc(abErr)+'). ':''}Meldungen der Autobahn GmbH (nur Autobahnen, ohne Stauprognose) – in die Fahrzeit nicht eingerechnet. Mit TomTom rechnet die App den Verkehr direkt ein.</p>`}
+// Navigation: Meldungen auf der Navigationsroute (wenn sie nicht von TomTom kommt)
+async function abNav(manual){if(!D||!D.N||D.N.src==='TomTom'||D.abBusy)return;const N=D.N,roads=abRoads(N.ins.map(x=>x.rn));
+ if(!roads.length){D.abNone=true;return}D.abBusy=true;
+ try{const L=abMatch(N.co,await abFetch(roads));if(!D||D.N!==N)return;
+  N.ab=L.map(j=>{const m=j.km*1000;let a0=N.cm.findIndex(v=>v>=m);if(a0<0)a0=N.co.length-1;let a1=N.cm.findIndex(v=>v>=m+j.len*1000);if(a1<0)a1=N.co.length-1;return{...j,m,a0,a1}});
+  D.abT=Date.now();D.abErr=abErr;navDrawRoute();
+  if(manual){const jam=dvJam();const t=jam?`Autobahn GmbH meldet ${jamBase(jam.j)}${jam.road?' auf der '+jam.road:''} in etwa ${Math.max(1,Math.round(jam.d))} Kilometern.`:abErr?'Autobahn GmbH gerade nicht erreichbar.':'Autobahn GmbH meldet keine Störung auf deiner Strecke.';dvToast(t);dvSay(t,1)}}
+ finally{if(D){D.abBusy=false;dvDraw()}}}
 /* Staus: wo (Straße, Ort), wann du dort bist, auf der Karte zeigen */
-const JAMN={JAM:'Stau',ROAD_WORK:'Baustelle',ROAD_CLOSURE:'Sperrung'};
+const JAMN={JAM:'Stau',ROAD_WORK:'Baustelle',ROAD_CLOSURE:'Sperrung',AB:'Verkehrsmeldung'};
 // TPEG-Ursachencodes (TomTom „tec.causes[].mainCauseCode“)
 const TEC={1:'Stau',2:'Unfall',3:'Baustelle',4:'Fahrstreifen verengt',5:'Straße unpassierbar',6:'Glätte',7:'Aquaplaning',8:'Brand',9:'gefährliche Straßenverhältnisse',
  10:'Gegenstände auf der Fahrbahn',11:'Tiere auf der Fahrbahn',12:'Personen auf der Fahrbahn',13:'Pannenfahrzeug',14:'Falschfahrer',15:'Bergungsarbeiten',16:'behördliche Maßnahme',
@@ -2254,14 +2303,15 @@ async function navRoute(from,hd){
 async function navReroute(reason){if(!D||D.rerouting||!D.fix)return;D.rerouting=true;D.lastRR=Date.now();
  if(D.ask&&D.ask.kind==='route')dvAskClose();
  if(reason)dvSay(reason,1);dvBanner('Route wird neu berechnet …');
- try{const N=await navRoute([D.fix.lon,D.fix.lat],D.hd);if(D){D.N=N;D.j=0;D.offN=0;D.lastRef=Date.now();navDrawRoute();dvTick(null);jamIncNav();setTimeout(dvChargeCheck,1500)}}
+ try{const N=await navRoute([D.fix.lon,D.fix.lat],D.hd);if(D){D.N=N;D.j=0;D.offN=0;D.lastRef=Date.now();navDrawRoute();dvTick(null);jamIncNav();abNav();setTimeout(dvChargeCheck,1500)}}
  catch(e){if(D)dvBanner('Neuberechnung fehlgeschlagen – nächster Versuch gleich');}
  finally{if(D)D.rerouting=false}}
 
 // Verkehr der aktuellen Etappe neu abfragen: gleiche Strecke still aktualisieren, schnellere Strecke nur anbieten
 async function navRefresh(manual){
  const say=t=>{if(manual){dvToast(t);dvSay(t,1)}};
- if(manual&&D&&!D.free){if(!ttOn('routing')||D.N?.src!=='TomTom')return say('Ohne TomTom-Route gibt es keine Verkehrsdaten – Prüfung nicht möglich.');
+ if(manual&&D&&!D.free){if(D.N&&D.N.src!=='TomTom'){if(D.abNone)return say('Keine Autobahn auf deiner Strecke – ohne TomTom keine Verkehrsdaten.');dvToast('Meldungen der Autobahn GmbH werden geladen …');return abNav(true)}
+  if(!ttOn('routing')||D.N?.src!=='TomTom')return say('Ohne TomTom-Route gibt es keine Verkehrsdaten – Prüfung nicht möglich.');
   if(D.refreshing||D.rerouting)return say('Die Verkehrslage wird gerade schon geprüft.');if(!D.fix||D.m==null)return say('Warte auf GPS – danach kann ich prüfen.')}
  if(!D||!D.N||D.N.src!=='TomTom'||D.rerouting||D.refreshing||D.ask||!D.fix||D.m==null||!ttOn('routing'))return;
  const N=D.N,L=N.legEnd.findIndex(e=>e>=D.m+50);if(L<0)return say('Du bist gleich am Ziel – keine Prüfung nötig.');const w=N.wp[L];if(!w||N.legEnd[L]-D.m<1500)return say(`${dvWpName(w)} ist weniger als 1,5 km entfernt – Prüfung danach.`);
@@ -2439,7 +2489,9 @@ function dvLogic(){const km=D.km,P=D.P;if(km==null)return;
   if(d>3&&d<=far)dvOnce('jam'+jam.key,`Achtung, in ${sayKm(d)}${w}: ${base}${jamSpan(j)}, etwa ${Math.max(1,Math.round(jam.delay/60))} Minuten Verzögerung.${c.length?' Ursache: '+c.join(', ')+'.':''}`);
   else if(d>0&&d<=3)dvOnce('jamn'+jam.key,`${base} in ${sayKm(d)}${c.length?': '+c.join(', '):''}.`)}}
 // nächster Stau vor dir (Navigationsroute bevorzugt, sonst aus der Planung)
-function dvJam(){if(D.N&&D.m!=null&&D.N.src==='TomTom'){const N=D.N,j=N.jams.find(j=>j.m+j.len*1000>D.m);if(!j)return null;
+function dvJam(){if(D.N&&D.m!=null&&D.N.ab){const j=D.N.ab.find(j=>j.m+j.len*1000>D.m-100);
+  return j?{d:(j.m-D.m)/1000,len:j.len,delay:j.delay,cat:j.cat,v:j.v,road:j.road,at:j.m,j,key:j.c[0].toFixed(2)+','+j.c[1].toFixed(2)}:null}
+ if(D.N&&D.m!=null&&D.N.src==='TomTom'){const N=D.N,j=N.jams.find(j=>j.m+j.len*1000>D.m);if(!j)return null;
   const ins=[...N.ins].reverse().find(x=>x.m<=j.m&&x.rn),c=N.co[j.a0];
   return{d:(j.m-D.m)/1000,len:j.len,delay:j.delay,cat:j.cat,v:j.v,road:j.iroad||(ins?ins.rn.split(' / ')[0].replace(/^([ABL])\s?(\d)/,'$1 $2'):''),at:j.m,j,key:c[0].toFixed(2)+','+c[1].toFixed(2)}}
  const j=(D.r.rt.jams||[]).find(j=>j.km+j.len>D.km);return j?{d:j.km-D.km,len:j.len,delay:j.delay,cat:j.cat,v:j.v,road:j.where?.road||j.iroad||'',at:j.km*1000,j,key:j.c0[0].toFixed(2)+','+j.c0[1].toFixed(2)}:null}
@@ -2495,7 +2547,7 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
    ${lim?`<div class="dv-box dv-limbox"><div class="dv-lim">${lim}</div></div>`:''}
    <div class="dv-box" style="flex:1 1 auto"><div class="dv-lbl">Akku</div><div class="dv-mid">${Math.round(soc.v)} %</div>${(()=>{const c=dvCons(),r=plan.res??10;return `<div class="dv-sub" style="color:var(--ink)">Reichweite ca. <b>${n0(Math.max(0,(soc.v-r)/100*car.cap/c*100))} km</b> bis ${r} % · <b>${n0(Math.max(0,soc.v/100*car.cap/c*100))} km</b> bis 0 %</div><div class="dv-sub" style="font-size:13px">gerechnet mit ${n1(c)} kWh/100 km (${dvConsSrc().t})</div>`})()}<div class="dv-sub">${soc.src==='auto'?(D.abrp?.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(soc.age))):'nach Plan'}</div>${dvKW()}${dvBt()}</div></div>
   ${dvZwBox()}<div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}${D.kfi&&Math.abs(D.kf-1)>=0.02?` · an deinen Verbrauch angepasst${D.kfi.vr&&D.kfi.vp&&Math.abs(D.kfi.vp-D.kfi.vr)>=8?` – du fährst Ø ${n0(D.kfi.vr)} statt geplant ${n0(D.kfi.vp)} km/h`:''} (${D.kf>1?'+':'−'}${Math.round(Math.abs(D.kf-1)*100)} %)`:D.kfi?' · Verbrauch wie geplant':''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
-  <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))} +${fmtH(jam.delay/3600)}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))} · ${n1(jam.len)} km lang</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':!ttKey?'Ohne TomTom-Schlüssel keine Verkehrsdaten':ttPaused('routing')?`TomTom-Routing pausiert bis ${fmtT(new Date(ttPaused('routing')))} (Kontingent) – keine Verkehrsdaten`:D.navErr?'TomTom gerade nicht erreichbar – ↻ tippen zum erneuten Prüfen':'Verkehr wird beim nächsten Prüfen geladen'}</div>`}</div>`;
+  <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.N&&D.N.src!=='TomTom'?(D.abBusy?' · wird geprüft …':D.abT?` · Autobahn GmbH ${fmtT(new Date(D.abT))}`:''):D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))}${jam.delay>=60?' +'+fmtH(jam.delay/3600):''}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))}${jam.len>=0.3?` · ${n1(jam.len)} km lang`:''}${jam.j.ab?' · Autobahn GmbH':''}</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':D.N?.ab?`Autobahn GmbH: keine Störung auf deiner Strecke${D.abErr?' (nicht alle Meldungen abrufbar)':''}`:D.abBusy?'Meldungen der Autobahn GmbH werden geladen …':!ttKey?'Ohne TomTom-Schlüssel keine Verkehrsdaten':ttPaused('routing')?`TomTom-Routing pausiert bis ${fmtT(new Date(ttPaused('routing')))} (Kontingent) – keine Verkehrsdaten`:D.navErr?'TomTom gerade nicht erreichbar – ↻ tippen zum erneuten Prüfen':'Verkehr wird beim nächsten Prüfen geladen'}</div>`}</div>`;
  $('#dv-warn').innerHTML=warn.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');$('#dv-warn').hidden=!warn.length;
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
 
@@ -2540,6 +2592,9 @@ function navDrawRoute(){if(!dvMap||!D)return;if(D.lay)D.lay.remove();D.lay=L.lay
  const co=(D.N?D.N.co:D.r.rt.geometry.coordinates).map(c=>[c[1],c[0]]);
  L.polyline(co,{color:'#0d4f73',weight:13,opacity:.9}).addTo(D.lay);L.polyline(co,{color:'#2fa8ff',weight:8}).addTo(D.lay);
  if(D.N)for(const j of D.N.jams)L.polyline(D.N.co.slice(j.a0,j.a1+1).map(c=>[c[1],c[0]]),{color:'#ff4b3a',weight:8}).addTo(D.lay);
+ if(D.N&&D.N.ab)for(const j of D.N.ab){const col=j.cat==='ROAD_CLOSURE'||j.cat==='JAM'?'#ff4b3a':'#ffa31a';
+  if(j.a1>j.a0)L.polyline(D.N.co.slice(j.a0,j.a1+1).map(c=>[c[1],c[0]]),{color:col,weight:8}).addTo(D.lay);
+  else L.circleMarker([j.c[1],j.c[0]],{radius:9,color:'#000',weight:2,fillColor:col,fillOpacity:1}).addTo(D.lay)}
  D.stops.forEach((s,i)=>!s.own&&L.marker([s.c[1],s.c[0]],{icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:${pcol(s.prov)}">⚡${i+1}</div>`,iconSize:[44,30],iconAnchor:[22,15]})}).addTo(D.lay));
  const zw=dvZw();zw.forEach((w,i)=>L.marker([w.c[1],w.c[0]],{zIndexOffset:500,icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:#14181d;padding:0 8px">${i+1}${w.ch?' ⚡':''}</div>`,iconSize:[60,30],iconAnchor:[30,15]})}).addTo(D.lay));
  const end=co.at(-1);L.marker(end,{icon:L.divIcon({className:'',html:`<div class="dv-pin" style="background:#14181d;padding:0 8px">🏁${zw.length?' '+(zw.length+1):''}</div>`,iconSize:[60,30],iconAnchor:[30,15]})}).addTo(D.lay);
@@ -2686,12 +2741,13 @@ async function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine R
  {const C=r.C;let bi=0,bd=1e12;C.forEach((c,i)=>{const d=hav(from,c.b);if(d<bd){bd=d;bi=i}});D.kmStart=bd<3000?C[bi].km0:0;
   D.wp.forEach(w=>{if(w.km<D.kmStart-0.5)D.reached.add(w.id)})}
  try{D.N=await navRoute(from,hd)}catch(e){if(D){dvBanner('Navigation nicht verfügbar: '+e.message+' – Ladeinfos laufen weiter.');D.navErr=e.message}}
- if(!D)return;navDrawRoute();D.m=null;D.km=D.kmStart;D.lastRef=Date.now();setTimeout(jamIncNav,500);
+ if(!D)return;navDrawRoute();D.m=null;D.km=D.kmStart;D.lastRef=Date.now();setTimeout(jamIncNav,500);setTimeout(abNav,800);
  if(sim){D.fix={lat:from[1],lon:from[0],acc:5,v:0,hd:null,t:Date.now()};navSim()}
  dvTick(null);
  dvAbrp();navResSave();D.timers.push(setInterval(navResSave,20e3),setInterval(dvAbrp,90e3),setInterval(dvAvail,180e3),setInterval(()=>{if(D&&D.fix){dvTick(null)}},5e3),
   setInterval(()=>{if(!D||D.sim||!D.N||D.N.src!=='TomTom'||D.rerouting||D.ask)return;const jam=dvJam();
-   if(Date.now()-(D.lastRef||0)>(jam&&jam.d<80?90e3:180e3))navRefresh()},30e3)); // Verkehr prüfen: alle 3 min, bei Stau voraus alle 90 s
+   if(Date.now()-(D.lastRef||0)>(jam&&jam.d<80?90e3:180e3))navRefresh()},30e3), // Verkehr prüfen: alle 3 min, bei Stau voraus alle 90 s
+  setInterval(()=>{if(D&&!D.sim&&D.N&&D.N.src!=='TomTom'&&Date.now()-(D.abT||0)>240e3)abNav()},60e3)); // ohne TomTom: Autobahn GmbH alle 4 min
  const n=D.stops.find(s=>!D.reached.has(s.id));
  setTimeout(()=>{if(!D)return;dvSay(n?`Navigation gestartet. Nächster Ladestopp: ${short(n)}, etwa ${Math.round(D.nx?.dk??n.km)} Kilometer.`:`Navigation gestartet. Kein Ladestopp nötig, Ankunft mit etwa ${Math.round(D.dest?.soc??r.arrSoc)} Prozent.`)},300)}
 function navSim(){let m=0,wait=0;const N=D.N;if(!N)return;
@@ -2934,6 +2990,7 @@ const SVC=[
  ['TomTom Routen','Routen mit Verkehr',()=>ttKey?getJSON(`https://api.tomtom.com/routing/1/calculateRoute/48.7758,9.1829:48.7800,9.1900/json?key=${encodeURIComponent(ttKey)}&traffic=true`,{},15000).then(j=>j.routes?.length?'Route erhalten':Promise.reject(new Error('keine Route'))):Promise.reject(new Error('kein Schlüssel eingetragen'))],
  ['TomTom Suche','Ladestationen, Belegung, Ort',()=>ttKey?getJSON(`https://api.tomtom.com/search/2/nearbySearch/.json?key=${encodeURIComponent(ttKey)}&lat=48.7758&lon=9.1829&radius=2000&categorySet=7309&limit=1`,{},15000).then(j=>(j.results?.length??0)+' Treffer'):Promise.reject(new Error('kein Schlüssel eingetragen'))],
  ['ABRP','Ladestand und Position vom Auto',()=>abrp.tok?abrpGet().then(d=>`${n1(d.soc)} %${d.ts?' · Stand '+fmtT(d.ts):''}`):Promise.reject(new Error('kein Token eingetragen'))],
+ ['Autobahn GmbH','Verkehrsmeldungen ohne TomTom',()=>getJSON(AB+'A8/services/warning',{},15000).then(j=>(j.warning?.length??0)+' Meldungen auf der A 8')],
  ['MobiData BW','Ladeparks mit Live-Belegung',()=>getJSON(`${MD}?lat=48.7758&lon=9.1829&radius=2000&limit=1`,{},15000).then(j=>(j.total_count??'?')+' Ladeorte im Umkreis von 2 km')],
  ['Open-Meteo Wetter','Wetter entlang der Route',()=>omOff()?Promise.reject(new Error('Tageskontingent erschöpft – bis Mitternacht gesperrt, Bright Sky springt ein')):getJSON('https://api.open-meteo.com/v1/forecast?latitude=48.78&longitude=9.18&hourly=temperature_2m&forecast_days=1',{},15000).then(j=>j.hourly?'Vorhersage erhalten':Promise.reject(new Error(j.reason||'keine Daten')))],
  ['Open-Meteo Höhe','Steigungen',()=>omOff()?Promise.reject(new Error('Tageskontingent erschöpft – OpenTopoData springt ein')):getJSON('https://api.open-meteo.com/v1/elevation?latitude=48.78&longitude=9.18',{},15000).then(j=>j.elevation?Math.round(j.elevation[0])+' m':Promise.reject(new Error(j.reason||'keine Daten')))],
@@ -2954,6 +3011,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.39','Verkehrsmeldungen der Autobahn GmbH (kostenlos, ohne Schlüssel) als Ersatz, wenn TomTom keinen Verkehr liefert: Staus, Unfälle und Sperrungen in der Planung und in der Navigation (Karte, Verkehrsfeld, Ansage beim Antippen)'],
  ['2.38','TomTom-Kontingent je Dienst: Ist nur die Suche aufgebraucht, laufen Routing und Live-Verkehr (auch in der Navigation) weiter mit TomTom – nur Ladestationen kommen solange aus OpenStreetMap/MobiData'],
  ['2.37','Start ist standardmäßig der aktuelle Standort – die Position wird beim Berechnen frisch geholt'],
  ['2.36','Persönliche Korrektur neu: statt eines festen Faktors lernt die App aus deinen Fahrten eine Zusatzleistung (Heizung, Nebenverbraucher, abhängig von der Außentemperatur). Autobahnfahrten werden dadurch nicht mehr viel zu hoch geplant'],

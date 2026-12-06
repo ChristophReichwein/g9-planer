@@ -239,7 +239,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.30</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.31</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -689,7 +689,7 @@ function kwAt(s){const M=!ccOff&&ccUse()&&ccCurve();if(!M)return kwAtM(s);
  return lo[1]}
 function ccEnd(){if(!ccur)return;const p=Object.entries(ccur.p).map(([s,v])=>[+s,...v]).sort((a,b)=>a[0]-b[0]);
  if(p.length>=5){const L=ccList();L.unshift({t0:ccur.t0,t1:ccur.t1,s0:p[0][0],s1:p.at(-1)[0],peak:Math.max(...p.map(x=>x[1])),pts:p});localStorage.setItem('g9.ccurve',JSON.stringify(L.slice(0,12)))}
- ccur=null;localStorage['remo'+'veItem']('g9.ccur');ccCache=null;ccUI()}
+ ccur=null;localStorage['remo'+'veItem']('g9.ccur');ccCache=null;ccBC=null;ccUI()}
 function ccRec(kw,soc,temp,chg){const now=Date.now();if(ccur&&now-ccur.t1>90e3)ccEnd();
  if(!chg||kw==null||soc==null||-kw<=0)return;const P=Math.round(-kw*10)/10;
  if(!ccur)ccur={t0:now,t1:now,n:0,p:{}};ccur.t1=now;const k=Math.floor(soc),o=ccur.p[k];
@@ -703,16 +703,35 @@ function ccUI(){const w=$('#cc-w');if(!w)return;const L=ccList(),M=ccCurve();$('
  for(const k of [0,mx/2,mx])g+=`<text x="26" y="${y(k)+4}" font-size="11" text-anchor="end" fill="currentColor">${Math.round(k)}</text>`;
  let pm='';for(let s=0;s<=100;s+=2)pm+=(s?'L':'M')+x(s).toFixed(1)+' '+y(kwAtM(s)).toFixed(1);g+=`<path d="${pm}" fill="none" stroke="#93a0ab" stroke-width="2" stroke-dasharray="5 4"/>`;
  L.slice(0,6).forEach((l,i)=>{let d='';l.pts.forEach((p,j)=>d+=(j?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1));g+=`<path d="${d}" fill="none" stroke="#2cc7c0" stroke-opacity="${i?0.35:0.9}" stroke-width="${i?1.5:2.5}"/>`});
+ {const B=ccBands();B.forEach((c,i)=>{if(!c)return;let d='';c.forEach((p,j)=>d+=(j?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1));g+=`<path d="${d}" fill="none" stroke="${CC_B[i][3]}" stroke-width="2" stroke-dasharray="2 3"/>`})}
  if(ccur){let d='';Object.entries(ccur.p).sort((a,b)=>a[0]-b[0]).forEach(([s,v],j)=>d+=(j?'L':'M')+x(+s).toFixed(1)+' '+y(v[0]).toFixed(1));g+=`<path d="${d}" fill="none" stroke="#f4c542" stroke-width="2.5"/>`}
  g+='</svg>';
  const rows=L.map((l,i)=>{const act=(l.t1-l.t0)/3600e3;ccOff=true;const mod=chargeTime(l.s0/100*car.cap,l.s1/100*car.cap,l.peak*1.05);ccOff=false;
    const tp=l.pts.map(p=>p[2]).filter(v=>v!=null);
    return `<tr><td>${new Date(l.t0).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})} ${fmtT(new Date(l.t0))}</td><td class="n">${l.s0}→${l.s1} %</td><td class="n">${Math.round(l.peak)} kW</td><td class="n">${tp.length?Math.min(...tp)+'–'+Math.max(...tp)+' °C':'–'}</td><td class="n">${fmtH(act)}</td><td class="n sub">${l.peak>=40?fmtH(mod):'(AC)'}</td><td><button class="btn sec" type="button" data-ccdel="${i}" title="Löschen">×</button></td></tr>`}).join('');
- w.innerHTML=(L.length||ccur?g:'')+`<p class="note" style="margin:6px 0">${ccur?'<b style="color:#f4c542">● Ladung wird gerade aufgezeichnet</b> (gelb) · ':''}${L.length?'Türkis: gemessen (kräftig = letzte Ladung) · gestrichelt: bisherige Kurve des Planers. ':''}${M?`<b>Gelernte Kurve aktiv</b> – ${M[0][0]}–${M.at(-1)[0]} % aus ${L.filter(x=>x.peak>=40).length} Schnellladung(en).`:'Noch keine Schnellladung (über 40 kW) aufgezeichnet.'}</p>`+
+ w.innerHTML=(L.length||ccur?g:'')+`<p class="note" style="margin:6px 0">${ccur?'<b style="color:#f4c542">● Ladung wird gerade aufgezeichnet</b> (gelb) · ':''}${L.length?'Türkis: gemessen (kräftig = letzte Ladung) · gestrichelt: bisherige Kurve des Planers. ':''}${ccBands().some(Boolean)?'Gepunktet: deine Kurven je Akkutemperatur – '+ccBands().map((c,i)=>c?`<b style="color:${CC_B[i][3]}">${CC_B[i][2]}</b>`:'').filter(Boolean).join(', ')+'. Damit rechnet der Planer aus, wie viel Vorwärmen spart. ':'Sobald Ladungen bei verschiedenen Akkutemperaturen aufgezeichnet sind, zeigt die App Kurven je Temperatur und rechnet damit, wie viel Vorwärmen spart. '}${M?`<b>Gelernte Kurve aktiv</b> – ${M[0][0]}–${M.at(-1)[0]} % aus ${L.filter(x=>x.peak>=40).length} Schnellladung(en).`:'Noch keine Schnellladung (über 40 kW) aufgezeichnet.'}</p>`+
   (L.length?`<div class="scroll"><table><tr><th>Beginn</th><th class="n">Ladestand</th><th class="n">Spitze</th><th class="n">Akku</th><th class="n">gedauert</th><th class="n">Modell sagte</th><th></th></tr>${rows}</table></div>`:'');
- w.querySelectorAll('[data-ccdel]').forEach(b=>b.onclick=()=>{if(!confirm('Diese Ladung aus der Ladekurve löschen?'))return;const L2=ccList();L2.splice(+b.dataset.ccdel,1);localStorage.setItem('g9.ccurve',JSON.stringify(L2));ccCache=null;ccUI()})}
-function chargeTime(fromKWh,toKWh,stKW){let h=0;const step=car.cap/200;
- for(let e=fromKWh;e<toKWh;e+=step){const p=Math.max(1,Math.min(stKW,kwAt(e/car.cap*100))*0.95);h+=Math.min(step,toKWh-e)/p}return h}
+ w.querySelectorAll('[data-ccdel]').forEach(b=>b.onclick=()=>{if(!confirm('Diese Ladung aus der Ladekurve löschen?'))return;const L2=ccList();L2.splice(+b.dataset.ccdel,1);localStorage.setItem('g9.ccurve',JSON.stringify(L2));ccCache=null;ccBC=null;ccUI()})}
+/* Ladeleistung nach Akkutemperatur: eigene Kurven je Temperaturbereich (aus den aufgezeichneten Ladungen), sonst Schätzung für LFP */
+const CC_B=[[-99,18,'kalt (unter 18 °C)','#5aa9ff'],[18,30,'mild (18–30 °C)','#f4c542'],[30,99,'warm (ab 30 °C)','#3ddc84']];
+let ccBC=null;
+function ccBands(){if(ccBC)return ccBC;const L=ccList().filter(x=>x.peak>=40),out=CC_B.map(()=>({}));
+ for(const x of L)for(const p of x.pts){const T=p[2];if(T==null)continue;const bi=CC_B.findIndex(b=>T>=b[0]&&T<b[1]);if(bi<0)continue;const k=Math.round(p[0]/2)*2;out[bi][k]=Math.max(out[bi][k]||0,p[1])}
+ return ccBC=out.map(b=>{const c=Object.entries(b).map(([s,v])=>[+s,v]).sort((a,b)=>a[0]-b[0]);return c.length>=4?c:null})}
+const ccGen=T=>T>=28?1:T<=0?0.3:0.3+0.7*T/28; // LFP: kalt deutlich langsamer (Schätzung)
+// Leistung bei Ladestand s und Akkutemperatur T; src: 'eigen' (gemessen) oder 'geschätzt'
+function kwAtT(s,T){if(T==null||T>=30)return{kw:kwAt(s),src:'eigen'};const bi=CC_B.findIndex(b=>T>=b[0]&&T<b[1]),c=!ccOff&&ccUse()?ccBands()[bi]:null;
+ if(c&&s>=c[0][0]-4&&s<=c.at(-1)[0]+4){let v=c[0][1];for(let i=1;i<c.length;i++)if(s<=c[i][0]){const a=c[i-1],b=c[i];v=a[1]+(b[1]-a[1])*(s-a[0])/Math.max(1e-6,b[0]-a[0]);break}else v=c[i][1];
+  return{kw:Math.min(kwAt(s),v),src:'eigen'}}
+ if(c){const e=s<c[0][0]?c[0]:c.at(-1);return{kw:kwAt(s)*Math.min(1,e[1]/Math.max(1,kwAt(e[0]))),src:'eigen'}} // außerhalb: Verhältnis am Rand der Messung
+ return{kw:kwAt(s)*ccGen(T),src:'geschätzt'}}
+function chargeTime(fromKWh,toKWh,stKW,T){let h=0,src='eigen';const step=car.cap/200;
+ for(let e=fromKWh;e<toKWh;e+=step){let k;if(T==null)k=kwAt(e/car.cap*100);else{const o=kwAtT(e/car.cap*100,T);k=o.kw;if(o.src!=='eigen')src=o.src}
+  const p=Math.max(1,Math.min(stKW,k)*0.95);h+=Math.min(step,toKWh-e)/p}
+ if(T!=null)chargeTime.src=src;return h}
+// wie viel länger ohne Vorwärmen? Akku ohne Vorwärmen nach längerer Fahrt etwa 10 °C über Außentemperatur (Schätzung)
+function preSave(s){if(!(s.T<=15&&s.h>0.05))return null;const cap=car.cap,a=s.arr/100*cap,b=s.to/100*cap,kw=s.kw||150;
+ const warm=chargeTime(a,b,kw),cold=chargeTime(a,b,kw,s.T+10),src=chargeTime.src;return{min:Math.round((cold-warm)*60),src}}
 
 /* ---------- Datenquellen ---------- */
 let osrmToll=null;
@@ -1293,7 +1312,7 @@ function render(){
    ${s.det?`<div class="sub">↪ ${n1(s.off/1000)} km neben der Strecke – Umweg ca. ${Math.round(s.det*60)} min (in der Ladezeit enthalten).</div>`:''}
    <div class="sub">Ankunft ${Math.round(s.arr)} % → laden auf ${toSel(s,i)} · ca. ${fmtH(s.h)}${s.own&&s.stay?' · Aufenthalt '+fmtH(s.stay/60):''}${s.own&&!s.kw?' · Leistung unbekannt, 150 kW angenommen':''}</div>
    <div class="sub">${n1(s.cost.kwh)} kWh ≈ ${eur(s.cost.eur)}${s.cost.blk?' (inkl. '+eur(s.cost.blk)+' Blockiergebühr)':''} · ${PK(s.prov)==='other'?'Preis „Andere“':s.prov+'-Preis'}</div>
-   ${s.T<=15&&s.h>0.05?`<div class="sub">❄︎ Akku vorwärmen: um ${fmtT(new Date(s.eta.getTime()-25*60e3))} einschalten (ca. 25 min vor Ankunft, ${n1(s.T)} °C draußen) – dann lädt er von Anfang an schnell.</div>`:''}
+   ${s.T<=15&&s.h>0.05?`<div class="sub">❄︎ Akku vorwärmen: um ${fmtT(new Date(s.eta.getTime()-25*60e3))} einschalten (ca. 25 min vor Ankunft, ${n1(s.T)} °C draußen)${(p=>p&&p.min>=2?` – spart ca. <b>${p.min} min</b> Ladezeit (${p.src==='eigen'?'aus deinen Ladungen':'geschätzt'})`:'')(preSave(s))} – dann lädt er von Anfang an schnell.</div>`:''}
    <div class="av" id="av-${i}">Belegung wird geprüft …</div>
    ${s.own?'':`<details class="alt-d" data-alt="${i}"><summary>Ausweichlader in der Nähe</summary><div id="alt-${i}"></div></details>`}
    <div class="actions" style="margin-top:6px"><a class="btn sec small" href="https://maps.apple.com/?daddr=${s.c[1]},${s.c[0]}">Apple Karten</a><a class="btn sec small" href="https://www.google.com/maps/dir/?api=1&destination=${s.c[1]},${s.c[0]}">Google Maps</a>${s.own?'':`<button class="btn sec small" type="button" data-avoid="${esc(s.id)}">Diesen Stopp meiden</button>`}</div></div></li>`;
@@ -2330,7 +2349,7 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
   h+=`<div class="dv-lbl">Nächster Ladestopp${D.stops.length>1?` (${D.stops.indexOf(s)+1} von ${D.stops.length})`:''}</div><div class="dv-name"><span class="dot" style="background:${pcol(s.prov)}"></span>${esc(s.own?s.name:sname(s))}</div>
   <div class="dv-big">${n.dk>=10?n0(n.dk):n1(Math.max(0,n.dk))} km</div>
   <div class="dv-line">${fmtT(n.eta)} · Ankunft mit <b style="color:${n.arr<P.res?'var(--warn)':'inherit'}">${Math.round(n.arr)} %</b></div>
-  <div class="dv-sub">laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.T<=15&&s.h>0.05?` · ❄︎ vorwärmen ab ${fmtT(new Date(n.eta.getTime()-25*60e3))}`:''}</div>`;
+  <div class="dv-sub">laden auf ${Math.round(s.to)} % · ca. ${fmtH(s.h)}${s.T<=15&&s.h>0.05?` · ❄︎ vorwärmen ab ${fmtT(new Date(n.eta.getTime()-25*60e3))}${(p=>p&&p.min>=2?` (spart ~${p.min} min)`:'')(preSave(s))}`:''}</div>`;
   const av=D.av&&D.av.id===s.id?D.av.v:null;
   if(s.own)h+='';else if(!av)h+='<div class="dv-sub">Belegung wird geprüft …</div>';
   else if(!av.total)h+='<div class="dv-sub">Keine Belegungsdaten</div>';
@@ -2711,7 +2730,7 @@ function syReload(ch){const h=k=>ch.includes(k);
   if(h('g9.favs')||h('g9.recent')){favs=loadArr('g9.favs');recent=loadArr('g9.recent');renderRecent();favUI()}
   if(h('g9.plan')){plan=load('g9.plan',PLAN_DEF);planUI()}
   if(h('g9.price')){price=load('g9.price',PRICE_DEF);renderTarif()}
-  if(h('g9.ccurve')||h('g9.ccurve.use')){ccCache=null;ccUI()}
+  if(h('g9.ccurve')||h('g9.ccurve.use')){ccCache=null;ccBC=null;ccUI()}
   if(h('g9.chm'))chmF=syJ('g9.chm',chmF)}catch(e){console.warn('Abgleich-Anzeige',e)}}
 // gepackt (gzip) speichern – Fahrten mit GPS-Spur werden sonst groß
 async function syZip(t){if(typeof CompressionStream!=='function')return t;
@@ -2807,6 +2826,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.31','Ladekurve nach Akkutemperatur: aus deinen Ladungen lernt die App Kurven für kalten, milden und warmen Akku (Einstellungen → Ladekurve)','Bei kaltem Wetter steht am Ladestopp, wie viele Minuten Vorwärmen spart – aus deinen Ladungen oder geschätzt'],
  ['2.30','Tempo-Vergleich unter den Routen: dieselbe Strecke mit 10 und 20 km/h weniger – mit Tipp, wann sich langsamer lohnt (weniger Ladestopps, kaum später da), per Tipp übernehmen'],
  ['2.29','Automatischer Abgleich zwischen Auto, iPhone und iPad (Einstellungen → App & Datensicherung): Fahrten, Ladungen, Ladekurve, Favoriten, Fahrzeug, Planung und Tarife – über ein privates Gist in deinem GitHub-Konto','Sicherungsdatei enthält jetzt auch die gelernte Ladekurve'],
  ['2.28.2','Handy: „Wohin die Energie geht“ steht jetzt ganz unten, unter Routen und Fahrplan'],

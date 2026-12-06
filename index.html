@@ -192,6 +192,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 .dv-list summary::before{content:'▸ ';}.dv-list[open] summary::before{content:'▾ ';}
 .dv-st{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;padding:6px 0;border-top:1px dashed #2a323b;font-size:17px;align-items:start}
 .dv-st .ic{font-size:18px;text-align:center}.dv-st .r{text-align:right;white-space:nowrap}
+#dvq-q{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-height:150px;overflow-y:auto}#dvq-q button{min-height:44px;padding:6px 14px;font-size:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dvq-q button.on{background:var(--acc);color:#04201c;border-color:var(--acc)}
 #dv-add{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:6000;width:min(640px,94vw);background:#181d23;border:1px solid #3a4550;border-radius:16px;padding:16px 18px;box-shadow:0 10px 40px #000c}
 #dv-add[hidden]{display:none}
 #dv-chp{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:6000;width:min(680px,96vw);max-height:calc(100% - 84px);overflow:auto;background:#181d23;border:1px solid #3a4550;border-radius:16px;padding:14px 18px;box-shadow:0 10px 40px #000c}
@@ -240,7 +241,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.39</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.40</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -457,6 +458,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  <div id="dv-add" hidden>
   <div class="dv-lbl" style="margin-bottom:6px">Neues Ziel oder Zwischenstopp</div>
   <div class="geo"><input id="dvq" autocomplete="off" placeholder="Adresse, Ort oder Name"><div class="sug" id="dvq-s" hidden></div></div>
+  <div id="dvq-q"></div>
   <div class="row" style="margin-top:10px"><div><label for="dvq-stay">Aufenthalt (Zwischenstopp)</label><select id="dvq-stay"><option value="0">kein Halt</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="120">2 h</option></select></div>
    <div><label for="dvq-ch">Laden dort</label><select id="dvq-ch"><option value="0">nicht laden</option><option value="80">auf 80 %</option><option value="100">auf 100 %</option></select></div></div>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px" id="dvq-keepw"><input type="checkbox" id="dvq-keep" checked style="width:22px;height:22px;min-height:0">Bisherige Zwischenziele behalten (bei neuem Ziel)</label>
@@ -2791,6 +2793,13 @@ $('#dv-main').addEventListener('pointerdown',e=>{const b=e.target.closest('[data
 geoBox('dvq',false);
 $('#dv-addb').onclick=()=>{const fr=!!(D&&D.free);$('#dvq-via').hidden=fr;$('#dvq-stay').closest('.row').hidden=fr;$('#dv-add').hidden=false;$('#dvq').value='';pick.dvq=null;$('#dvq-keepw').hidden=fr||!vias.some(v=>pick[v.id]);$('#dvq-st').textContent='Danach wird ab deiner Position neu geplant – Ladestopps inklusive.';setTimeout(()=>$('#dvq').focus(),50)};
 $('#dvq-x').onclick=()=>{$('#dv-add').hidden=true};
+// Favoriten und letzte Ziele zum Antippen
+function dvqQuick(){const el=$('#dvq-q');if(!el)return;const F=favs.map(x=>({t:x.t,c:x.c,n:'★ '+(x.name||x.t.split(',')[0])})),
+  Rc=recent.filter(x=>x.c&&!favs.some(f=>f.t===x.t)).slice(0,6).map(x=>({t:x.t,c:x.c,n:'🕘 '+x.t.split(',').slice(0,2).join(',')})),A=[...F,...Rc];
+ el.innerHTML=A.map((x,i)=>`<button class="btn sec" type="button" data-q="${i}" title="${esc(x.t)}">${esc(x.n)}</button>`).join('');el.hidden=!A.length;
+ el.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const x=A[+b.dataset.q];pick.dvq={t:x.t,c:x.c};$('#dvq').value=x.t;$('#dvq-s').hidden=true;
+  el.querySelectorAll('button').forEach(y=>y.classList.toggle('on',y===b));$('#dvq-st').textContent='„'+x.n.slice(2)+'“ gewählt – jetzt „Als nächsten Stopp“ oder „Als neues Ziel“.'})}
+$('#dv-addb').addEventListener('click',dvqQuick);$('#dvq').addEventListener('input',()=>$$('#dvq-q button').forEach(y=>y.classList.remove('on')));
 $('#dv-chb').onclick=()=>{if($('#dv-chp').hidden)chpOpen();else $('#dv-chp').hidden=true};
 $('#chp-x').onclick=()=>{$('#dv-chp').hidden=true};
 $$('#chp-tab button').forEach(b=>b.onclick=()=>{chpT=b.dataset.t;$$('#chp-ops [data-op]').forEach(i=>i.checked=chpT==='here'||i.dataset.op!=='other');chpLoad()});
@@ -3011,6 +3020,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.40','Navigation „＋ Ziel“: Favoriten und letzte Ziele direkt zum Antippen'],
  ['2.39','Verkehrsmeldungen der Autobahn GmbH (kostenlos, ohne Schlüssel) als Ersatz, wenn TomTom keinen Verkehr liefert: Staus, Unfälle und Sperrungen in der Planung und in der Navigation (Karte, Verkehrsfeld, Ansage beim Antippen)'],
  ['2.38','TomTom-Kontingent je Dienst: Ist nur die Suche aufgebraucht, laufen Routing und Live-Verkehr (auch in der Navigation) weiter mit TomTom – nur Ladestationen kommen solange aus OpenStreetMap/MobiData'],
  ['2.37','Start ist standardmäßig der aktuelle Standort – die Position wird beim Berechnen frisch geholt'],

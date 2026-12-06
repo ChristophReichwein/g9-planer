@@ -240,7 +240,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.35.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.35.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2321,10 +2321,12 @@ const dvE=(a,b)=>Math.max(0,dvAt(b,'e')-dvAt(a,'e'))/car.cap*100;
 const dvEf=(a,b)=>dvE(a,b)*(D?.kf||1);
 function dvKf(){if(!D||D.km==null||!obdSign||!obdFresh()){return}
  const km=D.km,C=D.cv||(D.cv=[]);if(C.length&&km<C.at(-1)[0]-0.5)C.length=0; // Umleitung/Neuplanung: neu beginnen
- if(!C.length||km-C.at(-1)[0]>=0.5){C.push([km,cw.e]);while(C.length>2&&km-C[1][0]>50)C.shift()}
+ if(!C.length||km-C.at(-1)[0]>=0.5){C.push([km,cw.e,Date.now()]);while(C.length>2&&km-C[1][0]>50)C.shift()}
  const s0=C[0],dk=km-s0[0],mod=dvAt(km,'e')-dvAt(s0[0],'e'),mea=cw.e-s0[1];
  if(dk<3||mod<0.3){D.kf=1;D.kfi=null;return}
- const r=Math.min(1.5,Math.max(0.7,mea/mod)),w=Math.min(1,dk/20);D.kf=1+(r-1)*w;D.kfi={r,dk}}
+ const r=Math.min(1.5,Math.max(0.7,mea/mod)),w=Math.min(1,dk/20);D.kf=1+(r-1)*w;
+ // Ursache sichtbar machen: wie schnell fährst du im Vergleich zum Plan (Ø über dieselbe Strecke)?
+ const tr=s0[2]?(Date.now()-s0[2])/3600e3:0,tp=(dvAt(km,'t')-dvAt(s0[0],'t'))/3600;D.kfi={r,dk,vr:tr>0.02?dk/tr:null,vp:tp>0.02?dk/tp:null}}
 function dvPlanSoc(km){let soc=D.P.soc0,k0=0;for(const s of D.stops){if(s.km>km)break;soc=soc-dvE(k0,s.km);soc=Math.max(soc,s.to);k0=s.km}return soc-dvE(k0,km)}
 function dvSocNow(){const a=D.abrp;if(a&&a.km!=null&&Date.now()-a.t<20*60e3){
   const at=D.stops.find(s=>Math.abs(s.km-D.km)<0.8&&Math.abs(s.km-a.km)<0.8);
@@ -2460,7 +2462,7 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  $('#dv-side').innerHTML=`<div class="dv-row"><div class="dv-box" style="flex:none;min-width:120px"><div class="dv-lbl">Tempo</div><div class="dv-mid" style="color:${lim&&v>lim+5?'var(--warn)':'inherit'}">${v!=null?Math.round(v):'–'} <small>km/h</small></div></div>
    ${lim?`<div class="dv-box dv-limbox"><div class="dv-lim">${lim}</div></div>`:''}
    <div class="dv-box" style="flex:1 1 auto"><div class="dv-lbl">Akku</div><div class="dv-mid">${Math.round(soc.v)} %</div>${(()=>{const c=dvCons(),r=plan.res??10;return `<div class="dv-sub" style="color:var(--ink)">Reichweite ca. <b>${n0(Math.max(0,(soc.v-r)/100*car.cap/c*100))} km</b> bis ${r} % · <b>${n0(Math.max(0,soc.v/100*car.cap/c*100))} km</b> bis 0 %</div><div class="dv-sub" style="font-size:13px">gerechnet mit ${n1(c)} kWh/100 km (${dvConsSrc().t})</div>`})()}<div class="dv-sub">${soc.src==='auto'?(D.abrp?.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(soc.age))):'nach Plan'}</div>${dvKW()}${dvBt()}</div></div>
-  ${dvZwBox()}<div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}${D.kfi&&Math.abs(D.kf-1)>=0.02?` · an deinen Verbrauch angepasst (${D.kf>1?'+':'−'}${Math.round(Math.abs(D.kf-1)*100)} %)`:D.kfi?' · Verbrauch wie geplant':''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
+  ${dvZwBox()}<div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}${D.kfi&&Math.abs(D.kf-1)>=0.02?` · an deinen Verbrauch angepasst${D.kfi.vr&&D.kfi.vp&&Math.abs(D.kfi.vp-D.kfi.vr)>=8?` – du fährst Ø ${n0(D.kfi.vr)} statt geplant ${n0(D.kfi.vp)} km/h`:''} (${D.kf>1?'+':'−'}${Math.round(Math.abs(D.kf-1)*100)} %)`:D.kfi?' · Verbrauch wie geplant':''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
   <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))} +${fmtH(jam.delay/3600)}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))} · ${n1(jam.len)} km lang</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':'Ohne TomTom-Schlüssel keine Verkehrsdaten'}</div>`}</div>`;
  $('#dv-warn').innerHTML=warn.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');$('#dv-warn').hidden=!warn.length;
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
@@ -2920,6 +2922,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.35.2','Navigation: Weicht der Verbrauch vom Plan ab, steht dabei, ob du langsamer oder schneller fährst als geplant (Ø km/h)'],
  ['2.35.1','Navigation: unter den Fahranweisungen steht jetzt, wie viele Kilometer es noch bis zum Ziel sind (mit Ankunftszeit)'],
  ['2.35','Navigation: Ist der nächste Ladestopp komplett belegt oder gestört, fragt die App (mit Ansage), ob sie einen anderen Lader einplanen soll'],
  ['2.34','Mehrtagesreise: Zwischenziel mit Übernachtung (8–15 h) und „AC 11 kW über Nacht“ laden','Ziel-Akku je Favorit merken (z. B. Zuhause 10 %) – wird beim Ziel automatisch eingesetzt','Wetterwarnungen über den Routen: Glätte, Sturmböen, Starkregen mit km und Uhrzeit','Abfahrtszeit-Check: „Lohnt sich später losfahren?“ mit TomTom-Verkehrsprognose'],

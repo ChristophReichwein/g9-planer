@@ -145,6 +145,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 .dv-wrap{display:grid;grid-template-columns:minmax(0,1fr) clamp(430px,40vw,660px);gap:12px;padding:12px;flex:1;min-height:0}
 .dv-mapcol{position:relative;border-radius:16px;overflow:hidden;background:#1b2229;min-height:300px}
 #dv-map{position:absolute;inset:0;background:#1b2229;transition:transform .8s linear}
+#dv-spd{position:absolute;left:12px;bottom:84px;z-index:800;display:flex;gap:8px;align-items:center}
+#dv-spd .sp{background:#181d23ee;border:1px solid #3a4550;border-radius:14px;padding:4px 14px;box-shadow:0 3px 12px #0008;text-align:center;min-width:92px}
+#dv-spd .sp b{display:block;font:700 40px/1 'Barlow Semi Condensed',Barlow,sans-serif}#dv-spd .sp small{font-size:14px;color:#93a0ab}
+#dv-spd .dv-lim{box-shadow:0 3px 12px #0008}
+.dv-ak{display:flex;gap:14px;align-items:center}.dv-ak .dv-mid{font-size:44px;flex:none}.dv-ak>div:last-child{min-width:0}
+.dv-row2{flex-wrap:wrap}.dv-row2>.dv-box{flex:1 1 250px!important}
 #dv-mode{position:absolute;left:12px;bottom:24px;z-index:800;display:flex;border-radius:12px;overflow:hidden;border:1px solid #3a4550;box-shadow:0 3px 12px #0008}
 #dv-mode button{background:#181d23ee;color:#dfe6ec;border:0;border-left:1px solid #3a4550;padding:8px 14px;font:600 16px Barlow,sans-serif;min-height:48px;cursor:pointer}
 #dv-zoom{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:800;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;border:1px solid #3a4550;box-shadow:0 3px 12px #0008}
@@ -184,7 +190,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 .dv-zn{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:6px;background:#e8edf1;color:#14181d;font:700 14px Barlow,sans-serif;padding:0 4px}
 .dv-pin{white-space:nowrap;transform:rotate(var(--rot,0deg));transition:transform .8s;color:#fff;font:700 15px/26px Barlow,sans-serif;border:2px solid #fff;border-radius:14px;text-align:center;box-shadow:0 1px 5px #0009}
 .dv-me{width:40px;height:40px;transition:transform .6s;filter:drop-shadow(0 2px 4px #000a)}
-@media (max-height:700px) and (min-width:901px){.dv-wrap{padding:8px;gap:8px}.dv-col{gap:8px}#dv-main{padding:8px 12px}.dv-box{padding:6px 12px}.dv-big{font-size:46px;margin:2px 0}.dv-mid{font-size:30px}.dv-sub{font-size:15px}.dv-lim{width:54px;height:54px;border-width:6px;font-size:22px;line-height:42px}}
+@media (max-height:820px) and (min-width:901px){#dv-spd{bottom:76px}#dv-spd .sp b{font-size:34px}.dv-ak .dv-mid{font-size:38px}#drive header{padding-top:6px;padding-bottom:6px}.dv-wrap{padding:8px;gap:8px}.dv-col{gap:8px}#dv-main{padding:8px 12px}.dv-box{padding:6px 12px}.dv-big{font-size:46px;margin:2px 0}.dv-mid{font-size:30px}.dv-sub{font-size:15px}.dv-lim{width:54px;height:54px;border-width:6px;font-size:22px;line-height:42px}}
 @media (max-width:900px){.dv-wrap{grid-template-columns:1fr;grid-template-rows:55vh auto;overflow:auto}}
 .dv-list{margin-top:8px;border-top:1px solid #2a323b;padding-top:6px}
 .dv-list summary{cursor:pointer;font:600 18px Barlow,sans-serif;color:#9fd8ff;padding:6px 0;list-style:none}
@@ -241,7 +247,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.40</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -359,6 +365,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="actions"><button class="btn" id="tt-save">Speichern und testen</button><button class="btn sec" id="tt-del">Entfernen</button></div>
   <div class="note" id="tt-st"></div>
   <div id="tt-pause" hidden style="margin-top:8px;padding:10px;border:1px solid var(--warn);border-radius:8px"><div id="tt-pause-t" style="color:var(--warn)"></div><div class="actions" style="margin-top:6px"><button class="btn sec small" type="button" id="tt-resume">TomTom jetzt wieder versuchen</button></div></div>
+  <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="dvfs">Navigation im Vollbild – blendet die Adressleiste des Browsers aus (mehr Platz auf dem Bildschirm)</label></div>
   <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="dvosm">Navigationskarte von OpenStreetMap statt TomTom – spart TomTom-Kontingent (Kartenkacheln sind der größte Posten)</label></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
@@ -480,7 +487,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <div class="dv-sub" id="dva-c" style="margin-top:6px"></div>
  </div>
  <div class="dv-wrap">
-  <div class="dv-mapcol"><div id="dv-map"></div><div id="dv-man"></div>
+  <div class="dv-mapcol"><div id="dv-map"></div><div id="dv-man"></div><div id="dv-spd"></div>
    <div id="dv-mode" role="group" aria-label="Kartenausrichtung"><button type="button" data-mm="head">⬆ Fahrtrichtung</button><button type="button" data-mm="north">N Norden</button><button type="button" data-mm="all">◱ Gesamt</button><button type="button" id="dv-sat">🛰 Satellit</button></div><div id="dv-attr"></div><div id="dv-zoom" role="group" aria-label="Zoom"><button type="button" id="dv-zin" aria-label="Hineinzoomen">＋</button><button type="button" id="dv-zout" aria-label="Herauszoomen">－</button></div><button class="btn" type="button" id="dv-center" hidden>◎ Zentrieren</button></div>
   <div class="dv-col"><div id="dv-main"></div><div id="dv-side"></div></div>
  </div>
@@ -2193,6 +2200,7 @@ $('#abrp-save').onclick=async()=>{abrp={tok:$('#abrptok').value.trim(),key:$('#a
 abrpFill();
 const ttSt=t=>$('#tt-st').innerHTML=t;
 $('#tt-resume').onclick=()=>{ttResume();try{dvLayer()}catch(e){}ttSt('TomTom wird beim nächsten „Routen berechnen“ wieder für alle Dienste genutzt.')};
+$('#dvfs').checked=dvFsOn();$('#dvfs').onchange=e=>localStorage.setItem('g9.dvfs',e.target.checked?'1':'0');
 $('#dvosm').checked=localStorage.getItem('g9.dvosm')==='1';$('#dvosm').onchange=e=>{localStorage.setItem('g9.dvosm',e.target.checked?'1':'0');dvLayer()};
 ttPauseUI();
 $('#tt-del').onclick=()=>{ttKey='';$('#ttkey').value='';try{localStorage.removeItem('g9.tt')}catch(e){}ttSt('Schlüssel entfernt – Routen wieder ohne Verkehr.')};
@@ -2545,11 +2553,11 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  else{$('#dv-main').innerHTML=h;D.altsFor=null;const ab=$('#dv-altb');if(ab)ab.onclick=()=>{D.altsFor=s.id;dvAlts()}}
  const dl=$('#dv-main .dv-list');if(dl)dl.ontoggle=()=>{D.listOpen=dl.open}
  const jam=dvJam(),v=D.fix?.v,lim=D.lim;
- $('#dv-side').innerHTML=`<div class="dv-row"><div class="dv-box" style="flex:none;min-width:120px"><div class="dv-lbl">Tempo</div><div class="dv-mid" style="color:${lim&&v>lim+5?'var(--warn)':'inherit'}">${v!=null?Math.round(v):'–'} <small>km/h</small></div></div>
-   ${lim?`<div class="dv-box dv-limbox"><div class="dv-lim">${lim}</div></div>`:''}
-   <div class="dv-box" style="flex:1 1 auto"><div class="dv-lbl">Akku</div><div class="dv-mid">${Math.round(soc.v)} %</div>${(()=>{const c=dvCons(),r=plan.res??10;return `<div class="dv-sub" style="color:var(--ink)">Reichweite ca. <b>${n0(Math.max(0,(soc.v-r)/100*car.cap/c*100))} km</b> bis ${r} % · <b>${n0(Math.max(0,soc.v/100*car.cap/c*100))} km</b> bis 0 %</div><div class="dv-sub" style="font-size:13px">gerechnet mit ${n1(c)} kWh/100 km (${dvConsSrc().t})</div>`})()}<div class="dv-sub">${soc.src==='auto'?(D.abrp?.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(soc.age))):'nach Plan'}</div>${dvKW()}${dvBt()}</div></div>
-  ${dvZwBox()}<div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}${D.kfi&&Math.abs(D.kf-1)>=0.02?` · an deinen Verbrauch angepasst${D.kfi.vr&&D.kfi.vp&&Math.abs(D.kfi.vp-D.kfi.vr)>=8?` – du fährst Ø ${n0(D.kfi.vr)} statt geplant ${n0(D.kfi.vp)} km/h`:''} (${D.kf>1?'+':'−'}${Math.round(Math.abs(D.kf-1)*100)} %)`:D.kfi?' · Verbrauch wie geplant':''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
-  <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.N&&D.N.src!=='TomTom'?(D.abBusy?' · wird geprüft …':D.abT?` · Autobahn GmbH ${fmtT(new Date(D.abT))}`:''):D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))}${jam.delay>=60?' +'+fmtH(jam.delay/3600):''}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))}${jam.len>=0.3?` · ${n1(jam.len)} km lang`:''}${jam.j.ab?' · Autobahn GmbH':''}</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':D.N?.ab?`Autobahn GmbH: keine Störung auf deiner Strecke${D.abErr?' (nicht alle Meldungen abrufbar)':''}`:D.abBusy?'Meldungen der Autobahn GmbH werden geladen …':!ttKey?'Ohne TomTom-Schlüssel keine Verkehrsdaten':ttPaused('routing')?`TomTom-Routing pausiert bis ${fmtT(new Date(ttPaused('routing')))} (Kontingent) – keine Verkehrsdaten`:D.navErr?'TomTom gerade nicht erreichbar – ↻ tippen zum erneuten Prüfen':'Verkehr wird beim nächsten Prüfen geladen'}</div>`}</div>`;
+ $('#dv-spd').innerHTML=`<div class="sp"><b style="color:${lim&&v>lim+5?'var(--warn)':'inherit'}">${v!=null?Math.round(v):'–'}</b><small>km/h</small></div>${lim?`<div class="dv-lim">${lim}</div>`:''}`;
+ $('#dv-side').innerHTML=`<div class="dv-box"><div class="dv-lbl">Akku · ${soc.src==='auto'?(D.abrp?.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(soc.age))):'nach Plan'}</div><div class="dv-ak"><div class="dv-mid">${Math.round(soc.v)} %</div><div>${(()=>{const c=dvCons(),r=plan.res??10;
+   return `<div class="dv-sub" style="color:var(--ink)">Reichweite ca. <b>${n0(Math.max(0,(soc.v-r)/100*car.cap/c*100))} km</b> bis ${r} % · <b>${n0(Math.max(0,soc.v/100*car.cap/c*100))} km</b> bis 0 %</div><div class="dv-sub">${[dvKWs(),dvBts(),`${n1(c)} kWh/100 km <span style="font-size:13px">(${dvConsSrc().t})</span>`].filter(Boolean).join(' · ')}</div>${obdFresh()&&obdSign&&obdKW()!=null?cwLine():''}`})()}</div></div></div>
+  ${dvZwBox(D.at||D.next)}<div class="dv-row dv-row2"><div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}${D.kfi&&Math.abs(D.kf-1)>=0.02?` · an deinen Verbrauch angepasst${D.kfi.vr&&D.kfi.vp&&Math.abs(D.kfi.vp-D.kfi.vr)>=8?` – du fährst Ø ${n0(D.kfi.vr)} statt geplant ${n0(D.kfi.vp)} km/h`:''} (${D.kf>1?'+':'−'}${Math.round(Math.abs(D.kf-1)*100)} %)`:D.kfi?' · Verbrauch wie geplant':''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
+  <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.N&&D.N.src!=='TomTom'?(D.abBusy?' · wird geprüft …':D.abT?` · Autobahn GmbH ${fmtT(new Date(D.abT))}`:''):D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))}${jam.delay>=60?' +'+fmtH(jam.delay/3600):''}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))}${jam.len>=0.3?` · ${n1(jam.len)} km lang`:''}${jam.j.ab?' · Autobahn GmbH':''}</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':D.N?.ab?`Autobahn GmbH: keine Störung auf deiner Strecke${D.abErr?' (nicht alle Meldungen abrufbar)':''}`:D.abBusy?'Meldungen der Autobahn GmbH werden geladen …':!ttKey?'Ohne TomTom-Schlüssel keine Verkehrsdaten':ttPaused('routing')?`TomTom-Routing pausiert bis ${fmtT(new Date(ttPaused('routing')))} (Kontingent) – keine Verkehrsdaten`:D.navErr?'TomTom gerade nicht erreichbar – ↻ tippen zum erneuten Prüfen':'Verkehr wird beim nächsten Prüfen geladen'}</div>`}</div></div>`;
  $('#dv-warn').innerHTML=warn.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');$('#dv-warn').hidden=!warn.length;
  $('#dv-mute').textContent=D.mute?'🔇 Ton aus':'🔊 Ton an'}
 
@@ -2558,8 +2566,13 @@ function dvKW(){if(!obdFresh())return '';const k=obdKW();if(k==null)return '';co
  return `<div class="dv-sub" style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${ch?'lädt '+n1(-k):k<0?'↺ '+n1(-k):n1(k)} kW${!ch&&k<0?' Rekuperation':''}${obdSign?'':' (Richtung noch unbekannt)'}</div>${obdSign?cwLine():''}`}
 function dvBt(){const b=D&&D.abrp&&D.abrp.bt;if(b==null||isNaN(b))return '';const c=b<15?'#ff5a45':b<20?'#ffc233':'#3ddc84';
  return `<div class="dv-sub" style="color:${c}">● ${Math.round(b)} °C${b<15?' kalt':b<20?' kühl':''}</div><div class="dv-sub" style="font-size:13px">Akkutemperatur</div>`}
-// nächstes Zwischenziel mit Ankunftszeit (Ladezeiten davor eingerechnet)
-function dvZwBox(){if(D.km==null)return '';const o=dvRest().find(o=>!o.st||o.st.own);if(!o)return '';
+// kompakt für die Akku-Zeile
+function dvKWs(){if(!obdFresh())return '';const k=obdKW();if(k==null)return '';const ch=obdChg();
+ return `<span style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${ch?'lädt '+n1(-k):k<0?'↺ '+n1(-k):n1(k)} kW</span>`}
+function dvBts(){const b=D&&D.abrp&&D.abrp.bt;if(b==null||isNaN(b))return '';const c=b<15?'#ff5a45':b<20?'#ffc233':'#3ddc84';
+ return `<span style="color:${c}">● Akku ${Math.round(b)} °C${b<15?' kalt':b<20?' kühl':''}</span>`}
+// nächstes Zwischenziel mit Ankunftszeit (Ladezeiten davor eingerechnet) – nicht doppelt, wenn es der oben gezeigte Ladestopp ist
+function dvZwBox(sh){if(D.km==null)return '';const o=dvRest().find(o=>(!o.st||o.st.own)&&!(sh&&o.st===sh));if(!o)return '';
  const c=o.st?o.st.c:(o.v?o.v.c:o.w.c),zn=dvZno(c),name=(o.st?o.st.name:(o.v?.t||'Zwischenziel')).split(',')[0];
  return `<div class="dv-box"><div class="dv-lbl">Zwischenziel${zn?' '+zn:''} · ${n0(Math.max(0,o.dk))} km</div><div class="dv-line"><b>${fmtT(o.eta)}</b> · ${esc(name)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(o.soc)} %${o.chB>0.01?' · inkl. '+fmtH(o.chB)+' Laden/Halt davor':''}</div></div>`}
 // alle weiteren Stopps (Ladestopps und Zwischenziele) mit Entfernung, Ankunft und Ladestand
@@ -2692,7 +2705,7 @@ async function dvFreeGeo(){const f=D.fix;if(!ttOn('search')||!f||D.geoBusy||Date
   D.street=[...new Set([...rn,st].filter(Boolean).map(x=>x.replace(/^([ABL])\s?(\d)/,'$1 $2')))].join(' · ');
   D.town=a.municipalitySubdivision&&a.municipality&&a.municipalitySubdivision!==a.municipality?a.municipality+'-'+a.municipalitySubdivision:a.municipality||'';dvDraw()}
  catch(e){}finally{if(D)D.geoBusy=false}}
-function dvDrawFree(){
+function dvDrawFree(){if($('#dv-spd'))$('#dv-spd').innerHTML='';
  $('#dv-clock').textContent=fmtT(new Date());
  $('#dv-gps').innerHTML=!D.fix?'Warte auf GPS …':Date.now()-D.fix.t>15000?'<span style="color:var(--warn)">GPS-Signal fehlt</span>':`GPS ±${Math.round(D.fix.acc)} m`;
  $('#dv-man').innerHTML=`<div class="mrow"><div class="mi" style="font-size:34px;line-height:48px;text-align:center">🗺</div><div><div class="mtxt" style="font-size:20px;font-weight:700">${esc(D.street||'Freie Fahrt')}</div><div class="msub">${esc(D.town||'ohne Ziel – „＋ Ziel“ startet die Navigation')}</div></div></div>`;
@@ -2726,7 +2739,11 @@ window.driveFree=driveFree;
 
 /* ---------- Start / Ende ---------- */
 async function dvWake(){try{if(D&&navigator.wakeLock&&document.visibilityState==='visible')D.wl=await navigator.wakeLock.request('screen')}catch(e){}}
-async function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine Route berechnen.',1);return}if(!sim)obdKick();
+// Navigation im Vollbild: blendet die Adressleiste des Browsers aus (Einstellung, Standard an)
+function dvFsOn(){return localStorage.getItem('g9.dvfs')!=='0'}
+function dvFs(on){try{const el=document.documentElement;if(on){if(document.fullscreenElement||document.webkitFullscreenElement)return;const f=el.requestFullscreen||el.webkitRequestFullscreen;const p=f&&f.call(el,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{})}
+ else if(document.fullscreenElement){const p=document.exitFullscreen();if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
+async function driveStart(sim){const r=R[sel];if(!r){status('Bitte zuerst eine Route berechnen.',1);return}if(dvFsOn())dvFs(true);if(!sim)obdKick();
  driveStop(true);
  D={...dvPrep(r),said:new Set(),reached:new Set(),mute:localStorage.getItem(dvMuteKey)==='1',sim:!!sim,simSpd:sim||0,km:null,m:null,j:0,timers:[],follow:true};
  const wpv=r.wps.filter(w=>!w.ch).map(w=>({id:'v'+w.km.toFixed(2),c:w.c,km:w.km}));
@@ -2766,7 +2783,7 @@ function navResSave(){if(!D||D.sim||D.arrived)return;try{const o=D.free?{free:tr
 function navResClear(){try{localStorage.removeItem('g9.navres')}catch(e){}}
 addEventListener('pagehide',navResSave);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')navResSave()});
 function driveStop(keep){if(!D)return;if(!keep)setTimeout(fromHere,0);if(!keep)navResClear();dvAskClose();if(D.rotOn&&dvMap)dvRot(false);if(D.watch!=null)navigator.geolocation.clearWatch(D.watch);D.timers.forEach(clearInterval);try{D.wl&&D.wl.release()}catch(e){}
- try{speechSynthesis.cancel()}catch(e){}if(D.lay)D.lay.remove();if(D.chLay)D.chLay.remove();if(D.me)D.me.remove();$('#dv-chp').hidden=true;D=null;if(!keep){$('#drive').hidden=true;document.body.style.overflow=''}}
+ try{speechSynthesis.cancel()}catch(e){}if(D.lay)D.lay.remove();if(D.chLay)D.chLay.remove();if(D.me)D.me.remove();$('#dv-chp').hidden=true;D=null;if(!keep){$('#drive').hidden=true;document.body.style.overflow='';dvFs(false)}}
 async function driveReplan(opt={}){if(!D||!D.fix)return;const soc=Math.round(dvSocNow().v);
  const p=[D.fix.lon,D.fix.lat];
  const passed=new Set(D.r.wps.filter(w=>w.km<=(D.km??0)+0.5).map(w=>w.c.join()));
@@ -2829,6 +2846,7 @@ $('#dva-y').onclick=()=>{const o=D&&D.ask;if(!o)return;dvAskClose();o.onYes()};
 $('#dva-n').onclick=()=>{const o=D&&D.ask;if(!o)return;dvAskClose();o.onNo(false)};
 $('#dva-z').onclick=()=>{const o=D&&D.ask;if(!o||!o.onAlt)return;dvAskClose();o.onAlt()};
 $('#dv-toast').onclick=()=>{$('#dv-toast').hidden=true};
+$('#drive').addEventListener('click',()=>{if(D&&dvFsOn())dvFs(true)}); // nach Verlassen des Vollbilds: Antippen holt es zurück
 $('#dv-side').addEventListener('click',e=>{if(e.target.closest('#dv-trf')&&D&&!D.free)navRefresh(true)});
 // ---------- App (PWA) und Datensicherung ----------
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -3020,6 +3038,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.41','Navigation übersichtlicher: Vollbild ohne Adressleiste (abschaltbar unter Einstellungen), Tempo und Tempolimit auf der Karte, Akku kompakt in einer Zeile, Ziel und Verkehr nebeneinander, Zwischenziel nicht mehr doppelt, wenn es der nächste Ladestopp ist'],
  ['2.40','Navigation „＋ Ziel“: Favoriten und letzte Ziele direkt zum Antippen'],
  ['2.39','Verkehrsmeldungen der Autobahn GmbH (kostenlos, ohne Schlüssel) als Ersatz, wenn TomTom keinen Verkehr liefert: Staus, Unfälle und Sperrungen in der Planung und in der Navigation (Karte, Verkehrsfeld, Ansage beim Antippen)'],
  ['2.38','TomTom-Kontingent je Dienst: Ist nur die Suche aufgebraucht, laufen Routing und Live-Verkehr (auch in der Navigation) weiter mit TomTom – nur Ladestationen kommen solange aus OpenStreetMap/MobiData'],

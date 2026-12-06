@@ -226,7 +226,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 <body>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.26.5</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.27</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -418,7 +418,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 
 </main>
 <div id="tripd" hidden></div>
-<footer>Fahrzeugliste: Open EV Data (Tijs Teulings, MIT). Ladesäulen- und Belegungsdaten: MobiData BW / OCPDB (u. a. EnBW AG, Eco-Movement, Bundesnetzagentur; CC BY 4.0). Karte, Adressen und Ladestationen: © OpenStreetMap-Mitwirkende. Wetter und Höhe: Open-Meteo, ersatzweise Bright Sky (Daten: Deutscher Wetterdienst) und OpenTopoData (EU-DEM). Verkehr: TomTom.</footer>
+<footer>Fahrzeugliste: Open EV Data (Tijs Teulings, MIT). Ladesäulen- und Belegungsdaten: MobiData BW / OCPDB (u. a. EnBW AG, Eco-Movement, Bundesnetzagentur; CC BY 4.0). Karte, Adressen und Ladestationen: © OpenStreetMap-Mitwirkende. Satellitenbild: Esri, Maxar, Earthstar Geographics. Wetter und Höhe: Open-Meteo, ersatzweise Bright Sky (Daten: Deutscher Wetterdienst) und OpenTopoData (EU-DEM). Verkehr: TomTom.</footer>
 <div id="drive" hidden role="dialog" aria-label="Navigation">
  <header><div class="dv-top"><span id="dv-clock"></span><span id="dv-gps"></span>
   <button class="btn sec" type="button" id="dv-simspd" hidden>Tempo ×20</button>
@@ -450,7 +450,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  </div>
  <div class="dv-wrap">
   <div class="dv-mapcol"><div id="dv-map"></div><div id="dv-man"></div>
-   <div id="dv-mode" role="group" aria-label="Kartenausrichtung"><button type="button" data-mm="head">⬆ Fahrtrichtung</button><button type="button" data-mm="north">N Norden</button><button type="button" data-mm="all">◱ Gesamt</button></div><div id="dv-attr"></div><div id="dv-zoom" role="group" aria-label="Zoom"><button type="button" id="dv-zin" aria-label="Hineinzoomen">＋</button><button type="button" id="dv-zout" aria-label="Herauszoomen">－</button></div><button class="btn" type="button" id="dv-center" hidden>◎ Zentrieren</button></div>
+   <div id="dv-mode" role="group" aria-label="Kartenausrichtung"><button type="button" data-mm="head">⬆ Fahrtrichtung</button><button type="button" data-mm="north">N Norden</button><button type="button" data-mm="all">◱ Gesamt</button><button type="button" id="dv-sat">🛰 Satellit</button></div><div id="dv-attr"></div><div id="dv-zoom" role="group" aria-label="Zoom"><button type="button" id="dv-zin" aria-label="Hineinzoomen">＋</button><button type="button" id="dv-zout" aria-label="Herauszoomen">－</button></div><button class="btn" type="button" id="dv-center" hidden>◎ Zentrieren</button></div>
   <div class="dv-col"><div id="dv-main"></div><div id="dv-side"></div></div>
  </div>
 </div>
@@ -586,9 +586,18 @@ function readPlan(){for(const k of ['soc0','socd','res','vmax','minkw'])plan[k]=
  for(const k of ['enbw','electra','other'])plan[k]=$('#p-'+k).checked;plan.rtype=$('#rtype').value||'fastest';plan.notoll=$('#notoll').checked;save('g9.plan',plan);return plan}
 
 /* ---------- Karte ---------- */
+// Satellitenbild: Esri World Imagery, darüber Straßen und Ortsnamen (Hybrid) – frei nutzbar mit Quellenangabe
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/',SAT_ATTR='Satellit: Esri, Maxar, Earthstar Geographics, GIS User Community';
+function satLayer(){return L.layerGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:SAT_ATTR}),
+ L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,opacity:0.85}),
+ L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19})])}
 let map=null,layer=null;
 try{map=L.map('map',{zoomControl:true}).setView([50.5,9.5],6);
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map);
+ {const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}),sat=satLayer();
+  (localStorage.getItem('g9.sat.plan')==='1'?sat:osm).addTo(map);
+  L.control.layers({'🗺 Karte':osm,'🛰 Satellit':sat},null,{position:'topright',collapsed:false}).addTo(map);
+  map.on('baselayerchange',e=>localStorage.setItem('g9.sat.plan',e.layer===sat?'1':'0'))}
+ layer=L.layerGroup().addTo(map);
  map.on('click',e=>{const ll=e.latlng,c=[+ll.lng.toFixed(6),+ll.lat.toFixed(6)];mpPt={t:`Kartenpunkt ${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}`,c};
   const pop=L.popup().setLatLng(ll).setContent(mpHtml('Ort wird ermittelt …')).openOn(map);
   revName(c).then(t=>{if(mpPt&&mpPt.c===c){mpPt.t=t;if(pop.isOpen())pop.setContent(mpHtml(t))}})});
@@ -2288,7 +2297,7 @@ let dvMap=null;
 function navMapInit(){if(!window.L)return;
  if(!dvMap){dvMap=L.map('dv-map',{zoomControl:false,attributionControl:false});$('#dv-attr').textContent=ttKey?'© TomTom':'© OpenStreetMap';
   const url=ttKey?`https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=de-DE`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  L.tileLayer(url,{maxZoom:19,attribution:ttKey?'© TomTom':'© OpenStreetMap'}).on('tileloadstart',()=>{if(ttKey)apiHit('TomTom Kartenkacheln')}).addTo(dvMap);if(!ttKey)$('#dv-map').classList.add('osm');
+  dvMap._street=L.tileLayer(url,{maxZoom:19,attribution:ttKey?'© TomTom':'© OpenStreetMap'}).on('tileloadstart',()=>{if(ttKey)apiHit('TomTom Kartenkacheln')});dvMap._sat=satLayer();dvLayer();
   const manual=()=>{if(D&&D.follow){D.follow=false;$('#dv-center').hidden=false}};
   dvMap.on('dragstart',manual);dvMap.on('click',e=>dvMapTap(dvLL(e.originalEvent)||e.latlng));const el=$('#dv-map');el.addEventListener('wheel',manual,{passive:true});el.addEventListener('touchstart',e=>{if(e.touches.length>1)manual()},{passive:true})}
  if(D.free)dvMap.setView(D.fix?[D.fix.lat,D.fix.lon]:[51.2,10.4],D.fix?15:6);else dvMap.setView([D.r.rt.geometry.coordinates[0][1],D.r.rt.geometry.coordinates[0][0]],13);setTimeout(()=>dvMap.invalidateSize(),50)}
@@ -2309,7 +2318,12 @@ function dvRot(on){const el=$('#dv-map'),col=el.parentElement;
  if(on){const W=col.clientWidth,H=col.clientHeight,d=Math.ceil(Math.hypot(W,H))+4;
   if(!D.rotOn||D.rotD!==d){Object.assign(el.style,{inset:'auto',width:d+'px',height:d+'px',left:(W-d)/2+'px',top:(H-d)/2+'px'});D.rotD=d;D.rotOn=true;dvMap.invalidateSize({pan:false})}}
  else if(D.rotOn){Object.assign(el.style,{inset:'0',width:'',height:'',left:'',top:'',transform:''});el.style.setProperty('--rot','0deg');D.rotOn=false;D.rotD=0;dvMap.invalidateSize({pan:false})}}
-function dvModeUI(){$$('#dv-mode button').forEach(b=>b.classList.toggle('on',b.dataset.mm===dvMM))}
+function dvModeUI(){$$('#dv-mode button[data-mm]').forEach(b=>b.classList.toggle('on',b.dataset.mm===dvMM))}
+// Kartenart in Navigation, freier Fahrt und Simulation: Straßenkarte oder Satellit
+function dvLayer(){if(!dvMap||!dvMap._street)return;const sat=localStorage.getItem('g9.sat.dv')==='1';
+ if(sat){dvMap.removeLayer(dvMap._street);dvMap._sat.addTo(dvMap)}else{dvMap.removeLayer(dvMap._sat);dvMap._street.addTo(dvMap)}
+ $('#dv-map').classList.toggle('osm',!sat&&!ttKey);$('#dv-attr').textContent=sat?'© Esri, Maxar, Earthstar Geographics':ttKey?'© TomTom':'© OpenStreetMap';
+ const b=$('#dv-sat');if(b){b.textContent=sat?'🗺 Karte':'🛰 Satellit';b.title=sat?'Straßenkarte zeigen':'Satellitenbild zeigen'}}
 function navFollow(){if(!dvMap||!D)return;
  if(D.fix){const ll=[D.fix.lat,D.fix.lon];D.me&&D.me.setLatLng(ll);
   const hd=D.hd||0;D.meA=D.meA==null?hd:D.meA+(((hd-D.meA)%360+540)%360-180);
@@ -2508,7 +2522,8 @@ const dvZoom=d=>{if(!dvMap||!D)return;
 $('#autozoom').checked=dvAutoZ();$('#autozoom').onchange=e=>localStorage.setItem('g9.autozoom',e.target.checked?'1':'0');
 $('#dv-zin').onclick=()=>dvZoom(1);$('#dv-zout').onclick=()=>dvZoom(-1);
 $('#dv-center').onclick=()=>{if(!D)return;D.follow=true;D.allT=0;$('#dv-center').hidden=true;navFollow()};
-$$('#dv-mode button').forEach(b=>b.onclick=()=>{dvMM=b.dataset.mm;localStorage.setItem('g9.mapmode',dvMM);dvModeUI();if(!D)return;D.follow=true;D.allT=0;$('#dv-center').hidden=true;navFollow()});dvModeUI();
+$('#dv-sat').onclick=()=>{localStorage.setItem('g9.sat.dv',localStorage.getItem('g9.sat.dv')==='1'?'0':'1');dvLayer()};
+$$('#dv-mode button[data-mm]').forEach(b=>b.onclick=()=>{dvMM=b.dataset.mm;localStorage.setItem('g9.mapmode',dvMM);dvModeUI();if(!D)return;D.follow=true;D.allT=0;$('#dv-center').hidden=true;navFollow()});dvModeUI();
 $('#dv-simspd').onclick=()=>{if(!D||!D.sim)return;D.simSpd=D.simSpd>=60?2:D.simSpd>=20?60:D.simSpd>=5?20:5;$('#dv-simspd').textContent='Tempo ×'+D.simSpd;dvDraw()};
 document.addEventListener('visibilitychange',()=>{if(D&&document.visibilityState==='visible')dvWake()});
 $('#dva-y').onclick=()=>{const o=D&&D.ask;if(!o)return;dvAskClose();o.onYes()};
@@ -2607,6 +2622,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.27','Satellitenansicht: in Planen oben rechts „🛰 Satellit“, in Navigation, Kartenansicht ohne Ziel und Simulation unten links neben der Ausrichtung – mit Straßen und Ortsnamen darüber'],
  ['2.26.5','Fahrtaufzeichnung: „steht“ erschien beim Rollen (wenig Leistung) und unter Brücken/in Tunneln – jetzt zählt das GPS-Tempo, und ohne GPS-Empfang erkennt die App über den OBD-Adapter, dass du weiterfährst'],
  ['2.26.3','Mein Verbrauch: Feld „Fahrt eintragen“ (Car-Scanner, Eingabe von Hand) entfernt – der Schalter für die automatische Erfassung steht jetzt bei „Dein persönlicher Faktor“'],
  ['2.26.2','Mein Verbrauch: Ladevorgänge stehen direkt unter „Dein persönlicher Faktor“'],

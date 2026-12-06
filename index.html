@@ -240,7 +240,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.33</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.34</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -269,7 +269,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <div class="note" id="dep-note" style="margin-top:4px">Aktuelle Zeit – zum Vorausplanen einfach ändern.</div>
    <div class="row">
     <div><label for="soc0">Akku bei Start %</label><div class="inline"><input id="soc0" type="number" min="5" max="100"><button class="btn sec small" id="socabrp" title="Ladestand aus ABRP holen" hidden>Auto</button></div><div class="note" id="socinfo" style="margin-top:4px"></div></div>
-    <div><label for="socd">Akku am Ziel %</label><input id="socd" type="number" min="5" max="100"></div>
+    <div><label for="socd">Akku am Ziel %</label><input id="socd" type="number" min="5" max="100"><div class="note" id="socd-fav" style="margin-top:4px"></div></div>
    </div>
    <div class="row">
     <div><label for="res">Reserve am Lader %</label><input id="res" type="number" min="3" max="40"></div>
@@ -549,8 +549,8 @@ function geoBox(id,restore=true,onPick){
 }
 /* Zwischenziele */
 let vias=[],viaN=0;
-const CHG=[[0,'nicht laden'],[50,'laden auf 50 %'],[60,'laden auf 60 %'],[70,'laden auf 70 %'],[80,'laden auf 80 %'],[90,'laden auf 90 %'],[100,'laden auf 100 %']];
-const STAYS=[[0,'kein Halt'],[15,'15 min'],[30,'30 min'],[60,'1 h'],[120,'2 h'],[180,'3 h'],[240,'4 h']];
+const CHG=[[0,'nicht laden'],[50,'laden auf 50 %'],[60,'laden auf 60 %'],[70,'laden auf 70 %'],[80,'laden auf 80 %'],[90,'laden auf 90 %'],[100,'laden auf 100 %'],[1080,'AC 11 kW auf 80 % (Hotel, über Nacht)'],[1100,'AC 11 kW auf 100 % (Hotel, über Nacht)']];
+const STAYS=[[0,'kein Halt'],[15,'15 min'],[30,'30 min'],[60,'1 h'],[120,'2 h'],[180,'3 h'],[240,'4 h'],[480,'8 h – Übernachtung'],[600,'10 h – Übernachtung'],[720,'12 h – Übernachtung'],[900,'15 h – Übernachtung']];
 function saveVias(){save2('g9.vias',vias.map(v=>({x:pick[v.id],stay:v.stay,ch:v.ch})))}
 function save2(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function addVia(x,stay=0,ch=0,before=null){
@@ -582,7 +582,16 @@ function renderRecent(){
  $('#fav-sel').innerHTML=`<option value="">★ Favoriten (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('');favUI()}
 // „Route löschen“ zeigen, sobald es etwas zu löschen gibt (Route, Ziel oder Zwischenziele)
 function rtClrUI(){try{const b=$('#rt-clear');if(b)b.hidden=!(R.length||pick.to||$('#to').value.trim()||vias.length)}catch(e){}}
-function favUI(){rtClrUI();const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern';
+// Ziel-Akku je Favorit (z. B. Zuhause 10 %, Hotel ohne Lader 40 %)
+let socdFor=null,socdPrev=null;
+function socdFavUI(){const el=$('#socd-fav');if(!el)return;const f=pick.to&&favs.find(x=>x.t===pick.to.t);
+ if(!f||f.socd==null){if(socdFor&&socdPrev!=null)$('#socd').value=socdPrev;socdFor=null;socdPrev=null}
+ if(!f){el.innerHTML='';return}
+ if(f.socd!=null&&socdFor!==f.t){if(!socdFor)socdPrev=$('#socd').value;$('#socd').value=f.socd;socdFor=f.t}
+ const b=t=>`<button class="btn sec small" type="button" id="socd-set" style="min-height:0;padding:2px 8px;margin-top:2px">${t}</button>`;
+ el.innerHTML=f.socd!=null?`★ für „${esc(f.name)}“: ${f.socd} % ${+$('#socd').value!==f.socd?b('diesen Wert merken'):''}`:b(`★ für „${esc(f.name)}“ merken`);
+ const sb=$('#socd-set');if(sb)sb.onclick=()=>{f.socd=Math.max(5,Math.min(100,+$('#socd').value||40));save('g9.favs',favs);if(!socdFor)socdPrev=null;socdFor=f.t;socdFavUI()}}
+function favUI(){rtClrUI();socdFavUI();const f=pick.to&&favs.some(x=>x.t===pick.to.t);$('#fav-b').textContent=f?'★':'☆';$('#fav-b').title=f?'Aus den Favoriten entfernen':'Ziel als Favorit speichern';
  for(const v of (typeof vias!=='undefined'?vias:[])){const b=$('#'+v.id+'-fv'),fs=$('#'+v.id+'-fs');const on=pick[v.id]&&favs.some(x=>x.t===pick[v.id].t);
   if(b){b.textContent=on?'★':'☆';b.title=on?'Aus den Favoriten entfernen':'Zwischenziel als Favorit speichern'}
   if(fs)fs.innerHTML=`<option value="">★ Favorit wählen (${favs.length})</option>`+favs.map((x,i)=>`<option value="${i}">${esc(x.name||x.t.split(',')[0])}</option>`).join('')}}
@@ -596,7 +605,7 @@ function favToggle(x){if(!x){status('Bitte zuerst eine Adresse aus der Vorschlag
 $('#fav-b').onclick=()=>favToggle(pick.to);
 $('#swap').onclick=()=>{const f=pick.from,t=pick.to;pick.from=t;pick.to=f;$('#from').value=t?t.t:'';$('#to').value=f?f.t:'';if(pick.from)save('g9.last.from',pick.from);if(pick.to)save('g9.last.to',pick.to);favUI()};
 for(const id of ['from','to'])$('#'+id+'-x').onclick=()=>{pick[id]=null;$('#'+id).value='';$('#'+id+'-s').hidden=true;try{localStorage.removeItem('g9.last.'+id)}catch(e){}favUI();$('#'+id).focus()};
-$('#to').addEventListener('input',favUI);
+$('#to').addEventListener('input',favUI);$('#socd').addEventListener('input',socdFavUI);
 function addRecent(x){if(!x||x.t==='Aktueller Standort'||x.t==='Standort des Autos')return;recent=[x,...recent.filter(r=>r.t!==x.t)].slice(0,10);save('g9.recent',recent);renderRecent()}
 renderRecent();
 $('#here').onclick=()=>{if(!navigator.geolocation){status('Standort nicht verfügbar',1);return}
@@ -1180,7 +1189,7 @@ async function analyse(rt,idx,dep,stP,P){
  const nBroken=S.filter(s=>allowed(s)&&okKW(s)&&broken(s)).length;
  if(nBroken)notes.push(`${nBroken} Ladepark${nBroken>1?'s':''} an der Strecke ${nBroken>1?'sind':'ist'} laut MobiData gerade komplett gestört und wurde${nBroken>1?'n':''} nicht eingeplant.`);
  wps.forEach(w=>{w.ci=Math.max(0,C.findIndex(c=>c.km1>=w.km-0.01));
-  if(w.ch){let best=null,bd=600;for(const s of stAll){const d=hav(s.c,w.c);if(d<bd){bd=d;best=s}}w.st=best}});
+  if(w.ch&&w.ch<1000){let best=null,bd=600;for(const s of stAll){const d=hav(s.c,w.c);if(d<bd){bd=d;best=s}}w.st=best}});
  const r={idx,rt,C,E,dist,drive,cand,brk,S,f,notes,W,wIdx,dep,blocked:[],blockIds:new Set(),avoid:new Set(),ovr:new Map(),wps,stayH,P};
  Object.assign(r,simulate(r,P,new Set()));
  // 2. Durchgang: Ladepausen verschieben die Ankunftszeiten -> Wetter zur tatsächlichen Uhrzeit neu zuordnen und neu planen
@@ -1228,8 +1237,8 @@ function simPlan(r,P,blocked){
   // eigener Ladestopp am Zwischenziel
   const arr=soc-(endE-posE);
   if(arr<0){ok=false;msg=`${f.t} wird mit diesem Ladestand nicht erreicht.`;break}
-  const fov=r.ovr?.get('own'+f.ci),fauto=Math.max(arr,f.ch/100*cap),to=fov!=null?Math.max(arr,fov/100*cap):fauto,kw=f.st?.kw||150,h=to>arr?chargeTime(arr,to,kw)+5/60:0,stayH1=(f.stay||0)/60;
-  stops.push({id:'own'+f.ci,own:true,name:f.t,c:f.c,prov:f.st?.prov||'Andere',label:f.st?null:'Eigener Ladepunkt',mdId:f.st?.mdId,op:f.st?.op||'',kw:f.st?.kw||null,avId:f.st?.avId||null,
+  const fov=r.ovr?.get('own'+f.ci),fac=f.ch>=1000,fauto=Math.max(arr,(f.ch%1000)/100*cap),to=fov!=null?Math.max(arr,fov/100*cap):fauto,kw=fac?11:f.st?.kw||150,h=to>arr?chargeTime(arr,to,kw)+5/60:0,stayH1=(f.stay||0)/60;
+  stops.push({id:'own'+f.ci,own:true,name:f.t,c:f.c,prov:fac?'Andere':f.st?.prov||'Andere',label:fac?'AC-Laden 11 kW (Hotel/Ziel)':f.st?null:'Eigener Ladepunkt',mdId:f.st?.mdId,op:f.st?.op||'',kw:fac?11:f.st?.kw||null,avId:f.st?.avId||null,
    prevE:posE,prevSoc:soc,km:C[f.ci].km1,arr:arr/cap*100,to:to/cap*100,auto:fauto/cap*100,ov:fov!=null,h,stay:f.stay||0,eta:etaAt(f.ci),T:C[f.ci].w.T});
   const extra=Math.max(0,h-stayH1);chT+=extra;chSum+=h;soc=to;posE=endE;pos=f.ci;
  }
@@ -1316,6 +1325,29 @@ function tcmpDraw(r){const box=$('#tcmp');if(!box||R[sel]!==r)return;const L=r.t
   ${rows.map(o=>{const x=o.x,me=o===base,dt=min(x.total-r.total);return `<tr${me?' style="font-weight:700"':''}><td>${o.v} km/h</td><td class="n">${fmtT(x.arrive)}${me?'':` <span class="sub">(${dt>0?'+':dt<0?'−':'±'}${Math.abs(dt)} min)</span>`}</td><td class="n">${x.stops.length}</td><td class="n">${fmtH(x.chT)}</td><td class="n">${Math.round(x.arrSoc)} %</td><td class="n">${eur(x.cost)}</td><td>${me?'<span class="sub">geplant</span>':`<button class="btn sec small" type="button" data-vmax="${o.v}">Übernehmen</button>`}</td></tr>`}).join('')}</table></div>
   <p class="note" style="margin:6px 0 0">Gleiche Route, gleiches Wetter – nur das Höchsttempo ist anders. „Übernehmen“ setzt Max. Tempo und rechnet neu.</p></div>`;
  box.querySelectorAll('[data-vmax]').forEach(b=>b.onclick=()=>{$('#vmax').value=b.dataset.vmax;status(`Max. Tempo ${b.dataset.vmax} km/h – wird neu berechnet …`);$('#go').click()})}
+/* Warnungen: Glätte, Schnee, Sturmböen, Starkregen – zusammenhängende Abschnitte */
+function wxWarn(r){const C=r.C||[];if(!C.length)return '';const out=[];
+ const K=[['❄︎ Glättegefahr',w=>w.T!=null&&w.T<=1&&(w.snow||w.wet||(w.P||0)>0),w=>`${n1(w.T)} °C${w.snow?', Schnee':', nass'}`],
+  ['💨 Sturmböen',w=>(w.gust||0)>=17,w=>`bis ${n0((w.gust||0)*3.6)} km/h`],
+  ['🌧 Starkregen',w=>(w.P||0)>=4&&!w.snow,w=>`${n1(w.P)} mm/h`]];
+ const at=c=>fmtT(new Date(r.dep.getTime()+(c.tEnd+(c.ts||0)+(c.chs||0))*1000));
+ for(const [t,f,d] of K){let seg=null;const segs=[];
+  for(const c of C){if(c.w&&f(c.w)){if(!seg)seg={a:c,b:c,w:c.w};else seg.b=c}else if(seg){segs.push(seg);seg=null}}if(seg)segs.push(seg);
+  const big=segs.filter(x=>x.b.km1-x.a.km0>=4);if(big.length)out.push(`<b>${t}</b>: `+big.slice(0,3).map(x=>`km ${n0(x.a.km0)}–${n0(x.b.km1)} (ca. ${at(x.a)}, ${d(x.w)})`).join(', '))}
+ return out.length?`<div class="card" style="border-color:var(--warn);margin-bottom:14px"><div style="color:var(--warn);font-weight:700;margin-bottom:4px">⚠︎ Wetter auf der Strecke</div>${out.map(x=>`<div>${x}</div>`).join('')}<div class="note" style="margin-top:4px">Laut Wetterprognose zu deiner Uhrzeit dort – ggf. langsamer fahren oder Abfahrt verschieben.</div></div>`:''}
+/* Abfahrtszeit-Check: Fahrzeit mit Verkehrsprognose für spätere Abfahrten (TomTom, nur auf Knopfdruck) */
+async function depCheck(r){const box=$('#depc');if(!box)return;if(!ttKey){box.innerHTML='<p class="note">Braucht einen TomTom-Schlüssel (Einstellungen).</p>';return}
+ box.innerHTML='<p class="note">Frage TomTom nach der Verkehrsprognose …</p>';
+ const pts=[pick.from.c,...(r.P.vias||[]).map(v=>v.c),pick.to.c],ofs=[0,30,60,120],pause=(r.total-r.drive)*3600;
+ try{const res=[];for(const o of ofs){const d=new Date(Math.max(Date.now()+60e3,r.dep.getTime()+o*60e3));
+   const j=await ttGet(`https://api.tomtom.com/routing/1/calculateRoute/${pts.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(':')}/json?key=${encodeURIComponent(ttKey)}&traffic=true${rtOpt()}&travelMode=car&departAt=${encodeURIComponent(d.toISOString().replace(/\.\d+Z$/,'Z'))}`,{},20000);
+   const sm=j.routes?.[0]?.summary;if(!sm)throw new Error('keine Route');res.push({o,d,tt:sm.travelTimeInSeconds,dl:sm.trafficDelayInSeconds||0})}
+  const b=res[0],best=res.reduce((a,x)=>x.d.getTime()+x.tt*1000<a.d.getTime()+a.tt*1000-3*60e3||(x.tt<a.tt-10*60&&x.o<=60)?x:a,b);
+  const arr=x=>new Date(x.d.getTime()+(x.tt+pause)*1000);
+  const tip=best===b?'Jetzt losfahren passt – später wird es nicht schneller.':`Mit Abfahrt um <b>${fmtT(best.d)}</b> sparst du ca. ${Math.round((b.tt-best.tt)/60)} min Fahrzeit (Ankunft ${fmtT(arr(best))} statt ${fmtT(arr(b))}).`;
+  box.innerHTML=`<p style="margin:6px 0">🕐 ${tip}</p><div class="scroll"><table><tr><th>Abfahrt</th><th class="n">Fahrzeit</th><th class="n">davon Verkehr</th><th class="n">Ankunft</th><th></th></tr>${res.map(x=>`<tr${x===best?' style="font-weight:700"':''}><td>${fmtT(x.d)}</td><td class="n">${fmtH(x.tt/3600)}</td><td class="n">${x.dl>=60?'+'+Math.round(x.dl/60)+' min':'frei'}</td><td class="n">${fmtT(arr(x))}</td><td>${x.o?`<button class="btn sec small" type="button" data-dep="${x.d.getTime()}">Übernehmen</button>`:''}</td></tr>`).join('')}</table></div><p class="note" style="margin:4px 0 0">Verkehrsprognose von TomTom (aus Erfahrungswerten), Lade- und Pausenzeiten wie geplant. „Übernehmen“ setzt die Abfahrtszeit und rechnet neu.</p>`;
+  box.querySelectorAll('[data-dep]').forEach(bt=>bt.onclick=()=>{const d=new Date(+bt.dataset.dep);$('#dep').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;depManual=true;depUI();$('#go').click()})}
+ catch(e){box.innerHTML=`<p class="note">Verkehrsprognose nicht verfügbar (${esc(e.message)}).</p>`}}
 // beste Route je nach Routenart: Schnellste = kürzeste Gesamtzeit (inkl. Laden), Kürzeste = wenigste km, Sparsamste = wenigste kWh
 const rKey=x=>plan.rtype==='shortest'?x.dist:plan.rtype==='eco'?x.E:x.total;
 const bestR=L0=>L0.reduce((a,b)=>rKey(b)<rKey(a)?b:a);
@@ -1373,10 +1405,12 @@ function render(){
  const gUrl=`https://www.google.com/maps/dir/?api=1&origin=${pick.from.c[1]},${pick.from.c[0]}&destination=${pick.to.c[1]},${pick.to.c[0]}${wp?'&waypoints='+encodeURIComponent(wp):''}&travelmode=driving`;
  $('#res-side').innerHTML=`<div class="alts">${cards}</div>
   ${r.msg?`<div class="card" style="border-color:var(--warn);color:var(--warn);margin-bottom:14px">${esc(r.msg)}</div>`:''}
+  ${wxWarn(r)}
   ${r.prefInfo?`<p class="note" style="margin:-4px 0 12px">⚡ ${esc(r.prefInfo)}</p>`:''}
   ${r.avoid.size?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Von dir gemieden:</b> ${[...r.avoid].map(id=>esc(sname(r.S.find(x=>x.id===id)||{name:'Ladestation'}))).join(', ')} <button class="btn sec small" type="button" data-unavoid>Zurücksetzen</button></div>`:''}
   ${r.blocked.length?`<div class="card" style="border-color:var(--acc);margin-bottom:14px"><b>Umgeplant wegen Belegung:</b> ${r.blocked.map(b=>`${esc(b.name)} (km ${n0(b.km)}, ${b.free} von ${b.total} frei)`).join(', ')} – stattdessen andere Ladestopps gewählt.</div>`:''}
   <div id="tcmp"></div>
+  ${ttKey?`<div class="card" style="margin-top:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0;flex:1">Abfahrtszeit</h2><button class="btn sec small" type="button" id="depc-go">🕐 Lohnt sich später losfahren?</button></div><div id="depc"></div></div>`:''}
   <div class="card fp"><h2>Fahrplan</h2><div class="actions" style="margin-bottom:10px"><button class="btn" type="button" id="drive-go">🧭 Navigation starten</button><button class="btn sec small" type="button" id="drive-sim" title="Fährt die Route im Zeitraffer ab – zum Ausprobieren">Simulation</button><a class="btn sec small" href="${gUrl}" target="_blank" rel="noopener" title="Mit allen Stopps in Google Maps öffnen (inkl. Verkehr)">🗺 Google Maps</a></div><ul class="tl">${tl}</ul></div>`;
  $('#res-more').innerHTML='';
  $('#res-left').innerHTML=`
@@ -1391,6 +1425,7 @@ function render(){
  $$('.alt').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;render()});
  drawChart(r);if(map)map.invalidateSize();drawMap(r);tcmpFill(r);
  fillAvail(r,++rtok);jamGeo(r,rtok);amFill(r,rtok);
+ if($('#depc-go'))$('#depc-go').onclick=()=>depCheck(r);
  $('#drive-go').onclick=()=>driveStart(false);$('#drive-sim').onclick=()=>driveStart(20);
  $('#rt-clear').hidden=false;
 }
@@ -2874,6 +2909,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.34','Mehrtagesreise: Zwischenziel mit Übernachtung (8–15 h) und „AC 11 kW über Nacht“ laden','Ziel-Akku je Favorit merken (z. B. Zuhause 10 %) – wird beim Ziel automatisch eingesetzt','Wetterwarnungen über den Routen: Glätte, Sturmböen, Starkregen mit km und Uhrzeit','Abfahrtszeit-Check: „Lohnt sich später losfahren?“ mit TomTom-Verkehrsprognose'],
  ['2.33','Annehmlichkeiten an Ladern: 🚻 WC, 🍴 Essen, ☕ Café, 🛒 Einkauf, 🅿️ Raststätte – im Fahrplan je Ladestopp und in „⚡ Ladesäulen“, dort auch als Filter (aus OpenStreetMap)','Statistik: Ladekosten je Anbieter mit Ø ct/kWh'],
  ['2.32','TomTom-Kontingent aufgebraucht? Die App pausiert TomTom automatisch bis Mitternacht und plant solange mit OpenStreetMap/MobiData – „TomTom jetzt wieder versuchen“ unter Einstellungen','Navigationskarte wahlweise von OpenStreetMap (spart TomTom-Kontingent)','Abfragen-Zähler zeigt auch die Monatssumme'],
  ['2.31','Ladekurve nach Akkutemperatur: aus deinen Ladungen lernt die App Kurven für kalten, milden und warmen Akku (Einstellungen → Ladekurve)','Bei kaltem Wetter steht am Ladestopp, wie viele Minuten Vorwärmen spart – aus deinen Ladungen oder geschätzt'],

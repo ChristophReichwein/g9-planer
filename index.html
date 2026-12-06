@@ -240,7 +240,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.35.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.36</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -316,13 +316,13 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  </div>
  <div style="min-width:0">
   <div class="card">
-   <h2>Dein persönlicher Faktor</h2>
+   <h2>Deine persönliche Korrektur</h2>
    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="big" id="fac">–</span><span id="facnote" class="sub"></span></div>
    <div id="abrp-trip" hidden style="margin:8px 0">
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-auto" style="width:22px;height:22px;min-height:0"> Fahrten und Ladevorgänge automatisch erfassen (solange der Planer offen ist)</label>
     <div class="note" id="tr-ast"></div>
    </div>
-   <p class="note">Der Faktor vergleicht deinen echten Verbrauch mit dem, was das Rechenmodell für dieselbe Fahrt erwartet. 1,10 heißt: du brauchst 10 % mehr als das Modell. Je mehr Fahrten, desto genauer.</p>
+   <p class="note">Vergleicht deinen echten Verbrauch mit dem Rechenmodell. Der Unterschied steckt vor allem in Heizung, Akkuheizung und Nebenverbrauchern – also in Leistung über die Zeit, nicht in einem festen Prozentsatz. Darum rechnet die Planung mit dieser Zusatzleistung (je kälter, desto mehr): Auf langsamen Fahrten macht sie viel aus, auf der Autobahn wenig. Die Spalte „Faktor“ zeigt je Fahrt echt ÷ Modell. Je mehr Fahrten, desto genauer.</p>
    <div class="scroll" style="margin-top:12px"><table id="trips"></table></div>
   </div>
   <div class="card" style="margin-top:16px">
@@ -384,12 +384,12 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div><div class="scol">
  <div class="card" style="max-width:760px">
   <h2>Fahrzeug: <span id="car-name"></span></h2>
-  <p class="note" style="margin-top:0">Wähle dein Auto aus der Liste – Akku, Ladeleistung, Ladekurve und Verbrauch werden übernommen (Quelle: Open EV Data). Alle Werte lassen sich danach anpassen; der persönliche Faktor aus deinen Fahrten gleicht den Rest aus.</p>
+  <p class="note" style="margin-top:0">Wähle dein Auto aus der Liste – Akku, Ladeleistung, Ladekurve und Verbrauch werden übernommen (Quelle: Open EV Data). Alle Werte lassen sich danach anpassen; die persönliche Korrektur aus deinen Fahrten gleicht den Rest aus.</p>
   <div class="actions" style="margin-top:0" id="ev-open-w"><button class="btn sec" type="button" id="ev-open">🚗 Auto aus Liste wählen</button></div>
   <div id="ev-sel" hidden><div class="row3"><div><label for="ev-b">Hersteller</label><select id="ev-b"></select></div><div><label for="ev-m">Modell</label><select id="ev-m"></select></div><div style="align-self:end"><button class="btn" type="button" id="ev-go">Übernehmen</button></div></div></div>
   <p class="note" id="ev-st"></p>
   <div class="row3" id="carf"></div>
-  <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönlichen Faktor aus „Mein Verbrauch“ verwenden</label></label>
+  <label class="chk" style="margin-top:14px"><label><input type="checkbox" id="usefac">Persönliche Korrektur aus „Mein Verbrauch“ verwenden</label></label>
   <div class="actions"><button class="btn sec" id="car-reset">Auf Startwerte (XPENG G9 Performance 2025) zurücksetzen</button></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
@@ -675,7 +675,21 @@ function chunkE(c,w,V){ // kWh für einen Abschnitt
 function median(a){if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
 function tripModel(t){const v=Math.max(t.v,10)/3.6;return chunkE({d:t.km*1000,t:t.km*1000/v,v,brg:0},{T:t.temp??15,wind:0,wdir:0,wet:false,dh:0},car)}
 function personalFactor(){const r=trips.filter(t=>t.km>3&&t.kwh>0&&t.v>0).map(t=>t.kwh/tripModel(t));const m=median(r);return m?Math.min(1.6,Math.max(0.7,m)):null}
-const activeFactor=()=>car.usefac?(personalFactor()||1):1;
+const activeFactor=()=>1; // seit v2.36: statt Faktor eine Zusatzleistung (siehe pCorr)
+/* Persönliche Korrektur: Was deine Fahrten mehr (oder weniger) brauchen als das Modell, ist vor allem Leistung über die Zeit
+   (Heizung, Akkuheizung, Nebenverbraucher, Stop-and-go) – nicht ein fester Prozentsatz. Ein Faktor würde langsame Fahrten
+   richtig, Autobahnfahrten aber viel zu hoch rechnen. Gelernt wird: Zusatz-kW = a + b × (20 °C − Außentemperatur). */
+let pcC=null,pcK='';
+function pCorr(){const T0=trips.filter(t=>t.km>3&&t.kwh>0&&t.v>0),k=T0.length+'|'+T0.map(t=>t.km+':'+t.kwh).join(',')+'|'+car.aux+car.heat;if(k===pcK)return pcC;pcK=k;
+ const P=T0.map(t=>{const h=t.km/Math.max(t.v,10),T=t.temp??15;return{w:h,x:Math.max(0,20-T),e:Math.max(-4,Math.min(12,(t.kwh-tripModel(t))/h))}});
+ if(!P.length)return pcC=null;
+ const sw=P.reduce((s,p)=>s+p.w,0),xs=P.map(p=>p.x),xr=Math.max(...xs)-Math.min(...xs);let a=0,b=0;
+ if(P.length>=4&&xr>=8){const mx=P.reduce((s,p)=>s+p.w*p.x,0)/sw,me=P.reduce((s,p)=>s+p.w*p.e,0)/sw;
+  const sxx=P.reduce((s,p)=>s+p.w*(p.x-mx)**2,0),sxe=P.reduce((s,p)=>s+p.w*(p.x-mx)*(p.e-me),0);b=sxx>0?sxe/sxx:0;b=Math.max(0,Math.min(0.6,b));a=Math.max(-1.5,Math.min(4,me-b*mx))}
+ else if(Math.max(...xs)<3)a=Math.max(-1.5,Math.min(4,P.reduce((s,p)=>s+p.w*p.e,0)/sw));
+ else b=Math.max(-0.1,Math.min(0.6,P.reduce((s,p)=>s+p.w*p.e,0)/Math.max(1e-6,P.reduce((s,p)=>s+p.w*p.x,0))));
+ return pcC={a,b,n:P.length}}
+const pKW=T=>{const c=car.usefac?pCorr():null;return c?c.a+c.b*Math.max(0,20-(T??15)):0};
 
 /* ---------- Ladekurve (Schätzung) ---------- */
 /* G9 MY26: bis 525 kW, 10–80 % in ca. 12 min (Herstellerangabe) – Kurve: voll bis 30 %, dann abfallend */
@@ -1148,8 +1162,9 @@ async function analyse(rt,idx,dep,stP,P){
    ['Höhenmeter',c=>({...c.w,dh:c.dh})]];
   const sums=stages.map(([,fn])=>C.reduce((s,c)=>s+chunkE(c,fn(c),V),0));
   brk=stages.map(([n],i)=>({n,v:i?sums[i]-sums[i-1]:sums[0]}));
-  if(f!==1)brk.push({n:'Persönlicher Faktor ×'+f.toFixed(2).replace('.',','),v:sums.at(-1)*(f-1)});
-  let cum=0;C.forEach(c=>{c.e=chunkE(c,{...c.w,dh:c.dh},V)*f;cum+=c.e;c.cum=cum});E=cum};
+  const pk=c=>Math.max(-0.5*V.aux,pKW(c.w.T))*c.t/3600,ps=C.reduce((s,c)=>s+pk(c),0);
+  if(Math.abs(ps)>=0.05)brk.push({n:'Deine Korrektur (Heizung, Nebenverbraucher – aus deinen Fahrten)',v:ps});
+  let cum=0;C.forEach(c=>{c.e=chunkE(c,{...c.w,dh:c.dh},V)+pk(c);cum+=c.e;c.cum=cum});E=cum};
  energy();
  if(noFc)notes.push('Für Teile der Fahrt gibt es noch keine Wetterprognose (max. ~16 Tage) – dort 15 °C angenommen.');
  const dist=totalKm,drive=C.at(-1).tEnd/3600;
@@ -1600,8 +1615,9 @@ function drawMap(r){
 /* ---------- Mein Verbrauch ---------- */
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 function renderTrips(){
- const f=personalFactor();$('#fac').textContent=f?f.toFixed(2).replace('.',','):'–';
- $('#facnote').textContent=f?`aus ${trips.length} Fahrt(en)`:'Noch keine Fahrten – das Modell rechnet mit Faktor 1,00.';
+ const pc=pCorr(),kw5=pc?pc.a+pc.b*15:0;$('#fac').textContent=pc?(kw5>=0?'+':'−')+n1(Math.abs(kw5))+' kW':'–';
+ const eq=v=>{const m=tripModel({km:100,v,temp:5});return n1(1+(kw5*100/v)/m).replace(/,0$/,'')};
+ $('#facnote').innerHTML=pc?`bei 5 °C draußen${pc.b&&Math.abs(pc.a)>=0.05?` (bei 20 °C ${pc.a>=0?'+':'−'}${n1(Math.abs(pc.a))} kW)`:''} · aus ${pc.n} Fahrt(en) · entspricht etwa ×${eq(50)} bei 50 km/h, ×${eq(100)} bei 100 km/h, ×${eq(130)} bei 130 km/h`:'Noch keine Fahrten – das Modell rechnet ohne Korrektur.';
  $('#trips').innerHTML=trips.length?`<tr><th>Datum</th><th class="n">km</th><th class="n">kWh/100</th><th class="n">Ø km/h</th><th class="n">°C</th><th class="n">Faktor</th><th></th></tr>`+
   trips.map((t,i)=>`<tr data-trip="${i}" title="Details anzeigen"><td>${esc(t.date)}${t.t0?' <span class="sub">'+fmtT(new Date(t.t0))+'</span>':''} <span style="color:var(--acc)">›</span>${t.note?'<br><span class="sub">'+esc(t.note)+'</span>':''}</td><td class="n">${n1(t.km)}</td><td class="n">${n1(t.kwh/t.km*100)}</td><td class="n">${n0(t.v)}</td><td class="n">${t.temp??'–'}</td><td class="n">${(t.kwh/tripModel(t)).toFixed(2).replace('.',',')}</td><td><button class="btn sec small" data-del="${i}">Löschen</button></td></tr>`).join(''):'<tr><td class="empty">Noch keine Fahrten eingetragen.</td></tr>';
  $$('[data-del]').forEach(b=>b.onclick=e=>{e.stopPropagation();trips.splice(+b.dataset.del,1);save('g9.trips',trips);renderTrips()});
@@ -1671,7 +1687,7 @@ $('#ev-go').onclick=()=>{const e=evL?.[+$('#ev-m').value];if(!e)return;
   const want=cons*refCons(CAR_DEF)/20,a=refCons({...nc,cda:0}),b=refCons({...nc,cda:1})-a;
   if(b>0)nc.cda=Math.round(Math.min(1.3,Math.max(0.4,(want-a)/b))*100)/100;msg+=`, Ø ${n1(cons)} kWh/100 km`}
  car=nc;save('g9.car',car);renderCar();renderTrips();
- const nT=trips.length;$('#ev-st').innerHTML=esc(msg)+'.'+(nT&&car.usefac?` <br>Hinweis: Dein persönlicher Faktor stammt aus ${nT} gespeicherten Fahrt${nT>1?'en':''} – falls die mit einem anderen Auto gefahren wurden, „Persönlichen Faktor verwenden“ vorerst ausschalten.`:'')};
+ const nT=trips.length;$('#ev-st').innerHTML=esc(msg)+'.'+(nT&&car.usefac?` <br>Hinweis: Deine persönliche Korrektur stammt aus ${nT} gespeicherten Fahrt${nT>1?'en':''} – falls die mit einem anderen Auto gefahren wurden, „Persönliche Korrektur verwenden“ vorerst ausschalten.`:'')};
 renderCar();
 /* Ladetarife */
 function renderTarif(){
@@ -2922,6 +2938,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.36','Persönliche Korrektur neu: statt eines festen Faktors lernt die App aus deinen Fahrten eine Zusatzleistung (Heizung, Nebenverbraucher, abhängig von der Außentemperatur). Autobahnfahrten werden dadurch nicht mehr viel zu hoch geplant'],
  ['2.35.2','Navigation: Weicht der Verbrauch vom Plan ab, steht dabei, ob du langsamer oder schneller fährst als geplant (Ø km/h)'],
  ['2.35.1','Navigation: unter den Fahranweisungen steht jetzt, wie viele Kilometer es noch bis zum Ziel sind (mit Ankunftszeit)'],
  ['2.35','Navigation: Ist der nächste Ladestopp komplett belegt oder gestört, fragt die App (mit Ansage), ob sie einen anderen Lader einplanen soll'],

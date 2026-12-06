@@ -247,7 +247,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2482,7 +2482,11 @@ function navLogic(){const N=D.N;if(!N||D.m==null)return;const m=D.m;
 function dvAtDest(s){if(!s)return false;if(s.km>=D.dist-1.5)return true;const z=D.wp&&D.wp.find(w=>w.id==='ziel');if(z&&z.c&&s.c&&hav(s.c,z.c)<1500)return true;
  const N=D.N;if(N&&N.wp&&N.legEnd&&N.legEnd.length===N.wp.length){const i=N.wp.findIndex(w=>w.id===s.id);if(i>=0&&i<N.wp.length-1&&N.cm.at(-1)-N.legEnd[i]<1500)return true}return false}
 function dvLogic(){const km=D.km,P=D.P;if(km==null)return;
- const next=D.stops.find(s=>s.km>km+0.3&&!D.reached.has(s.id))||null,atStop=D.stops.find(s=>Math.abs(s.km-km)<=0.3&&(D.fix?.v??0)<8);
+ // „am Lader“ auch über die echte Entfernung erkennen (Plan-km und Navigationsroute können um einige hundert Meter abweichen)
+ const here=D.fix&&!D.sim&&Date.now()-D.fix.t<30e3?[D.fix.lon,D.fix.lat]:null,nearS=s=>here&&s.c&&hav(here,s.c)<200;
+ const atStop=D.stops.find(s=>(Math.abs(s.km-km)<=0.3||nearS(s))&&(D.fix?.v??0)<8)||null;
+ if(atStop)D.stops.forEach(s=>{if(s===atStop||s.c&&atStop.c&&hav(s.c,atStop.c)<300)D.reached.add(s.id)});
+ const next=D.stops.find(s=>s.km>km+0.3&&!D.reached.has(s.id)&&!nearS(s))||null;
  if(next!==D.next){D.next=next;D.av=null;dvAvail()}
  D.at=atStop||null;
  dvKf();const soc=dvSocNow();
@@ -2491,7 +2495,8 @@ function dvLogic(){const km=D.km,P=D.P;if(km==null)return;
  D.dest={soc:s2,eta:new Date(Date.now()+dvTto(D.dist)*1000+tH*3600e3),dkm:D.N&&D.m!=null?(D.N.cm.at(-1)-D.m)/1000:D.dist-km};
  if(atStop){dvOnce('at'+atStop.id,`Ladestopp ${short(atStop)} erreicht. Laden auf ${Math.round(atStop.to)} Prozent, etwa ${Math.max(1,Math.round(atStop.h*60))} Minuten.`,1);return}
  if(next){const i=D.N?D.N.wp.findIndex(w=>w.id===next.id):-1;
-  const dk=i>=0&&D.m!=null?(D.N.legEnd[i]-D.m)/1000:next.km-km,arr=soc.v-dvEf(km,next.km)*dvF(next.id,next.km),etaMin=dvTto(next.km)/60;
+  let dk=i>=0&&D.m!=null?(D.N.legEnd[i]-D.m)/1000:next.km-km;if(here&&next.c){const g=hav(here,next.c)/1000;if(g<1.5&&g<dk)dk=g} // Luftlinie als Untergrenze kurz vor dem Lader
+  const arr=soc.v-dvEf(km,next.km)*dvF(next.id,next.km),etaMin=dvTto(next.km)/60;
   D.nx={dk,arr,eta:new Date(Date.now()+etaMin*60e3),etaMin};
   const av=D.av&&D.av.id===next.id?D.av.v:null,avT=av&&av.total?` ${av.free} von ${av.total} Ladepunkten frei.`:'';
   for(const th of[50,20,5,1])if(dk<=th&&dk>th*0.6)dvOnce(next.id+'d'+th,`In ${sayKm(dk)}: Ladestopp ${short(next)}.${avT} Ankunft mit etwa ${Math.round(arr)} Prozent.`);
@@ -3045,6 +3050,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.41.3','Navigation: Ankunft am Lader wird zusätzlich über die echte Entfernung erkannt (unter 200 m und stehend) – kein „Nächster Ladestopp 2,2 km“ mehr, wenn du schon dort bist'],
  ['2.41.2','Navigation: Ankunft am Ziel immer mit dem Ladestand bei Ankunft – auch wenn der Lader am Ziel etwas vor der Zieladresse liegt; Hinweis „danach laden auf …“'],
  ['2.41.1','Navigation: Ziel zeigt die Ankunft vor dem Laden, wenn am Ziel geladen wird (vorher fälschlich schon mit dem geladenen Akku)','Fahrt-Erfassung: Verbrauch nur über die Strecke bis zum Zeitpunkt des Akkustands vom Auto – kein zu niedriger Ø mehr bei verzögerten Daten'],
  ['2.41','Navigation übersichtlicher: Vollbild ohne Adressleiste (abschaltbar unter Einstellungen), Tempo und Tempolimit auf der Karte, Akku kompakt in einer Zeile, Ziel und Verkehr nebeneinander, Zwischenziel nicht mehr doppelt, wenn es der nächste Ladestopp ist'],

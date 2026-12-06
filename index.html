@@ -239,7 +239,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.31</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.32</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -356,6 +356,8 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
   <input id="ttkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Schlüssel hier einfügen">
   <div class="actions"><button class="btn" id="tt-save">Speichern und testen</button><button class="btn sec" id="tt-del">Entfernen</button></div>
   <div class="note" id="tt-st"></div>
+  <div id="tt-pause" hidden style="margin-top:8px;padding:10px;border:1px solid var(--warn);border-radius:8px"><div id="tt-pause-t" style="color:var(--warn)"></div><div class="actions" style="margin-top:6px"><button class="btn sec small" type="button" id="tt-resume">TomTom jetzt wieder versuchen</button></div></div>
+  <div class="chk" style="margin-top:8px"><label><input type="checkbox" id="dvosm">Navigationskarte von OpenStreetMap statt TomTom – spart TomTom-Kontingent (Kartenkacheln sind der größte Posten)</label></div>
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>App &amp; Datensicherung</h2>
@@ -519,12 +521,14 @@ const n0=v=>Math.round(v).toLocaleString('de-DE');
 // Abfragezähler je Dienst und Tag (nur auf diesem Gerät)
 const SVC_NAME=h=>/Kartenkacheln/.test(h)?h:/tomtom/.test(h)?'TomTom':/open-meteo/.test(h)?'Open-Meteo':/brightsky/.test(h)?'Bright Sky (DWD)':/opentopodata/.test(h)?'OpenTopoData':/iternio/.test(h)?'ABRP':/mobidata/.test(h)?'MobiData BW':/githubusercontent/.test(h)?'Open EV Data (Fahrzeugliste)':/osrm/.test(h)?'OSRM (Routen ohne TomTom)':/photon/.test(h)?'Photon (Adresssuche)':/overpass/.test(h)?'Overpass (OpenStreetMap)':h;
 function apiHit(h,n=1){try{const d=new Date(),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let o=JSON.parse(localStorage.getItem('g9.cnt')||'null');
- if(!o||o.d!==day)o={d:day,c:{},prev:o&&o.d?{d:o.d,c:o.c}:o?.prev||null};const k=SVC_NAME(h);o.c[k]=(o.c[k]||0)+n;localStorage.setItem('g9.cnt',JSON.stringify(o))}catch(e){}}
+ if(!o||o.d!==day)o={d:day,c:{},prev:o&&o.d?{d:o.d,c:o.c}:o?.prev||null,m:o?.m};const k=SVC_NAME(h);o.c[k]=(o.c[k]||0)+n;
+ const mo=day.slice(0,7);if(!o.m||o.m.d!==mo)o.m={d:mo,c:{}};o.m.c[k]=(o.m.c[k]||0)+n;localStorage.setItem('g9.cnt',JSON.stringify(o))}catch(e){}}
 const status=(t,err)=>{const s=$('#st');s.textContent=t;s.classList.toggle('err',!!err)};
 async function getJSON(url,opt={},ms=45000){const host=url.split('/')[2];apiHit(host);const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
  let r;try{r=await fetch(url,{...opt,signal:ac.signal})}catch(e){throw new Error(host+(e.name==='AbortError'?' antwortet nicht (Zeitüberschreitung)':' nicht erreichbar'))}finally{clearTimeout(tm)}
  const t=await r.text();if(!r.ok){let why='';try{const j=JSON.parse(t);why=j.detailedError?.message||j.errorText||j.reason||j.error?.description||j.message||(typeof j.error==='string'?j.error:'')}catch(e){why=t.replace(/<[^>]+>/g,' ')}
   why=String(why).replace(/key=[^&\s"]+/gi,'key=…').replace(/\s+/g,' ').trim().slice(0,140);
+  if(/tomtom/.test(host)&&(r.status===403||r.status===402)&&/credit|quota|limit|exceed/i.test(why))ttPause(why);
   throw new Error(host+' meldet Fehler '+r.status+(r.status===429?' (zu viele Anfragen)':'')+(why?' – „'+why+'“':''))}
  try{return JSON.parse(t)}catch(e){throw new Error(host+' lieferte keine gültigen Daten')}}
 
@@ -754,6 +758,16 @@ function chunks(rt,vmax){
  return out}
 /* TomTom: Routen mit Live-Verkehr */
 let ttKey='';try{ttKey=localStorage.getItem('g9.tt')||''}catch(e){}
+/* TomTom-Kontingent aufgebraucht: TomTom für einige Stunden auslassen (alles läuft dann wie ohne Schlüssel über OpenStreetMap/MobiData) */
+const ttPaused=()=>{const u=+localStorage.getItem('g9.ttpause')||0;return u>Date.now()?u:0};
+function ttPause(why){const d=new Date();d.setHours(24,5,0,0);const u=Math.min(d.getTime(),Date.now()+6*3600e3);localStorage.setItem('g9.ttpause',String(u));localStorage.setItem('g9.ttpause.why',why||'');ttKey='';ttPauseUI()}
+function ttResume(){localStorage['remo'+'veItem']('g9.ttpause');ttKey=localStorage.getItem('g9.tt')||'';ttPauseUI()}
+function ttPauseUI(){const b=$('#tt-pause');if(!b)return;const u=ttPaused();b.hidden=!u;if(u)$('#tt-pause-t').textContent=`TomTom ist pausiert bis ${fmtT(new Date(u))} Uhr – das Kontingent deines Schlüssels ist aufgebraucht („${localStorage.getItem('g9.ttpause.why')||'keine Credits'}“). Bis dahin plant die App ohne Live-Verkehr, Ladestationen und Belegung kommen von OpenStreetMap und MobiData BW.`}
+if(ttPaused())ttKey='';
+setInterval(()=>{if(!ttPaused()&&!ttKey&&localStorage.getItem('g9.ttpause')){localStorage['remo'+'veItem']('g9.ttpause');ttKey=localStorage.getItem('g9.tt')||'';ttPauseUI()}},60e3);
+// Navigationskarte: TomTom-Kacheln kosten Kontingent – wahlweise OpenStreetMap
+const ttTiles=()=>!!ttKey&&localStorage.getItem('g9.dvosm')!=='1';
+const dvStreetUrl=()=>ttTiles()?`https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=de-DE`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 async function tomtom(pts,dep,vmax){
  const now=Date.now(),da=dep.getTime()>now+3*60e3?'&departAt='+encodeURIComponent(dep.toISOString().replace(/\.\d+Z$/,'Z')):'';
  const base=`https://api.tomtom.com/routing/1/calculateRoute/${pts.map(p=>p[1]+','+p[0]).join(':')}/json?key=${encodeURIComponent(ttKey)}&traffic=true&maxAlternatives=${pts.length===2?2:0}${rtOpt()}&travelMode=car&computeTravelTimeFor=all${da}&sectionType=traffic&sectionType=motorway`;
@@ -1227,7 +1241,7 @@ $('#go').onclick=async()=>{
  if(!depManual)$('#dep').value=nowLocal();const dep=new Date($('#dep').value||nowLocal());
  $('#go').disabled=true;
  try{
-  status('Routen werden gesucht …');let rts,rnote='';
+  status('Routen werden gesucht …');let rts,rnote=ttPaused()?`TomTom pausiert bis ${fmtT(new Date(ttPaused()))} (Kontingent aufgebraucht) – Routen ohne Live-Verkehr, Ladestationen aus OpenStreetMap/MobiData.`:'';
   if(ttKey){try{rts=await tomtom(pts,dep,P.vmax)}catch(e){rnote='TomTom nicht erreichbar ('+e.message+') – Routen ohne Verkehr berechnet.'}}
   if(!rts)rts=(await osrm(pts)).map(r=>({...r,src:'osrm'}));
   status(`${rts.length} Route(n) gefunden – Ladestationen, Höhe und Wetter werden geladen …`);
@@ -2028,8 +2042,11 @@ $('#abrp-save').onclick=async()=>{abrp={tok:$('#abrptok').value.trim(),key:$('#a
  catch(e){$('#abrp-st').innerHTML='✗ '+esc(e.message)+(/nicht erreichbar/.test(e.message)?' – vermutlich lässt ABRP Abfragen direkt aus dem Browser nicht zu. Schick Claude einen Screenshot, dann bauen wir einen Umweg.':/40[13]/.test(e.message)?' – Token oder API-Schlüssel stimmen nicht.':'')}};
 abrpFill();
 const ttSt=t=>$('#tt-st').innerHTML=t;
+$('#tt-resume').onclick=()=>{ttResume();ttSt('TomTom wird beim nächsten „Routen berechnen“ wieder genutzt.')};
+$('#dvosm').checked=localStorage.getItem('g9.dvosm')==='1';$('#dvosm').onchange=e=>{localStorage.setItem('g9.dvosm',e.target.checked?'1':'0');dvLayer()};
+ttPauseUI();
 $('#tt-del').onclick=()=>{ttKey='';$('#ttkey').value='';try{localStorage.removeItem('g9.tt')}catch(e){}ttSt('Schlüssel entfernt – Routen wieder ohne Verkehr.')};
-$('#tt-save').onclick=async()=>{ttKey=$('#ttkey').value.trim();try{localStorage.setItem('g9.tt',ttKey)}catch(e){}
+$('#tt-save').onclick=async()=>{localStorage['remo'+'veItem']('g9.ttpause');ttPauseUI();ttKey=$('#ttkey').value.trim();try{localStorage.setItem('g9.tt',ttKey)}catch(e){}
  if(!ttKey){ttSt('Kein Schlüssel eingetragen.');return}
  const out=[];ttSt('Teste Verkehrsrouting …');
  try{const r=await tomtom([[8.6821,50.1109],[8.4037,49.0069]],new Date(),130);out.push('✓ Routing mit Verkehr funktioniert ('+r.length+' Route(n) Frankfurt–Karlsruhe).')}catch(e){out.push('✗ Routing: '+esc(e.message))}
@@ -2401,9 +2418,8 @@ function dvList(){if(D.km==null)return '';const out=dvRest(),rest=out.map(o=>o.w
 /* ---------- Karte ---------- */
 let dvMap=null;
 function navMapInit(){if(!window.L)return;
- if(!dvMap){dvMap=L.map('dv-map',{zoomControl:false,attributionControl:false});$('#dv-attr').textContent=ttKey?'© TomTom':'© OpenStreetMap';
-  const url=ttKey?`https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?key=${encodeURIComponent(ttKey)}&tileSize=256&language=de-DE`:'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  dvMap._street=L.tileLayer(url,{maxZoom:19,attribution:ttKey?'© TomTom':'© OpenStreetMap'}).on('tileloadstart',()=>{if(ttKey)apiHit('TomTom Kartenkacheln')});dvMap._sat=satLayer();dvLayer();
+ if(!dvMap){dvMap=L.map('dv-map',{zoomControl:false,attributionControl:false});$('#dv-attr').textContent=ttTiles()?'© TomTom':'© OpenStreetMap';
+  dvMap._street=L.tileLayer(dvStreetUrl(),{maxZoom:19,attribution:'© TomTom / OpenStreetMap'}).on('tileloadstart',e=>{if(/tomtom/.test(e.tile?.src||''))apiHit('TomTom Kartenkacheln')});dvMap._sat=satLayer();dvLayer();
   const manual=()=>{if(D&&D.follow){D.follow=false;$('#dv-center').hidden=false}};
   dvMap.on('dragstart',manual);dvMap.on('click',e=>dvMapTap(dvLL(e.originalEvent)||e.latlng));const el=$('#dv-map');el.addEventListener('wheel',manual,{passive:true});el.addEventListener('touchstart',e=>{if(e.touches.length>1)manual()},{passive:true})}
  if(D.free)dvMap.setView(D.fix?[D.fix.lat,D.fix.lon]:[51.2,10.4],D.fix?15:6);else dvMap.setView([D.r.rt.geometry.coordinates[0][1],D.r.rt.geometry.coordinates[0][0]],13);setTimeout(()=>dvMap.invalidateSize(),50)}
@@ -2426,9 +2442,9 @@ function dvRot(on){const el=$('#dv-map'),col=el.parentElement;
  else if(D.rotOn){Object.assign(el.style,{inset:'0',width:'',height:'',left:'',top:'',transform:''});el.style.setProperty('--rot','0deg');D.rotOn=false;D.rotD=0;dvMap.invalidateSize({pan:false})}}
 function dvModeUI(){$$('#dv-mode button[data-mm]').forEach(b=>b.classList.toggle('on',b.dataset.mm===dvMM))}
 // Kartenart in Navigation, freier Fahrt und Simulation: Straßenkarte oder Satellit
-function dvLayer(){if(!dvMap||!dvMap._street)return;const sat=localStorage.getItem('g9.sat.dv')==='1';
+function dvLayer(){if(!dvMap||!dvMap._street)return;const sat=localStorage.getItem('g9.sat.dv')==='1';if(dvMap._street._url!==dvStreetUrl())dvMap._street.setUrl(dvStreetUrl());
  if(sat){dvMap.removeLayer(dvMap._street);dvMap._sat.addTo(dvMap)}else{dvMap.removeLayer(dvMap._sat);dvMap._street.addTo(dvMap)}
- $('#dv-map').classList.toggle('osm',!sat&&!ttKey);$('#dv-attr').textContent=sat?'© Esri, Maxar, Earthstar Geographics':ttKey?'© TomTom':'© OpenStreetMap';
+ $('#dv-map').classList.toggle('osm',!sat&&!ttTiles());$('#dv-attr').textContent=sat?'© Esri, Maxar, Earthstar Geographics':ttTiles()?'© TomTom':'© OpenStreetMap';
  const b=$('#dv-sat');if(b){b.textContent=sat?'🗺 Karte':'🛰 Satellit';b.title=sat?'Straßenkarte zeigen':'Satellitenbild zeigen'}}
 function navFollow(){if(!dvMap||!D)return;
  if(D.fix){const ll=[D.fix.lat,D.fix.lon];D.me&&D.me.setLatLng(ll);
@@ -2799,8 +2815,8 @@ function navResume(o){
 renderCharges();renderStats();chUI();setInterval(()=>{if(chg){chUI();if(abrp.tok&&!(D&&!D.sim))abrpGet().catch(()=>{})}},60e3);
 // ---------- Dienste prüfen ----------
 function cntUI(){const el=$('#cnt');if(!el)return;let o=null;try{o=JSON.parse(localStorage.getItem('g9.cnt'))}catch(e){}
- const today=o?.c||{},prev=o?.prev?.c||{},keys=[...new Set([...Object.keys(today),...Object.keys(prev)])].sort((a,b)=>(today[b]||0)-(today[a]||0));
- el.innerHTML=keys.length?`<tr><th>Dienst</th><th class="n">heute</th><th class="n">${o?.prev?esc(new Date(o.prev.d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})):'davor'}</th></tr>`+keys.map(k=>`<tr><td>${esc(k)}</td><td class="n">${today[k]||0}</td><td class="n">${prev[k]||0}</td></tr>`).join('')
+ const today=o?.c||{},prev=o?.prev?.c||{},mon=o?.m?.c||{},keys=[...new Set([...Object.keys(today),...Object.keys(prev),...Object.keys(mon)])].sort((a,b)=>(today[b]||0)-(today[a]||0)||(mon[b]||0)-(mon[a]||0));
+ el.innerHTML=keys.length?`<tr><th>Dienst</th><th class="n">heute</th><th class="n">${o?.prev?esc(new Date(o.prev.d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})):'davor'}</th><th class="n">${o?.m?esc(new Date(o.m.d+'-15T12:00').toLocaleDateString('de-DE',{month:'long'})):'Monat'}</th></tr>`+keys.map(k=>`<tr><td>${esc(k)}</td><td class="n">${today[k]||0}</td><td class="n">${prev[k]||0}</td><td class="n">${mon[k]||0}</td></tr>`).join('')
   :'<tr><td class="empty">Heute noch keine Abfragen.</td></tr>'}
 const SVC=[
  ['TomTom Routen','Routen mit Verkehr',()=>ttKey?getJSON(`https://api.tomtom.com/routing/1/calculateRoute/48.7758,9.1829:48.7800,9.1900/json?key=${encodeURIComponent(ttKey)}&traffic=true`,{},15000).then(j=>j.routes?.length?'Route erhalten':Promise.reject(new Error('keine Route'))):Promise.reject(new Error('kein Schlüssel eingetragen'))],
@@ -2826,6 +2842,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.32','TomTom-Kontingent aufgebraucht? Die App pausiert TomTom automatisch bis Mitternacht und plant solange mit OpenStreetMap/MobiData – „TomTom jetzt wieder versuchen“ unter Einstellungen','Navigationskarte wahlweise von OpenStreetMap (spart TomTom-Kontingent)','Abfragen-Zähler zeigt auch die Monatssumme'],
  ['2.31','Ladekurve nach Akkutemperatur: aus deinen Ladungen lernt die App Kurven für kalten, milden und warmen Akku (Einstellungen → Ladekurve)','Bei kaltem Wetter steht am Ladestopp, wie viele Minuten Vorwärmen spart – aus deinen Ladungen oder geschätzt'],
  ['2.30','Tempo-Vergleich unter den Routen: dieselbe Strecke mit 10 und 20 km/h weniger – mit Tipp, wann sich langsamer lohnt (weniger Ladestopps, kaum später da), per Tipp übernehmen'],
  ['2.29','Automatischer Abgleich zwischen Auto, iPhone und iPad (Einstellungen → App & Datensicherung): Fahrten, Ladungen, Ladekurve, Favoriten, Fahrzeug, Planung und Tarife – über ein privates Gist in deinem GitHub-Konto','Sicherungsdatei enthält jetzt auch die gelernte Ladekurve'],

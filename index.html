@@ -247,7 +247,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.4</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.5</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1927,6 +1927,10 @@ function cwFeed(kw,f,now,v){const dt=cw.t?Math.min(10,(now-cw.t)/1000):0;cw.t=no
 function cwAvg(x){const P=cw.pts;if(!P.length||cw.km-P[0][0]<x*0.95)return null;let i=P.length-1;while(i>0&&cw.km-P[i][0]<x)i--;const r=P[i],dk=cw.km-r[0];return dk>0.5?(cw.e-r[1])/dk*100:null}
 function cwLine(){const have=cw.km-cw.pts[0][0];
  return `<div class="dv-sub" style="font-size:14px">Ø${[10,50,100].some(x=>cwAvg(x)!=null)?' (kWh/100 km)':''} ${[10,50,100].map(x=>{const v=cwAvg(x);return `${x} km: ${v!=null?'<b>'+n1(v)+'</b>':'<span style="opacity:.75">noch '+Math.max(1,Math.ceil(x*0.95-have))+' km</span>'}`}).join(' · ')}</div>`}
+// Ø 10/50/100 km immer zeigen, sobald etwas gemessen ist – ohne Live-OBD als „zuletzt gemessen“
+function cwShow(){if(cw.km-cw.pts[0][0]<0.5)return '';const live=obdFresh()&&obdSign;return cwLine().replace('</div>',live?'</div>':' <span style="opacity:.75">(zuletzt gemessen)</span></div>')}
+// aktuelle Leistung: ohne Live-OBD ein Hinweis statt nichts
+function obdHint(){if(obdFresh())return '';return `<span style="opacity:.75">⚡ aktuell: ${obdCmd?'OBD liefert gerade keine Daten':'OBD nicht verbunden – „🔌 OBD“ tippen'}</span>`}
 function obdChg(){if(!obdSign||!obdFresh())return null;return obdChgN>=8}
 async function obdXpInit(){for(const c of ['ATE0','ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500,obdQ>0);obdInit=true}
 async function obdVal(pid,f){const b=obdBytes(await obdCmd(pid,2500,true));return b&&b[1]===0x62&&b.length>4?f(b):null}
@@ -2567,7 +2571,7 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
  const jam=dvJam(),v=D.fix?.v,lim=D.lim;
  $('#dv-spd').innerHTML=`<div class="sp"><b style="color:${lim&&v>lim+5?'var(--warn)':'inherit'}">${v!=null?Math.round(v):'–'}</b><small>km/h</small></div>${lim?`<div class="dv-lim">${lim}</div>`:''}`;
  $('#dv-side').innerHTML=`<div class="dv-box"><div class="dv-lbl">Akku · ${soc.src==='auto'?(D.abrp?.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(soc.age))):'nach Plan'}</div><div class="dv-ak"><div class="dv-mid">${Math.round(soc.v)} %</div><div>${(()=>{const c=dvCons(),r=plan.res??10;
-   return `<div class="dv-sub" style="color:var(--ink)">Reichweite ca. <b>${n0(Math.max(0,(soc.v-r)/100*car.cap/c*100))} km</b> bis ${r} % · <b>${n0(Math.max(0,soc.v/100*car.cap/c*100))} km</b> bis 0 %</div><div class="dv-sub">${[dvKWs(),dvBts(),`${n1(c)} kWh/100 km <span style="font-size:13px">(${dvConsSrc().t})</span>`].filter(Boolean).join(' · ')}</div>${obdFresh()&&obdSign&&obdKW()!=null?cwLine():''}`})()}</div></div></div>
+   return `<div class="dv-sub" style="color:var(--ink)">Reichweite ca. <b>${n0(Math.max(0,(soc.v-r)/100*car.cap/c*100))} km</b> bis ${r} % · <b>${n0(Math.max(0,soc.v/100*car.cap/c*100))} km</b> bis 0 %</div><div class="dv-sub">${[dvKWs()||obdHint(),dvBts(),`${n1(c)} kWh/100 km <span style="font-size:13px">(${dvConsSrc().t})</span>`].filter(Boolean).join(' · ')}</div>${cwShow()}`})()}</div></div></div>
   ${dvZwBox(D.at||D.next)}<div class="dv-row dv-row2"><div class="dv-box"><div class="dv-lbl">Ziel · ${n0(Math.max(0,D.dest.dkm))} km</div><div class="dv-mid">${fmtT(D.dest.eta)}</div><div class="dv-sub">Ankunft mit ca. ${Math.round(D.dest.soc)} %${(s=>s?` · danach laden auf ${Math.round(s.to)} %`:'')(D.stops.find(s=>s.km>(D.km??0)+0.3&&dvAtDest(s)))}${soc.src==='auto'?` · Plan jetzt ${Math.round(dvPlanSoc(km))} %`:''}${D.kfi&&Math.abs(D.kf-1)>=0.02?` · an deinen Verbrauch angepasst${D.kfi.vr&&D.kfi.vp&&Math.abs(D.kfi.vp-D.kfi.vr)>=8?` – du fährst Ø ${n0(D.kfi.vr)} statt geplant ${n0(D.kfi.vp)} km/h`:''} (${D.kf>1?'+':'−'}${Math.round(Math.abs(D.kf-1)*100)} %)`:D.kfi?' · Verbrauch wie geplant':''}</div>${(()=>{const ln=atLine();return /●/.test(ln)?`<div class="dv-line" style="margin-top:8px;color:var(--acc)">${esc(ln)}</div>`:''})()}</div>
   <div class="dv-box" id="dv-trf" role="button" aria-label="Verkehr jetzt prüfen"><div class="dv-lbl">Verkehr${D.N&&D.N.src!=='TomTom'?(D.abBusy?' · wird geprüft …':D.abT?` · Autobahn GmbH ${fmtT(new Date(D.abT))}`:''):D.refreshing?' · wird geprüft …':D.lastRef?` · geprüft ${fmtT(new Date(D.lastRef))}`:''} <span class="dv-tap">↻ tippen</span></div>${jam?`<div class="dv-line" style="color:var(--warn)">${esc(jamName(jam.j))}${jam.delay>=60?' +'+fmtH(jam.delay/3600):''}</div><div class="dv-sub">in ${n1(Math.max(0,jam.d))} km${jam.road?' auf der '+esc(jam.road):''}${esc(jamSpan(jam.j))}${jam.len>=0.3?` · ${n1(jam.len)} km lang`:''}${jam.j.ab?' · Autobahn GmbH':''}</div>`:`<div class="dv-sub">${D.N?.src==='TomTom'||D.r.rt.src==='tomtom'?'Keine Störung auf der Strecke':D.N?.ab?`Autobahn GmbH: keine Störung auf deiner Strecke${D.abErr?' (nicht alle Meldungen abrufbar)':''}`:D.abBusy?'Meldungen der Autobahn GmbH werden geladen …':!ttKey?'Ohne TomTom-Schlüssel keine Verkehrsdaten':ttPaused('routing')?`TomTom-Routing pausiert bis ${fmtT(new Date(ttPaused('routing')))} (Kontingent) – keine Verkehrsdaten`:D.navErr?'TomTom gerade nicht erreichbar – ↻ tippen zum erneuten Prüfen':'Verkehr wird beim nächsten Prüfen geladen'}</div>`}</div></div>`;
  $('#dv-warn').innerHTML=warn.map(w=>`<div>⚠ ${esc(w)}</div>`).join('');$('#dv-warn').hidden=!warn.length;
@@ -2575,7 +2579,7 @@ function dvDraw(){if(!D)return;if(D.free){dvDrawFree();return}const km=D.km,P=D.
 
 // Akkutemperatur vom Auto (ABRP), Ampelfarben: unter 15 °C rot, unter 20 °C gelb
 function dvKW(){if(!obdFresh())return '';const k=obdKW();if(k==null)return '';const ch=obdChg();
- return `<div class="dv-sub" style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${ch?'lädt '+n1(-k):k<0?'↺ '+n1(-k):n1(k)} kW${!ch&&k<0?' Rekuperation':''}${obdSign?'':' (Richtung noch unbekannt)'}</div>${obdSign?cwLine():''}`}
+ return `<div class="dv-sub" style="color:${k<0?'var(--acc)':'inherit'}">⚡ ${ch?'lädt '+n1(-k):k<0?'↺ '+n1(-k):n1(k)} kW${!ch&&k<0?' Rekuperation':''}${obdSign?'':' (Richtung noch unbekannt)'}</div>`}
 function dvBt(){const b=D&&D.abrp&&D.abrp.bt;if(b==null||isNaN(b))return '';const c=b<15?'#ff5a45':b<20?'#ffc233':'#3ddc84';
  return `<div class="dv-sub" style="color:${c}">● ${Math.round(b)} °C${b<15?' kalt':b<20?' kühl':''}</div><div class="dv-sub" style="font-size:13px">Akkutemperatur</div>`}
 // kompakt für die Akku-Zeile
@@ -2726,7 +2730,7 @@ function dvDrawFree(){if($('#dv-spd'))$('#dv-spd').innerHTML='';
  const a=D.abrp,rng=dvFreeRange(),cons=dvCons();
  let h=`<div class="dv-lbl">Freie Fahrt · Akku</div><div class="dv-big">${a?Math.round(a.soc)+' %':'–'}</div>
   <div class="dv-line">${rng!=null?`Reichweite ca. <b>${n0(rng)} km</b> bis ${plan.res??10} % · <b>${n0(a.soc/100*car.cap/dvCons()*100)} km</b> bis 0 %`:abrp.tok?'Ladestand wird geholt …':'Ohne ABRP kein Ladestand'}</div>
-  <div class="dv-sub">${a?(a.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(a.ts)))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km (${dvConsSrc().t})</div>${dvKW()}${dvBt()}`;
+  <div class="dv-sub">${a?(a.src==='obd'&&obdFresh()?'vom Auto (OBD), live':'vom Auto, '+esc(ago(a.ts)))+(a.charging?' · lädt':'')+' · ':''}gerechnet mit ${n1(cons)} kWh/100 km (${dvConsSrc().t})</div>${dvKW()||`<div class="dv-sub">${obdHint()}</div>`}${cwShow()}${dvBt()}`;
  if(chg)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(chMonLine())}</div>`;
  {const ln=atLine();if(ln)h+=`<div class="dv-line" style="margin-top:10px;color:var(--acc)">${esc(ln)}</div>`;
  else if(abrp.tok&&autoOn())h+='<div class="dv-sub" style="margin-top:10px">Fahrt wird automatisch erfasst, sobald du losfährst (ab 5 km/h).</div>'}
@@ -3052,6 +3056,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.41.5','Navigation und Karte: Ø-Verbrauch der letzten 10/50/100 km wieder immer sichtbar (ohne Live-OBD als „zuletzt gemessen“), aktuelle Leistung mit Hinweis, wenn OBD nicht verbunden ist'],
  ['2.41.4','Navigation „⚡ Laden → Am Ziel“: Ein Lader bis 2 km von deinem Ziel wird selbst zum neuen Ziel („Als Ziel“) – kein Umweg mehr vom Lader zur Adresse'],
  ['2.41.3','Navigation: Ankunft am Lader wird zusätzlich über die echte Entfernung erkannt (unter 200 m und stehend) – kein „Nächster Ladestopp 2,2 km“ mehr, wenn du schon dort bist'],
  ['2.41.2','Navigation: Ankunft am Ziel immer mit dem Ladestand bei Ankunft – auch wenn der Lader am Ziel etwas vor der Zieladresse liegt; Hinweis „danach laden auf …“'],

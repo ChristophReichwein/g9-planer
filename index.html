@@ -247,7 +247,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.5</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.6</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1934,12 +1934,14 @@ function obdHint(){if(obdFresh())return '';return `<span style="opacity:.75">⚡
 function obdChg(){if(!obdSign||!obdFresh())return null;return obdChgN>=8}
 async function obdXpInit(){for(const c of ['ATE0','ATH1','ATSP6','ATS0','ATM0','ATAT1','ATSH704','ATCRA784','ATFCSH704','ATFCSM1'])await obdCmd(c,2500,obdQ>0);obdInit=true}
 async function obdVal(pid,f){const b=obdBytes(await obdCmd(pid,2500,true));return b&&b[1]===0x62&&b.length>4?f(b):null}
+// Adapter verbunden, aber keine Antworten (Auto war im Ruhezustand, Adapter hängt): nach ~20 s neu initialisieren
+let obdMiss=0,obdRst=false;const obdMissed=()=>{if(++obdMiss>=10){obdMiss=0;obdInit=false;obdRst=true}};
 async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
- try{if(!obdInit)await obdXpInit();const W=x=>(x[4]*256+x[5]);
+ try{if(!obdInit){if(obdRst){obdRst=false;try{await obdCmd('ATZ',4000,true)}catch(e){}}await obdXpInit()}const W=x=>(x[4]*256+x[5]);
   const soc=await obdVal('221109',b=>W(b)/10),V=await obdVal('221101',b=>W(b)/10),A=await obdVal('221103',b=>W(b)*0.5-1600),
    tx=await obdVal('221107',b=>b[4]-40),tn=await obdVal('221108',b=>b[4]-40);
   let odo=obdNow?.odo??null;if(obdN%30===0){const o=await obdVal('220101',b=>b[4]*65536+b[5]*256+b[6]);if(o)odo=o}
-  obdN++;if(soc==null||soc<=0||soc>100)return;
+  obdN++;if(soc==null||soc<=0||soc>100){obdMissed();return}obdMiss=0;
   obdNow={soc,V,A,tmax:tx,tmin:tn,odo,t:Date.now()};
   // Richtung des Stroms lernen: bei Fahrt über 25 km/h wird der Akku entladen
   const df=D&&!D.sim&&D.fix&&Date.now()-D.fix.t<10000?D.fix:(gFix&&Date.now()-gFix.t<10000?gFix:null);let v=df?.v??null;
@@ -1953,7 +1955,7 @@ async function obdPoll(){if(!obdCmd||obdBusy)return;obdBusy=true;
   if(!obdUse())return;
   if(D&&!D.sim){const ch=obdChg();D.abrp={...(D.abrp||{}),soc,ts:new Date(obdNow.t),t:obdNow.t,km:D.km,charging:ch??D.abrp?.charging??false,bt:tx??D.abrp?.bt,src:'obd'};dvDraw()}
   if(obdN%10===1)obdFeed();obdUI()}
- catch(e){}finally{obdBusy=false}}
+ catch(e){obdMissed()}finally{obdBusy=false}}
 // alle ~20 s wie eine ABRP-Abfrage in Fahrterfassung und Ladeerkennung einspeisen
 function obdFeed(){if(!obdFresh())return;const o=obdNow,a=lastAbrp,ch=obdChg();
  const d={soc:o.soc,odo:o.odo,bt:o.tmax,ts:new Date(o.t),charging:ch??(a&&a.ts&&Date.now()-a.ts<10*60e3?a.charging:false),chgRaw:ch,
@@ -3056,6 +3058,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.41.6','OBD: Ist der Adapter verbunden, liefert aber keine Werte mehr (z. B. nach dem Ruhezustand des Autos), startet die App ihn nach ca. 20 s automatisch neu'],
  ['2.41.5','Navigation und Karte: Ø-Verbrauch der letzten 10/50/100 km wieder immer sichtbar (ohne Live-OBD als „zuletzt gemessen“), aktuelle Leistung mit Hinweis, wenn OBD nicht verbunden ist'],
  ['2.41.4','Navigation „⚡ Laden → Am Ziel“: Ein Lader bis 2 km von deinem Ziel wird selbst zum neuen Ziel („Als Ziel“) – kein Umweg mehr vom Lader zur Adresse'],
  ['2.41.3','Navigation: Ankunft am Lader wird zusätzlich über die echte Entfernung erkannt (unter 200 m und stehend) – kein „Nächster Ladestopp 2,2 km“ mehr, wenn du schon dort bist'],

@@ -168,6 +168,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #dv-man .mnext{border-top:1px solid #2a3a46;margin-top:6px;padding-top:5px;font-size:15px;color:#b8c4cc;display:flex;align-items:center;gap:6px}
 #dv-man .mnext .mi{width:22px;height:22px;font-size:16px;line-height:22px}
 #dv-center{position:absolute;right:12px;bottom:24px;z-index:800}
+.lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer}
 .dv-col{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0}
 #dv-main{background:#181d23;border:1px solid #2a323b;border-radius:14px;padding:12px 16px}
 #dv-side{display:grid;gap:10px;align-content:start}
@@ -247,7 +248,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.41.6</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.42</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -336,6 +337,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
    <h2>Ladevorgänge</h2>
    <p class="note" style="margin-top:0">Werden automatisch erfasst, solange der Planer offen ist (gleicher Schalter wie die Fahrten). Ist der OBD-Adapter verbunden, kommen Ladestand und Ladeleistung live vom Auto – Beginn und Ende sind dann sekundengenau. Ohne Adapter springt ABRP ein (meldet nur alle paar Minuten). Die Ladesäule und ihren Anbieter erkennt die App am Standort, die Kosten rechnet sie mit deinen Ladetarifen.</p>
    <div class="scroll"><table id="charges"></table></div>
+   <p class="note" id="charges-odo" hidden>≈ = nachgetragen aus dem heutigen Kilometerstand minus den seitdem erfassten Fahrten. Kurze Fahrten (unter 10 km) werden nicht erfasst, daher kann der Wert etwas zu hoch sein – zum Korrigieren antippen.</p>
   </div>
  </div>
 </section>
@@ -1849,7 +1851,7 @@ function gFeed(d){const ts=d.ts?+d.ts:Date.now();
 async function gFinal(){const g=gpend;if(!g)return;gpend=null;gSave();
  if(g.soc0==null||g.sLt==null||g.sLt<g.t1-15*60e3){atMsg(`Fahrt ${n1(g.km)} km (GPS) nicht gespeichert – vom Auto kam kein aktueller Ladestand für das Fahrtende.`);return}
  await tripClose({t0:g.t0,t1:g.t1,odo0:0,odo1:g.km,soc0:g.soc0,soc1:g.sL,mov:g.mov,soh:g.soh,temp0:g.temp0,temp1:g.temp1,lat1:g.lat1,lon1:g.lon1,src:'GPS',trk:g.trk,vmax:g.vmax},g.why)}
-async function tripFeed(d){lastAbrp=d;if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI();return}
+async function tripFeed(d){lastAbrp=d;if(d.odo!=null)try{chOdoFill(d.odo)}catch(e){}if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI();return}
  if(!autoOn()||atBusy||d.odo==null||d.soc==null)return;atBusy=true;
  try{const t=d.ts?+d.ts:Date.now();let a=atrip;
   if(a&&t<=a.t1)return;
@@ -2095,7 +2097,7 @@ async function chFeed(d){if(!autoOn()||d.soc==null)return;const t=d.ts?+d.ts:Dat
  const rising=d.chgRaw==null&&prev&&t-prev.t<45*60e3&&d.soc>=prev.soc+1&&(d.odo==null||prev.odo==null||Math.abs(d.odo-prev.odo)<0.5);
  if(chg&&t-chg.t1>3*3600e3){await chEnd('keine Daten mehr');}
  if(d.charging||rising){
-  if(!chg){const st=rising&&!d.charging?prev:null;chg={t0:st?st.t:t,soc0:st?st.soc:d.soc,t1:t,soc1:d.soc,kwh0:d.kwh,kwh1:d.kwh,lat:d.lat,lon:d.lon,pts:st?[[st.t,st.soc],[t,d.soc]]:[[t,d.soc]]};chgSave();chWhere(chg);chUI();return}
+  if(!chg){const st=rising&&!d.charging?prev:null;chg={t0:st?st.t:t,soc0:st?st.soc:d.soc,odo0:(st?st.odo:d.odo)??null,t1:t,soc1:d.soc,kwh0:d.kwh,kwh1:d.kwh,lat:d.lat,lon:d.lon,pts:st?[[st.t,st.soc],[t,d.soc]]:[[t,d.soc]]};chgSave();chWhere(chg);chUI();return}
   Object.assign(chg,{t1:t,soc1:Math.max(chg.soc1,d.soc),kwh1:d.kwh??chg.kwh1});chg.pts.push([t,d.soc]);if(chg.pts.length>80)chg.pts.splice(1,1);chgSave();chUI();return}
  if(chg){if(d.soc>chg.soc1&&t-chg.t1<45*60e3){chg.soc1=d.soc;chg.t1=t;chg.pts.push([t,d.soc])}await chEnd('fertig')}}
 // Anbieter und Ladeleistung am Standort (MobiData, 200 m)
@@ -2124,15 +2126,24 @@ async function chEnd(why){const c=chg;chg=null;chgSave();chUI();if(!c)return;con
  let kwhB=dsoc/100*car.cap;if(c.kwh0!=null&&c.kwh1!=null){const k=c.kwh1-c.kwh0;if(k>kwhB*0.6&&k<kwhB*1.4)kwhB=k}
  const h=Math.max(1/60,(c.t1-c.t0)/3.6e6),kw=kwhB/h,prov=c.prov||(kw<=22?'home':'Andere'),k=prov==='home'?'home':PK(prov);
  const billed=kwhB/(1-price.loss/100),blk=k!=='home'&&price[k+'Min']>0?Math.max(0,h*60-price[k+'After'])*price[k+'Min']:0,eurV=(billed*(price[k]??price.other)+blk)/100;
- const z=new Date(c.t0),rec={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),t0:c.t0,t1:c.t1,soc0:+c.soc0.toFixed(1),soc1:+c.soc1.toFixed(1),kwh:+kwhB.toFixed(1),billed:+billed.toFixed(1),kw:Math.round(kw),prov,name:c.name||(prov==='home'?'Zuhause / AC':''),eur:+eurV.toFixed(2),auto:true};
+ const z=new Date(c.t0),rec={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),t0:c.t0,t1:c.t1,soc0:+c.soc0.toFixed(1),soc1:+c.soc1.toFixed(1),kwh:+kwhB.toFixed(1),billed:+billed.toFixed(1),kw:Math.round(kw),prov,name:c.name||(prov==='home'?'Zuhause / AC':''),eur:+eurV.toFixed(2),auto:true,odo:c.odo0!=null?Math.round(c.odo0):(lastAbrp?.odo!=null&&Date.now()-(+lastAbrp.ts||0)<3*3600e3?Math.round(lastAbrp.odo):null)};
  charges.unshift(rec);save('g9.charges',charges);renderCharges();renderStats();
  atMsg(`Ladevorgang gespeichert: ${n1(rec.soc0)} → ${n1(rec.soc1)} %, ${n1(rec.kwh)} kWh, Ø ${rec.kw} kW, ca. ${eur(rec.eur)}.`)}
 const provTxt=p=>p==='home'?'Zuhause / AC':p;
 function renderCharges(){const el=$('#charges');if(!el)return;
- el.innerHTML=charges.length?`<tr><th>Datum</th><th>Ort</th><th class="n">Ladestand</th><th class="n">kWh</th><th class="n">Ø kW</th><th class="n">Kosten</th><th></th></tr>`+
-  charges.map((c,i)=>`<tr><td>${esc(c.date)}<br><span class="sub">${fmtT(new Date(c.t0))}–${fmtT(new Date(c.t1))}</span></td><td>${esc(c.name||provTxt(c.prov))}<br><span class="sub">${esc(provTxt(c.prov))}</span></td><td class="n">${n0(c.soc0)} → ${n0(c.soc1)} %</td><td class="n">${n1(c.kwh)}</td><td class="n">${c.kw}</td><td class="n">${eur(c.eur)}</td><td><button class="btn sec small" type="button" data-cdel="${i}">Löschen</button></td></tr>`).join('')
+ el.innerHTML=charges.length?`<tr><th>Datum</th><th>Ort</th><th class="n">km-Stand</th><th class="n">Ladestand</th><th class="n">kWh</th><th class="n">Ø kW</th><th class="n">Kosten</th><th></th></tr>`+
+  charges.map((c,i)=>`<tr><td>${esc(c.date)}<br><span class="sub">${fmtT(new Date(c.t0))}–${fmtT(new Date(c.t1))}</span></td><td>${esc(c.name||provTxt(c.prov))}<br><span class="sub">${esc(provTxt(c.prov))}</span></td><td class="n"><button class="lnk" type="button" data-codo="${i}" title="Kilometerstand eintragen/ändern">${c.odo!=null?(c.odoEst?'≈ ':'')+n0(c.odo):'eintragen'}</button></td><td class="n">${n0(c.soc0)} → ${n0(c.soc1)} %</td><td class="n">${n1(c.kwh)}</td><td class="n">${c.kw}</td><td class="n">${eur(c.eur)}</td><td><button class="btn sec small" type="button" data-cdel="${i}">Löschen</button></td></tr>`).join('')
   :'<tr><td class="empty">Noch keine Ladevorgänge erfasst.</td></tr>';
- $$('[data-cdel]').forEach(b=>b.onclick=()=>{charges.splice(+b.dataset.cdel,1);save('g9.charges',charges);renderCharges();renderStats()})}
+ $$('[data-cdel]').forEach(b=>b.onclick=()=>{charges.splice(+b.dataset.cdel,1);save('g9.charges',charges);renderCharges();renderStats()});
+ $$('[data-codo]').forEach(b=>b.onclick=()=>{const c=charges[+b.dataset.codo];if(!c)return;const v=prompt('Kilometerstand zu Beginn des Ladevorgangs:',c.odo!=null?String(c.odo):'');if(v===null)return;
+  const n=parseFloat(v.replace(/\./g,'').replace(',','.'));if(v.trim()===''){c.odo=null;c.odoEst=false}else if(n>0&&n<2e6){c.odo=Math.round(n);c.odoEst=false}else return;save('g9.charges',charges);renderCharges()});
+ const ne=$('#charges-odo');if(ne)ne.hidden=!charges.some(c=>c.odoEst)}
+/* Kilometerstand bei älteren Ladungen nachtragen: aktueller Stand minus die seitdem erfassten Fahrten (ungefähr, „≈“; antippen zum Korrigieren) */
+function chOdoFill(odo){if(!(odo>0))return;let ch=false;
+ for(const c of charges){if(c.odo!=null&&!c.odoEst)continue;const tc=c.t1||c.t0;if(!tc)continue;
+  const km=trips.reduce((a,t)=>{const tt=t.t0||new Date(t.date+'T12:00').getTime();return a+(tt>=tc?(+t.km||0):0)},0),e=Math.round(odo-km);
+  if(e>0&&e<=odo&&c.odo!==e){c.odo=e;c.odoEst=true;ch=true}}
+ if(ch){save('g9.charges',charges);renderCharges()}}
 function chUI(){const c=$('#chmon-card');if(c){c.hidden=!chg;if(chg)$('#chmon').innerHTML=chMonHtml()}if(D)dvDraw()}
 /* ---------- Statistik ---------- */
 let stR='today';
@@ -3058,6 +3069,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.42','Ladevorgänge: neue Spalte „km-Stand“ (Kilometerstand zu Beginn des Ladens, automatisch vom Auto). Ältere Ladungen werden aus dem aktuellen Kilometerstand und den seitdem erfassten Fahrten ungefähr nachgetragen (≈) – antippen zum Korrigieren'],
  ['2.41.6','OBD: Ist der Adapter verbunden, liefert aber keine Werte mehr (z. B. nach dem Ruhezustand des Autos), startet die App ihn nach ca. 20 s automatisch neu'],
  ['2.41.5','Navigation und Karte: Ø-Verbrauch der letzten 10/50/100 km wieder immer sichtbar (ohne Live-OBD als „zuletzt gemessen“), aktuelle Leistung mit Hinweis, wenn OBD nicht verbunden ist'],
  ['2.41.4','Navigation „⚡ Laden → Am Ziel“: Ein Lader bis 2 km von deinem Ziel wird selbst zum neuen Ziel („Als Ziel“) – kein Umweg mehr vom Lader zur Adresse'],

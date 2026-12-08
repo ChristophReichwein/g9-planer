@@ -249,7 +249,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.43.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.43.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -542,7 +542,7 @@ const fmtT=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
 const n1=v=>v.toLocaleString('de-DE',{maximumFractionDigits:1,minimumFractionDigits:1});
 const n0=v=>Math.round(v).toLocaleString('de-DE');
 // Abfragezähler je Dienst und Tag (nur auf diesem Gerät)
-const SVC_NAME=h=>/Kartenkacheln/.test(h)?h:/tomtom/.test(h)?'TomTom':/open-meteo/.test(h)?'Open-Meteo':/brightsky/.test(h)?'Bright Sky (DWD)':/opentopodata/.test(h)?'OpenTopoData':/iternio/.test(h)?'ABRP':/mobidata/.test(h)?'MobiData BW':/githubusercontent/.test(h)?'Open EV Data (Fahrzeugliste)':/osrm/.test(h)?'OSRM (Routen ohne TomTom)':/photon/.test(h)?'Photon (Adresssuche)':/overpass/.test(h)?'Overpass (OpenStreetMap)':/autobahn/.test(h)?'Autobahn GmbH (Verkehr)':h;
+const SVC_NAME=h=>/Kartenkacheln/.test(h)?h:/tomtom/.test(h)?'TomTom':/open-meteo/.test(h)?'Open-Meteo':/brightsky/.test(h)?'Bright Sky (DWD)':/opentopodata/.test(h)?'OpenTopoData':/iternio/.test(h)?'ABRP':/mobidata/.test(h)?'MobiData BW':/githubusercontent/.test(h)?'Open EV Data (Fahrzeugliste)':/osrm/.test(h)?'OSRM (Routen ohne TomTom)':/photon/.test(h)?'Photon (Adresssuche)':/nominatim/.test(h)?'Nominatim (Adresssuche, Ersatz)':/overpass/.test(h)?'Overpass (OpenStreetMap)':/autobahn/.test(h)?'Autobahn GmbH (Verkehr)':h;
 function apiHit(h,n=1){try{const d=new Date(),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let o=JSON.parse(localStorage.getItem('g9.cnt')||'null');
  if(!o||o.d!==day)o={d:day,c:{},prev:o&&o.d?{d:o.d,c:o.c}:o?.prev||null,m:o?.m};const k=SVC_NAME(h);o.c[k]=(o.c[k]||0)+n;
  const mo=day.slice(0,7);if(!o.m||o.m.d!==mo)o.m={d:mo,c:{}};o.m.c[k]=(o.m.c[k]||0)+n;localStorage.setItem('g9.cnt',JSON.stringify(o))}catch(e){}}
@@ -556,17 +556,28 @@ async function getJSON(url,opt={},ms=45000){const host=url.split('/')[2];
   throw new Error(host+' meldet Fehler '+r.status+(r.status===429?' (zu viele Anfragen)':'')+(why?' – „'+why+'“':''))}
  try{return JSON.parse(t)}catch(e){throw new Error(host+' lieferte keine gültigen Daten')}}
 
-/* ---------- Adresssuche (Photon / OpenStreetMap) ---------- */
+/* ---------- Adresssuche: Photon, ersatzweise TomTom und Nominatim (OpenStreetMap) ---------- */
 const pick={from:null,to:null};
+const uniqT=a=>a.filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i).join(', ');
+async function geoSearch(q,bias){const errs=[];
+ try{const j=await getJSON('https://photon.komoot.io/api/?limit=5&lang=de'+(bias?`&lat=${bias.lat.toFixed(3)}&lon=${bias.lon.toFixed(3)}`:'')+'&q='+encodeURIComponent(q),{},8000);
+  const it=(j.features||[]).map(f=>{const p=f.properties;return{c:f.geometry.coordinates,t:uniqT([p.name,p.street&&(p.street+(p.housenumber?' '+p.housenumber:'')),p.postcode,p.city,p.country])}});if(it.length)return it}catch(e){errs.push(e.message)}
+ if(ttOn('search'))try{const j=await getJSON(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(ttKey)}&language=de-DE&limit=5&typeahead=true`+(bias?`&lat=${bias.lat.toFixed(3)}&lon=${bias.lon.toFixed(3)}`:''),{},8000);
+  const it=(j.results||[]).filter(r=>r.position).map(r=>({c:[r.position.lon,r.position.lat],t:uniqT([r.poi?.name,r.address?.freeformAddress,r.address?.country])}));if(it.length)return it}catch(e){errs.push(e.message)}
+ try{const j=await getJSON('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=de&q='+encodeURIComponent(q),{},8000);
+  const it=(j||[]).map(r=>{const a=r.address||{},st=a.road&&(a.road+(a.house_number?' '+a.house_number:'')),ci=a.city||a.town||a.village||a.municipality;
+   return {c:[+r.lon,+r.lat],t:st||ci?uniqT([r.name&&r.name!==a.road?r.name:null,st,[a.postcode,ci].filter(Boolean).join(' '),a.country_code&&a.country_code!=='de'?a.country:null]):String(r.display_name||'').split(', ').slice(0,4).join(', ')}});if(it.length)return it}catch(e){errs.push(e.message)}
+ if(errs.length>=2)throw new Error('Adresssuche gerade nicht erreichbar');return []}
 function geoBox(id,restore=true,onPick){
- const inp=$('#'+id),box=$('#'+id+'-s');let tm;
+ const inp=$('#'+id),box=$('#'+id+'-s');let tm,seq=0;
  inp.addEventListener('input',()=>{pick[id]=null;clearTimeout(tm);const q=inp.value.trim();if(q.length<3){box.hidden=true;return}
-  tm=setTimeout(async()=>{try{
-   const bias=id==='dvq'&&D&&D.fix?`&lat=${D.fix.lat.toFixed(3)}&lon=${D.fix.lon.toFixed(3)}`:'';const j=await getJSON('https://photon.komoot.io/api/?limit=5&lang=de'+bias+'&q='+encodeURIComponent(q));
-   const it=(j.features||[]).map(f=>{const p=f.properties;return{c:f.geometry.coordinates,t:[p.name,p.street&&(p.street+(p.housenumber?' '+p.housenumber:'')),p.postcode,p.city,p.country].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', ')}});
-   box.innerHTML=it.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.t)}</button>`).join('');box.hidden=!it.length;
+  const msg=t=>{box.innerHTML=`<div class="sub" style="padding:10px">${esc(t)}</div>`;box.hidden=false};
+  tm=setTimeout(async()=>{const my=++seq;if(!box.querySelector('button'))msg('Suche …');try{
+   const it=await geoSearch(q,id==='dvq'&&D&&D.fix?D.fix:null);if(my!==seq)return;
+   if(!it.length){msg('Keine Treffer – bitte anders schreiben (z. B. „Berliner Allee 59, Düsseldorf“).');return}
+   box.innerHTML=it.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.t)}</button>`).join('');box.hidden=false;
    box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const x=it[b.dataset.i];pick[id]=x;inp.value=x.t;box.hidden=true;if(restore)save('g9.last.'+id,x);onPick&&onPick()});
-  }catch(e){box.hidden=true}},350)});
+  }catch(e){if(my===seq)msg(e.message+' – bitte gleich noch einmal tippen. „Routen berechnen“ sucht die Adresse auch so.')}},400)});
  inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,200));
  if(restore)try{const l=JSON.parse(localStorage.getItem('g9.last.'+id));if(l){pick[id]=l;inp.value=l.t}}catch(e){}
 }
@@ -1323,7 +1334,9 @@ $('#go').onclick=async()=>{
  if(abrp.tok&&!socManual&&typeof window.driveResume!=='number'){status('Ladestand wird vom Auto geholt …');
   try{await Promise.race([abrpFill(),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
  if(pick.to&&(!pick.from||pick.from.here||!$('#from').value.trim())){status('Standort wird ermittelt …');const c=await hereFix();if(!c){status('Aktueller Standort nicht verfügbar – bitte Ortung erlauben oder einen Start eingeben.',1);return}pick.from={t:'Aktueller Standort',here:true,c};$('#from').value='Aktueller Standort'}
- const P={...readPlan()};if(!pick.from||!pick.to){status('Bitte Start und Ziel aus der Vorschlagsliste wählen.',1);return}
+ for(const id of ['from','to'])if(!pick[id]){const q=$('#'+id).value.trim();if(q.length<3)continue;status('Adresse wird gesucht …');
+  try{const it=await geoSearch(q);if(it[0]){pick[id]=it[0];$('#'+id).value=it[0].t;save('g9.last.'+id,it[0])}}catch(e){status(e.message,1);return}}
+ const P={...readPlan()};if(!pick.from||!pick.to){status('Bitte Start und Ziel eingeben – die Adresse wurde nicht gefunden.',1);return}
  const vv=vias.filter(v=>pick[v.id]||$('#'+v.id).value.trim());
  if(vv.some(v=>!pick[v.id])){status('Bitte jedes Zwischenziel aus der Vorschlagsliste wählen (oder mit ✕ entfernen).',1);return}
  P.vias=vv.map(v=>({t:pick[v.id].t,c:pick[v.id].c,stay:v.stay,ch:v.ch||0}));
@@ -3156,6 +3169,7 @@ const SVC=[
  ['Bright Sky (DWD)','Ersatz für das Wetter',()=>getJSON('https://api.brightsky.dev/current_weather?lat=48.78&lon=9.18',{},15000).then(j=>j.weather?n1(j.weather.temperature)+' °C in Stuttgart':Promise.reject(new Error('keine Daten')))],
  ['OpenTopoData','Ersatz für die Höhen',()=>getJSON('https://api.opentopodata.org/v1/eudem25m?locations=48.78,9.18',{},15000).then(j=>j.results?Math.round(j.results[0].elevation)+' m':Promise.reject(new Error(j.error||'keine Daten')))],
  ['OSRM','Routen ohne TomTom',()=>getJSON('https://router.project-osrm.org/route/v1/driving/9.1829,48.7758;9.19,48.78?overview=false',{},15000).then(j=>j.code==='Ok'?'Route erhalten':Promise.reject(new Error(j.message||j.code)))],
+ ['Nominatim','Ersatz für die Adresssuche',()=>getJSON('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=Stuttgart',{},15000).then(j=>j?.length?'Treffer erhalten':Promise.reject(new Error('keine Treffer')))],
  ['Photon','Adresssuche',()=>getJSON('https://photon.komoot.io/api/?q=Stuttgart&limit=1&lang=de',{},15000).then(j=>j.features?.length?'Treffer erhalten':Promise.reject(new Error('keine Treffer')))],
  ['Overpass (OSM)','Ladestationen ohne TomTom',()=>getJSON('https://overpass-api.de/api/interpreter?data='+encodeURIComponent('[out:json][timeout:10];node(48.775,9.18,48.777,9.185)["amenity"="charging_station"];out 1;'),{},20000).then(j=>j.elements?'antwortet':Promise.reject(new Error('keine Daten')))]];
 $('#svc-go').onclick=async()=>{const el=$('#svc'),b=$('#svc-go');b.disabled=true;
@@ -3170,6 +3184,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.43.2','Adresssuche: antwortet Photon nicht, springen TomTom und Nominatim (OpenStreetMap) ein. Die Vorschlagsliste zeigt jetzt „Suche …“, „Keine Treffer“ oder eine Störung statt einfach zu bleiben. „Routen berechnen“ sucht eine getippte Adresse auch ohne Auswahl aus der Liste'],
  ['2.43.1','Kilometerstand: Der Wert vom OBD-Adapter hat Vorrang und wird gleich beim Verbinden gelesen. Liefert ABRP einen veralteten Stand, wird das erkannt und aus dem letzten sicheren Stand plus den seitdem gefahrenen km geschätzt (≈). Unter „Planen“ lässt sich der Kilometerstand antippen und nach Tacho korrigieren; Fahrtenbuch und Ladevorgänge der letzten Tage werden dann angepasst'],
  ['2.43','Neue Seite „Fahrtenbuch“: jede Fahrt mit Datum, Abfahrt/Ankunft (Zeit und Ort), Kilometerstand bei Abfahrt und Ankunft, gefahrenen km; antippen zeigt die Strecke. Zweck „Dienstlich“/„Privat“ je Fahrt, Filter danach und nach Monat, Export als CSV'],
  ['2.42','Ladevorgänge: neue Spalte „km-Stand“ (Kilometerstand zu Beginn des Ladens, automatisch vom Auto). Ältere Ladungen werden aus dem aktuellen Kilometerstand und den seitdem erfassten Fahrten ungefähr nachgetragen (≈) – antippen zum Korrigieren'],

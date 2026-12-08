@@ -169,6 +169,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #dv-man .mnext .mi{width:22px;height:22px;font-size:16px;line-height:22px}
 #dv-center{position:absolute;right:12px;bottom:24px;z-index:800}
 .lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer}
+.fb-t td{vertical-align:top}.fb-t tr[data-fb]{cursor:pointer}.fb-t tr[data-fb]:hover td{background:#ffffff08}.fb-t select{width:auto;min-height:36px;padding:4px 8px}.fb-t .sub{color:var(--mut);font-size:.9em}
 .dv-col{display:flex;flex-direction:column;gap:10px;overflow:auto;min-height:0}
 #dv-main{background:#181d23;border:1px solid #2a323b;border-radius:14px;padding:12px 16px}
 #dv-side{display:grid;gap:10px;align-content:start}
@@ -248,10 +249,11 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.42</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.43</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
+  <button data-v="fb">Fahrtenbuch</button>
   <button data-v="car">Einstellungen</button>
  </nav>
  <button type="button" id="hdr-ch" class="hdr-ch" title="Schnelllader in der Nähe suchen">⚡ Ladesäulen</button>
@@ -342,6 +344,15 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
  </div>
 </section>
 
+<section class="view" id="v-fb">
+ <div class="card">
+  <h2>Fahrtenbuch</h2>
+  <div class="seg" id="fb-seg"><button type="button" data-f="all" class="on">Alle</button><button type="button" data-f="dienst">Dienstlich</button><button type="button" data-f="privat">Privat</button><button type="button" data-f="open">Ohne Zuordnung</button></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0"><select id="fb-m" style="width:auto;min-width:180px"></select><span class="note" id="fb-sum" style="margin:0;flex:1"></span><button class="btn sec small" type="button" id="fb-csv">⬇ Als CSV exportieren</button></div>
+  <div class="scroll"><table id="fb-t" class="fb-t"></table></div>
+  <p class="note">Jede Fahrt ab 0,5 km wird automatisch eingetragen, solange die App geöffnet ist (GPS) oder Daten vom Auto kommen. Zeile antippen: Strecke auf der Karte, Kilometerstände korrigieren, Anlass eintragen. „≈“ = Kilometerstand nachträglich geschätzt (aus dem heutigen Stand und den Fahrten seitdem).</p>
+ </div>
+</section>
 <section class="view" id="v-car">
 <div class="sgrid"><div class="scol">
  <div class="card" style="max-width:760px;margin-bottom:14px">
@@ -1826,7 +1837,7 @@ function gpsTrip(){if(!autoOn()||!abrp.tok||!gFix||(D&&D.sim))return;const f=gFi
  v=v??0;if(f.v==null&&v>5&&!(kwO!=null&&kwO>3)&&(f.acc||10)>25)v=0; // geschätztes Tempo bei ungenauem GPS ohne Bestätigung: kein Fahrtbeginn
  if(!gtrip){if(v<=5||!fresh)return;
   gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null,vmax:0,trk:[[+p[0].toFixed(5),+p[1].toFixed(5),0,Math.round(v)]]};atrip=null;atSave();
-  const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh}
+  const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh;if(a.odo!=null)gtrip.odo0=Math.round(a.odo*10)/10}
   wxTemp(a&&a.temp!=null?a:{lat:f.lat,lon:f.lon}).then(t=>{if(gtrip&&gtrip.temp0==null){gtrip.temp0=t;gSave()}});
   abrpGet().catch(()=>{});gSave();atUI();return}
  if(v>5||blind){gtrip.t1=now;gtrip.stopT=null;if(v>5){gtrip.lat1=f.lat;gtrip.lon1=f.lon}}else if(!gtrip.stopT)gtrip.stopT=now;
@@ -1840,6 +1851,7 @@ function gTrk(p,v,t){const g=gtrip;if(!g)return;if(!Array.isArray(g.trk))g.trk=[
  if(vv<250&&vv>(g.vmax||0))g.vmax=vv;
  if(!l||hav([l[0],l[1]],p)>=80){k.push([+p[0].toFixed(5),+p[1].toFixed(5),Math.round((t-g.t0)/1000),vv]);if(k.length>800)g.trk=k.filter((x,i)=>i%2===0||i===k.length-1)}}
 function gtripEnd(why){if(!gtrip)return;const g=gtrip;gtrip=null;g.why=why;
+ try{fbAdd({t0:g.t0,t1:g.t1,km:g.km,odo0:g.odo0,src:'GPS',trk:g.trk,c1:g.lat1!=null?[g.lon1,g.lat1]:null})}catch(e){}
  if(g.km<1){gSave();atUI();return}
  gpend=g;gSave();atUI();abrpGet().catch(()=>{})}
 function gFeed(d){const ts=d.ts?+d.ts:Date.now();
@@ -1851,12 +1863,12 @@ function gFeed(d){const ts=d.ts?+d.ts:Date.now();
 async function gFinal(){const g=gpend;if(!g)return;gpend=null;gSave();
  if(g.soc0==null||g.sLt==null||g.sLt<g.t1-15*60e3){atMsg(`Fahrt ${n1(g.km)} km (GPS) nicht gespeichert – vom Auto kam kein aktueller Ladestand für das Fahrtende.`);return}
  await tripClose({t0:g.t0,t1:g.t1,odo0:0,odo1:g.km,soc0:g.soc0,soc1:g.sL,mov:g.mov,soh:g.soh,temp0:g.temp0,temp1:g.temp1,lat1:g.lat1,lon1:g.lon1,src:'GPS',trk:g.trk,vmax:g.vmax},g.why)}
-async function tripFeed(d){lastAbrp=d;if(d.odo!=null)try{chOdoFill(d.odo)}catch(e){}if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI();return}
+async function tripFeed(d){lastAbrp=d;if(d.odo!=null)try{chOdoFill(d.odo);fbOdo(d)}catch(e){}if(autoOn()&&(gtrip||gpend)){gFeed(d);atUI();return}
  if(!autoOn()||atBusy||d.odo==null||d.soc==null)return;atBusy=true;
  try{const t=d.ts?+d.ts:Date.now();let a=atrip;
   if(a&&t<=a.t1)return;
   if(a){const gap=t-a.t1,charged=d.charging||d.soc>a.soc1+0.6||d.odo<a.odo1;
-   if(charged||gap>20*60e3){atrip=null;atSave();await tripClose(a,charged?'Ladestopp':'Pause');a=null}
+   if(charged||gap>20*60e3){atrip=null;atSave();try{fbAdd({t0:a.t0,t1:a.t1,km:a.odo1-a.odo0,odo0:a.odo0,odo1:a.odo1,src:'ABRP',c1:a.lat1!=null?[a.lon1,a.lat1]:null})}catch(e){}await tripClose(a,charged?'Ladestopp':'Pause');a=null}
    else{if(d.odo>a.odo1+0.05)a.mov+=gap;Object.assign(a,{t1:t,odo1:d.odo,soc1:d.soc,lat1:d.lat,lon1:d.lon,temp1:d.temp??a.temp1,soh:d.soh??a.soh});atSave()}}
   if(!a&&!d.charging){atrip={t0:t,odo0:d.odo,soc0:d.soc,temp0:await wxTemp(d),t1:t,odo1:d.odo,soc1:d.soc,lat1:d.lat,lon1:d.lon,temp1:d.temp,soh:d.soh,mov:0};atSave()}}
  finally{atBusy=false;atUI()}}
@@ -1876,6 +1888,73 @@ async function tripClose(a,why){const km=a.odo1-a.odo0,dsoc=a.soc0-a.soc1;
 async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!=null?[tr.lon1,tr.lat1]:null);
  const sh=x=>x&&!/^Kartenpunkt/.test(x)?x.split(', ').slice(0,2).join(', '):null;
  if(a)tr.from=sh(await revName([a[0],a[1]]));if(b)tr.to=sh(await revName([b[0],b[1]]));save('g9.trips',trips);if(!$('#tripd').hidden&&tdCur===tr)tripShow(trips.indexOf(tr))}catch(e){}}
+/* ---------- Fahrtenbuch: jede Fahrt (auch kurze) mit Zeiten, Orten, Kilometerständen und Zweck ---------- */
+let fb=loadArr('g9.log'),fbF='all',fbM=null;
+const FB_ZW={dienst:'Dienstlich',privat:'Privat'};
+const fbYM=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+function fbSave(){fb.sort((a,b)=>b.t0-a.t0);if(fb.length>5000)fb.length=5000;fb.forEach((e,i)=>{if(i>=400&&e.trk)e.trk=null});save('g9.log',fb);fbRender()}
+const fbSh=x=>x&&!/^Kartenpunkt/.test(x)?x.split(', ').slice(0,2).join(', '):null;
+async function fbNames(e){try{const a=e.trk?.[0]||e.c0,b=e.trk?.at(-1)||e.c1;if(a&&!e.from)e.from=fbSh(await revName([a[0],a[1]]));if(b&&!e.to)e.to=fbSh(await revName([b[0],b[1]]));save('g9.log',fb);fbRender()}catch(x){}}
+function fbAdd(o){if(!(o.km>=0.5)||fb.some(e=>e.t0===o.t0))return;
+ const e={t0:o.t0,t1:o.t1,km:+(+o.km).toFixed(1),odo0:o.odo0??null,odo1:o.odo1??null,src:o.src||'GPS',trk:Array.isArray(o.trk)&&o.trk.length>1?o.trk:null,c0:o.c0||null,c1:o.c1||null,zw:''};
+ if(e.odo1==null)e.odoP=true; // Kilometerstand am Ende kommt meist erst kurz danach vom Auto
+ fb.unshift(e);fbSave();fbNames(e)}
+// Kilometerstände: Fahrtende vom Auto übernehmen, ältere Einträge ohne Stand schätzen (≈)
+function fbOdo(d){if(d.odo==null)return;const ts=d.ts?+d.ts:Date.now();let ch=false;
+ for(const e of fb){if(!e.odoP)continue;
+  if(!d.charging&&ts>=e.t1-5*60e3&&ts<=e.t1+15*60e3){e.odo1=Math.round(d.odo*10)/10;if(e.odo0==null)e.odo0=Math.round((d.odo-e.km)*10)/10;delete e.odoP;e.odoEst=false;ch=true}
+  else if(Date.now()-e.t1>20*60e3){delete e.odoP;ch=true}}
+ let ref=d.odo;for(const e of fb){if(e.t1>ts+60e3||e.odoP)continue;
+  if(e.odo1!=null&&!e.odoEst){ref=e.odo0!=null?e.odo0:e.odo1-e.km;continue}
+  const o1=Math.round(ref),o0=Math.round(ref-e.km);if(e.odo1!==o1||e.odo0!==o0||!e.odoEst){e.odo1=o1;e.odo0=o0;e.odoEst=true;ch=true}ref=ref-e.km}
+ if(ch){save('g9.log',fb);fbRender()}}
+// einmalig: bisher gespeicherte Fahrten übernehmen
+if(!localStorage.getItem('g9.log.mig')){for(const t of trips)if(t.t0&&t.t1&&!fb.some(e=>e.t0===t.t0))fb.push({t0:t.t0,t1:t.t1,km:t.km,odo0:null,odo1:null,src:t.src||'ABRP',trk:t.trk||null,c0:null,c1:t.lat1!=null?[t.lon1,t.lat1]:null,from:t.from||null,to:t.to||null,zw:''});
+ localStorage.setItem('g9.log.mig','1');fb.sort((a,b)=>b.t0-a.t0);save('g9.log',fb)}
+const fbOdoTxt=(v,e)=>v!=null?(e.odoEst?'≈ ':'')+n0(v):'–';
+function fbList(){return fb.filter(e=>(fbF==='all'||(fbF==='open'?!e.zw:e.zw===fbF))&&(!fbM||fbYM(e.t0)===fbM))}
+function fbRender(){const el=$('#fb-t');if(!el)return;
+ const ms=[...new Set(fb.map(e=>fbYM(e.t0)))];if(fbM===null)fbM=ms[0]||'';
+ $('#fb-m').innerHTML=`<option value="">Alle Monate</option>`+ms.map(m=>`<option value="${m}"${m===fbM?' selected':''}>${esc(new Date(m+'-15T12:00').toLocaleDateString('de-DE',{month:'long',year:'numeric'}))}</option>`).join('');
+ const L=fbList(),sum=a=>n1(a.reduce((x,e)=>x+e.km,0));
+ $('#fb-sum').textContent=L.length?`${L.length} Fahrt${L.length===1?'':'en'} · ${sum(L)} km`+(fbF==='all'?` (dienstlich ${sum(L.filter(e=>e.zw==='dienst'))} km · privat ${sum(L.filter(e=>e.zw==='privat'))} km)`:''):'';
+ el.innerHTML=L.length?`<tr><th>Datum</th><th>Abfahrt</th><th>Ankunft</th><th class="n">km-Stand Abfahrt</th><th class="n">km-Stand Ankunft</th><th class="n">km</th><th>Zweck</th></tr>`+
+  L.map(e=>{const i=fb.indexOf(e),a=new Date(e.t0),b=new Date(e.t1);
+   return `<tr data-fb="${i}"><td>${esc(a.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}))}</td><td><b>${fmtT(a)}</b><br><span class="sub">${esc(e.from||'')}</span></td><td><b>${fmtT(b)}</b><br><span class="sub">${esc(e.to||'')}</span></td>
+    <td class="n">${fbOdoTxt(e.odo0,e)}</td><td class="n">${e.odoP?'<span class="sub">kommt …</span>':fbOdoTxt(e.odo1,e)}</td><td class="n">${n1(e.km)}</td>
+    <td><select data-fbz="${i}" aria-label="Zweck"><option value="">–</option><option value="dienst"${e.zw==='dienst'?' selected':''}>Dienstlich</option><option value="privat"${e.zw==='privat'?' selected':''}>Privat</option></select>${e.note?`<br><span class="sub">${esc(e.note)}</span>`:''}</td></tr>`}).join('')
+  :`<tr><td class="empty">${fb.length?'Keine Fahrten für diese Auswahl.':'Noch keine Fahrten im Fahrtenbuch. Sie werden ab jetzt automatisch eingetragen.'}</td></tr>`}
+$('#fb-t').addEventListener('change',ev=>{const sl=ev.target.closest('[data-fbz]');if(!sl)return;const e=fb[+sl.dataset.fbz];if(!e)return;e.zw=sl.value;save('g9.log',fb);fbRender()});
+$('#fb-t').addEventListener('click',ev=>{if(ev.target.closest('select'))return;const tr=ev.target.closest('[data-fb]');if(tr&&fb[+tr.dataset.fb])fbShow(fb[+tr.dataset.fb])});
+$$('#fb-seg button').forEach(b=>b.onclick=()=>{fbF=b.dataset.f;$$('#fb-seg button').forEach(x=>x.classList.toggle('on',x===b));fbRender()});
+$('#fb-m').onchange=e=>{fbM=e.target.value;fbRender()};
+fbRender();
+$('#fb-csv').onclick=()=>{const L=fbList().slice().reverse(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',dt=t=>new Date(t).toLocaleDateString('de-DE'),num=v=>v!=null?String(v).replace('.',','):'';
+ const rows=[['Datum','Abfahrt','Ankunft','Start','Ziel','km-Stand Abfahrt','km-Stand Ankunft','km','Zweck','Anlass / Notiz','geschätzt']].concat(L.map(e=>[dt(e.t0),fmtT(new Date(e.t0)),fmtT(new Date(e.t1)),e.from||'',e.to||'',num(e.odo0),num(e.odo1),num(e.km),FB_ZW[e.zw]||'',e.note||'',e.odoEst?'ja':'']));
+ const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=`fahrtenbuch-${fbM||'alle'}${fbF!=='all'?'-'+fbF:''}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a['remo'+'ve']()},1000)};
+// Einzelne Fahrt: Strecke, Kilometerstände, Zweck, Anlass
+function fbShow(e){tdCur=null;const a=new Date(e.t0),b=new Date(e.t1),tile=(k,v,sub)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`;
+ const ob=(k,lbl)=>`<button class="lnk" type="button" data-fbo="${k}">${e[k]!=null?(e.odoEst?'≈ ':'')+n0(e[k]):'eintragen'}</button>`;
+ $('#tripd').innerHTML=`<div class="card"><div class="td-hd"><div><h2 style="margin:0">${esc(a.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</h2>
+  <div class="note" style="margin-top:4px">${fmtT(a)} – ${fmtT(b)} Uhr · ${esc((e.from||'?')+' → '+(e.to||'?'))}</div></div><button class="btn sec small" type="button" id="td-x" aria-label="Schließen">✕ Schließen</button></div>
+  ${e.trk?'<div id="td-map"></div>':'<p class="note">Für diese Fahrt ist keine Strecke aufgezeichnet (erfasst ohne GPS, nur über die Daten vom Auto).</p>'}
+  <div class="tiles" style="margin-top:12px">${tile('Strecke',n1(e.km)+' km',e.src==='GPS'?'per GPS':'vom Auto')}${tile('Dauer',fmtH((e.t1-e.t0)/3.6e6),'')}${tile('km-Stand Abfahrt',ob('odo0'),'antippen zum Ändern')}${tile('km-Stand Ankunft',ob('odo1'),'antippen zum Ändern')}</div>
+  <div class="row" style="margin-top:12px"><div><label for="fbd-zw">Zweck</label><select id="fbd-zw"><option value="">–</option><option value="dienst">Dienstlich</option><option value="privat">Privat</option></select></div>
+   <div><label for="fbd-n">Anlass / Geschäftspartner / Notiz</label><input id="fbd-n" value="${esc(e.note||'')}" placeholder="z. B. Kundentermin Firma X"></div></div>
+  <div class="actions" style="margin-top:12px"><button class="btn sec small" type="button" id="fbd-del">Fahrt aus dem Fahrtenbuch löschen</button></div></div>`;
+ $('#tripd').hidden=false;$('#td-x').onclick=tripHide;$('#fbd-zw').value=e.zw||'';
+ $('#fbd-zw').onchange=x=>{e.zw=x.target.value;save('g9.log',fb);fbRender()};$('#fbd-n').onchange=x=>{e.note=x.target.value.trim();save('g9.log',fb);fbRender()};
+ $('#fbd-del').onclick=()=>{if(!confirm('Diese Fahrt aus dem Fahrtenbuch löschen?'))return;const i=fb.indexOf(e);if(i>=0)fb.splice(i,1);save('g9.log',fb);fbRender();tripHide()};
+ $$('#tripd [data-fbo]').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.fbo,v=prompt(k==='odo0'?'Kilometerstand bei Abfahrt:':'Kilometerstand bei Ankunft:',e[k]!=null?String(e[k]):'');if(v===null)return;
+  const n=parseFloat(v.replace(/\./g,'').replace(',','.'));if(!(n>0&&n<2e6))return;e[k]=Math.round(n);const o=k==='odo0'?'odo1':'odo0';
+  if(e.odoEst||e[o]==null)e[o]=k==='odo0'?Math.round(n+e.km):Math.round(n-e.km);e.odoEst=false;delete e.odoP;save('g9.log',fb);fbRender();fbShow(e)});
+ tdDrop();
+ if(e.trk&&window.L){tdMap=L.map('td-map',{zoomControl:true});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(tdMap);
+  const ll=e.trk.map(x=>[x[1],x[0]]);L.polyline(ll,{color:'#2fa8ff',weight:6,opacity:.9}).addTo(tdMap);
+  L.circleMarker(ll[0],{radius:8,color:'#fff',weight:2,fillColor:'#2ec4b6',fillOpacity:1}).bindTooltip('Abfahrt '+fmtT(a)).addTo(tdMap);
+  L.circleMarker(ll.at(-1),{radius:8,color:'#fff',weight:2,fillColor:'#ff6b5a',fillOpacity:1}).bindTooltip('Ankunft '+fmtT(b)).addTo(tdMap);
+  tdMap.fitBounds(L.latLngBounds(ll),{padding:[24,24]});setTimeout(()=>tdMap&&tdMap.invalidateSize(),60)}}
 /* OBD-Bluetooth-Test (Web Bluetooth, ELM327) */
 const OBD_SVC=[0xfff0,0xffe0,0x18f0,0xffb0,0xae30,0xae00,0xbeef,0xfee7,'e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','6e400001-b5a3-f393-e0a9-e50e24dcca9e','0000ffe0-0000-1000-8000-00805f9b34fb'];
 let obdNt=null,obdQ=0,obdDev=null,obdCmd=null,obdInit=false,obdBusy=false,obdTm=null;
@@ -2895,7 +2974,7 @@ $('#app-inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await ins
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 appUI();
 // Sicherung: alles, was gerätübergreifend sinnvoll ist. Gerätesachen (Farben, Kartenmodus, Zoom, Ton) und laufende Aufzeichnungen bleiben am Gerät.
-const BK_DATA=['g9.trips','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip','g9.ccurve'],BK_KEYS=['g9.tt','g9.abrp'];
+const BK_DATA=['g9.trips','g9.log','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip','g9.ccurve'],BK_KEYS=['g9.tt','g9.abrp'];
 $('#bk-save').onclick=async()=>{const data={};for(const k of [...BK_DATA,...($('#bk-keys').checked?BK_KEYS:[])]){const v=localStorage.getItem(k);if(v!=null)data[k]=v}
  const d=new Date(),day=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),name=`g9-sicherung-${day}.json`;
  const blob=new Blob([JSON.stringify({app:'g9-planer',v:1,ts:d.toISOString(),data},null,1)],{type:'application/json'});
@@ -2925,9 +3004,9 @@ $('#bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
 /* ---------- Abgleich zwischen Geräten (privates GitHub-Gist, Token nur auf dem Gerät) ----------
    Listen (Fahrten, Ladungen, Ladekurve, Favoriten) werden zusammengeführt – Gelöschtes bleibt gelöscht;
    Einstellungen: die zuletzt geänderte Fassung gewinnt. */
-const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t};
+const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0)};
 const SY_K=[...Object.keys(SY_U),'g9.car','g9.plan','g9.price','g9.recent','g9.ccurve.use','g9.chm'];
-const SY_N={'g9.trips':'Fahrten','g9.charges':'Ladungen','g9.ccurve':'Ladekurve','g9.favs':'Favoriten','g9.recent':'letzte Ziele','g9.car':'Fahrzeug','g9.plan':'Planung','g9.price':'Tarife','g9.ccurve.use':'Ladekurve','g9.chm':'Ladesäulen-Filter'};
+const SY_N={'g9.log':'Fahrtenbuch','g9.trips':'Fahrten','g9.charges':'Ladungen','g9.ccurve':'Ladekurve','g9.favs':'Favoriten','g9.recent':'letzte Ziele','g9.car':'Fahrzeug','g9.plan':'Planung','g9.price':'Tarife','g9.ccurve.use':'Ladekurve','g9.chm':'Ladesäulen-Filter'};
 const syJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 let syMeta=syJ('g9.sync.meta',{}),syDel=syJ('g9.sync.del',{}),syAlive=syJ('g9.sync.alive',{}),syQuiet=false,syTm=null,syBusy=false,syLast=+localStorage.getItem('g9.sync.last')||0,syErr='';
 const syRaw=Storage.prototype.setItem,sySet=(k,v)=>{try{syRaw.call(localStorage,k,v)}catch(e){}};
@@ -2967,6 +3046,7 @@ function syApply(M){const ch=[];syQuiet=true;
 function syReload(ch){const h=k=>ch.includes(k);
  try{if(h('g9.trips')){trips=loadArr('g9.trips');renderTrips()}
   if(h('g9.charges')){charges=loadArr('g9.charges');renderCharges()}
+  if(h('g9.log')){fb=loadArr('g9.log');fbRender()}
   if(h('g9.car')){car=load('g9.car',CAR_DEF);renderCar();renderTrips()}
   if(h('g9.trips')||h('g9.charges'))renderStats();
   if(h('g9.favs')||h('g9.recent')){favs=loadArr('g9.favs');recent=loadArr('g9.recent');renderRecent();favUI()}
@@ -3069,6 +3149,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.43','Neue Seite „Fahrtenbuch“: jede Fahrt mit Datum, Abfahrt/Ankunft (Zeit und Ort), Kilometerstand bei Abfahrt und Ankunft, gefahrenen km; antippen zeigt die Strecke. Zweck „Dienstlich“/„Privat“ je Fahrt, Filter danach und nach Monat, Export als CSV'],
  ['2.42','Ladevorgänge: neue Spalte „km-Stand“ (Kilometerstand zu Beginn des Ladens, automatisch vom Auto). Ältere Ladungen werden aus dem aktuellen Kilometerstand und den seitdem erfassten Fahrten ungefähr nachgetragen (≈) – antippen zum Korrigieren'],
  ['2.41.6','OBD: Ist der Adapter verbunden, liefert aber keine Werte mehr (z. B. nach dem Ruhezustand des Autos), startet die App ihn nach ca. 20 s automatisch neu'],
  ['2.41.5','Navigation und Karte: Ø-Verbrauch der letzten 10/50/100 km wieder immer sichtbar (ohne Live-OBD als „zuletzt gemessen“), aktuelle Leistung mit Hinweis, wenn OBD nicht verbunden ist'],

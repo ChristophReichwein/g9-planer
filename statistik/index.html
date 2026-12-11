@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>G9 Statistik</title>
+<meta name="theme-color" content="#14181d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff;--grid:#e6eaed}
+@media (prefers-color-scheme:dark){:root{--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114;--grid:#232a31}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font-family:inherit}
+header{background:#14181d;color:#e8ecef;padding:calc(10px + env(safe-area-inset-top)) 18px 10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font:700 22px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;margin:0}
+header h1 span{color:#2cc7c0}header h1 small{font:500 13px Barlow,sans-serif;color:#93a0ab;margin-left:6px}
+.hl{color:#c5ced5;border:1px solid #333c45;border-radius:8px;padding:7px 12px;font:600 15px Barlow,sans-serif;text-decoration:none;background:transparent;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:6px}
+#sy{margin-left:auto;font-size:13px;color:#93a0ab;display:flex;align-items:center;gap:8px}
+#sy .dot{width:8px;height:8px;border-radius:50%;background:#93a0ab}#sy.ok .dot{background:#2cc7c0}#sy.err .dot{background:#ff7a5c}
+.per{position:sticky;top:0;z-index:500;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.per button,.per select{font:600 15px Barlow,sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px 14px;min-height:42px;cursor:pointer}
+.per select{padding:8px 10px;width:auto}
+.per .on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+main{max-width:1280px;margin:0 auto;padding:16px 18px 40px;display:grid;gap:16px}
+main>*{min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+h2{font:700 19px/1.2 'Barlow Semi Condensed',Barlow,sans-serif;margin:0 0 12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h2 small{font:500 14px Barlow,sans-serif;color:var(--mut)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile .k{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.tile .v{font:700 26px/1.15 'Barlow Semi Condensed',Barlow,sans-serif;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .v small{font:500 14px Barlow,sans-serif;color:var(--mut);margin-left:3px}
+.tile .s{font-size:13px;color:var(--mut)}
+.tile.big{border-color:var(--acc)}
+.note{font-size:14px;color:var(--mut);margin:8px 0 0}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{font:600 14px Barlow,sans-serif;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
+.seg .on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr[data-i]{cursor:pointer}tr[data-i]:hover td{background:#8881}
+.sub{color:var(--mut);font-size:13px}
+td select{min-height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:15px Barlow,sans-serif}
+.empty{color:var(--mut);text-align:center;padding:22px}
+.pill{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;background:var(--acc2);color:var(--acc);font-weight:600;margin-left:4px;white-space:nowrap}
+.pill.m{background:#8882;color:var(--mut)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 15px Barlow,sans-serif;border:0;border-radius:9px;padding:9px 14px;min-height:42px;cursor:pointer;background:var(--acc);color:var(--onacc);text-decoration:none}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:6px 10px;min-height:34px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.chart{position:relative}.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:7px;white-space:nowrap;opacity:0;transform:translate(-50%,-110%);transition:opacity .1s}
+#md{position:fixed;inset:0;z-index:4000;background:#000a;display:flex;align-items:flex-start;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px;overflow:auto}
+#md .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:980px;width:100%;padding:16px 18px;box-shadow:0 10px 40px #0008}
+.mdh{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+#md-map{height:min(52vh,460px);border-radius:10px;border:1px solid var(--line)}
+.rc{display:flex;gap:10px;flex-wrap:wrap}.rc img{max-width:100%;width:min(100%,460px);height:auto;border-radius:8px;border:1px solid var(--line);background:#fff}
+.fld{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.fld label{display:block;font-size:14px;color:var(--mut);margin:0 0 4px}
+.fld input,.fld select{width:100%;font:16px Barlow,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){main{padding:12px 10px 30px}.card{padding:12px}.tile .v{font-size:22px}th,td{padding:7px 5px}}
+</style>
+</head>
+<body>
+<header>
+ <h1>G9 <span>Statistik</span><small>v1.0</small></h1>
+ <a class="hl" href="../">← Zum Planer</a>
+ <div id="sy"><span class="dot"></span><span id="sy-t">lokal</span><button class="hl" type="button" id="sy-go" hidden>Abgleichen</button></div>
+</header>
+<div class="per" id="per">
+ <button type="button" data-p="today">Heute</button>
+ <button type="button" data-p="yest">Gestern</button>
+ <button type="button" data-p="week">Diese Woche</button>
+ <button type="button" data-p="lweek">Letzte Woche</button>
+ <select id="per-m" aria-label="Monat"></select>
+ <select id="per-y" aria-label="Jahr"></select>
+</div>
+<main>
+ <section class="card" id="now">
+  <h2>Verbrauch <small id="now-t"></small></h2>
+  <div class="tiles" id="now-tiles"></div>
+  <p class="note" id="now-n"></p>
+ </section>
+ <section class="card">
+  <h2 id="sum-h">Überblick</h2>
+  <div class="tiles" id="sum-tiles"></div>
+  <div class="chart" id="km-ch" style="margin-top:14px"></div>
+  <p class="note" id="sum-n"></p>
+ </section>
+ <section class="card">
+  <h2>Fahrtenbuch <small id="fb-s"></small></h2>
+  <div class="row" style="justify-content:space-between"><div class="seg" id="fb-f"><button type="button" data-f="all" class="on">Alle</button><button type="button" data-f="dienst">Dienstlich</button><button type="button" data-f="privat">Privat</button><button type="button" data-f="open">Ohne Zuordnung</button></div>
+   <button class="btn sec small" type="button" id="fb-csv">⬇ CSV</button></div>
+  <div class="scroll"><table id="fb-t"></table></div>
+  <p class="note">Zeile antippen: Strecke auf der Karte, Anlass eintragen. „≈“ = Kilometerstand geschätzt.</p>
+ </section>
+ <section class="card">
+  <h2>Ladebuch <small id="lb-s"></small></h2>
+  <div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sec small" type="button" id="lb-csv">⬇ CSV</button></div>
+  <div class="scroll"><table id="lb-t"></table></div>
+  <p class="note">Zeile antippen: Ladekurve, Beleg und Einzelheiten. Kosten mit „≈“ sind aus deinen Tarifen im Planer berechnet; ohne „≈“ stammen sie aus der Lade-Tabelle (Rechnung bzw. Beleg).</p>
+ </section>
+ <section class="card">
+  <h2>Daten</h2>
+  <div class="two">
+   <div>
+    <h3 style="margin:0 0 6px;font-size:16px">Lade-Tabelle XPENG G9</h3>
+    <p class="note" id="lt-st" style="margin:0 0 10px"></p>
+    <label class="btn" for="lt-in">Export der Lade-Tabelle einlesen</label>
+    <input type="file" id="lt-in" accept="application/json,.json" hidden>
+    <p class="note">In der Lade-Tabelle unter „Auswertung“ → „Für G9-Statistik exportieren“ tippen und die Datei hier einlesen. Ladungen, Kosten, Grundgebühren und Belege werden übernommen und mit den Ladevorgängen des Planers zusammengeführt. Die Belege bleiben auf diesem Gerät, alles andere wird mit deinen anderen Geräten abgeglichen.</p>
+   </div>
+   <div>
+    <h3 style="margin:0 0 6px;font-size:16px">Abgleich zwischen Geräten</h3>
+    <p class="note" id="sy-st" style="margin:0"></p>
+   </div>
+  </div>
+ </section>
+</main>
+<div id="md" hidden><div class="box" id="md-b"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NF=d=>new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const n0=v=>NF(0).format(v),n1=v=>NF(1).format(v),n2=v=>NF(2).format(v),eur=v=>NF(2).format(v)+' €';
+const fmtT=d=>d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const fmtD=d=>d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+/* ---------- Abgleich (gleiche Daten und Regeln wie im Planer) ---------- */
+const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0)};
+const SY_K=[...Object.keys(SY_U),'g9.car','g9.plan','g9.price','g9.recent','g9.ccurve.use','g9.chm','g9.livesync','g9.lt'];
+const syJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const syMap=(a,b)=>{const o={...(a||{})};for(const [i,t] of Object.entries(b||{}))if(!(o[i]>=t))o[i]=t;return o};
+const syPrune=o=>Object.fromEntries(Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,400));
+function syMerge(L,R){const out={d:{},del:{},alive:{}};
+ for(const k of SY_K){const D=out.del[k]=syPrune(syMap(L.del?.[k],R.del?.[k])),A=out.alive[k]=syPrune(syMap(L.alive?.[k],R.alive?.[k]));
+  const a=L.d?.[k],b=R.d?.[k],idf=SY_U[k];if(!a&&!b)continue;
+  if(!idf){out.d[k]=!b||(a&&a.m>=b.m)?a:b;continue}
+  let pa=[],pb=[];try{pa=a?JSON.parse(a.v)||[]:[]}catch(e){}try{pb=b?JSON.parse(b.v)||[]:[]}catch(e){}
+  const newer=b&&(!a||b.m>a.m),m=new Map();
+  for(const x of newer?[...pb,...pa]:[...pa,...pb]){if(!x)continue;const id=idf(x);if(!m.has(id))m.set(id,x)}
+  let arr=[...m.entries()].filter(([id])=>!(D[id]>(A[id]||0))).map(e=>e[1]);
+  if(k!=='g9.favs')arr.sort((x,y)=>(y.t0||Date.parse(y.date)||0)-(x.t0||Date.parse(x.date)||0));
+  if(k==='g9.ccurve')arr=arr.slice(0,12);
+  out.d[k]={m:Math.max(a?.m||0,b?.m||0),v:JSON.stringify(arr)}}
+ return out}
+async function syZip(t){if(typeof CompressionStream!=='function')return t;
+ const u=new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let b='';
+ for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return 'gz:'+btoa(b)}
+async function syUnzip(t){if(!t.startsWith('gz:'))return t;const b=atob(t.slice(3)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+ return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+const SY_DESC='G9 Routenplaner – Abgleich (bitte nicht löschen)',SY_FILE='g9-sync.json';
+async function syGh(path,opt={}){let r;
+ try{r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+localStorage.getItem('g9.sync.tok'),Accept:'application/vnd.github+json',...(opt.body?{'Content-Type':'application/json'}:{})}})}
+ catch(e){throw new Error('keine Verbindung')}
+ if(r.status===401)throw new Error('Token ungültig – im Planer neu verbinden');
+ if(!r.ok)throw new Error('GitHub meldet Fehler '+r.status);
+ return r.json()}
+async function syRead(){let id=localStorage.getItem('g9.sync.gist');
+ if(!id){const L=await syGh('/gists?per_page=100');const g=L.find(g=>g.description===SY_DESC&&g.files&&g.files[SY_FILE]);if(!g)return{id:null,R:null};id=g.id;localStorage.setItem('g9.sync.gist',id)}
+ const g=await syGh('/gists/'+id),f=g.files&&g.files[SY_FILE];if(!f)return{id,R:null};
+ const c=f.truncated?await (await fetch(f.raw_url,{cache:'no-store'})).text():f.content;
+ const R=JSON.parse(await syUnzip(c));return{id,R:R&&R.app==='g9-planer'?R:null}}
+const syOn=()=>!!localStorage.getItem('g9.sync.tok');
+function syDev(){const n=localStorage.getItem('g9.sync.dev');if(n)return n;const u=navigator.userAgent;
+ return /iPhone/.test(u)?'iPhone':/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/Android/.test(u)?(Math.max(screen.width,screen.height)>=1200?'Auto':'Android'):'Computer'}
+// Änderung an abgeglichenen Daten: Zeitpunkt merken, damit sie beim Abgleich gewinnt
+function setSynced(k,v){const s=typeof v==='string'?v:JSON.stringify(v);localStorage.setItem(k,s);if(!SY_K.includes(k))return;
+ const m=syJ('g9.sync.meta',{});m[k]=Date.now();localStorage.setItem('g9.sync.meta',JSON.stringify(m));sySoon()}
+let syBusy=false,syTm=null,syErr='',syLast=+localStorage.getItem('g9.sync.last')||0;
+function sySoon(){if(!syOn())return;clearTimeout(syTm);syTm=setTimeout(syNow,5000)}
+async function syNow(){if(!syOn()||syBusy)return;syBusy=true;syErr='';syUI('gleicht ab …');let ch=[];
+ try{const meta=syJ('g9.sync.meta',{}),L={d:{},del:syJ('g9.sync.del',{}),alive:syJ('g9.sync.alive',{})};
+  for(const k of SY_K){const v=localStorage.getItem(k);if(v!=null)L.d[k]={m:meta[k]||0,v}}
+  const {id,R}=await syRead(),M=syMerge(L,R||{d:{}});
+  for(const k of SY_K){const x=M.d[k];if(!x)continue;if(localStorage.getItem(k)!==x.v){localStorage.setItem(k,x.v);ch.push(k)}meta[k]=x.m}
+  localStorage.setItem('g9.sync.meta',JSON.stringify(meta));localStorage.setItem('g9.sync.del',JSON.stringify(M.del));localStorage.setItem('g9.sync.alive',JSON.stringify(M.alive));
+  const me=syDev(),devs={...(R&&R.devs||{}),[me]:Date.now()};
+  const same=R&&JSON.stringify(R.d)===JSON.stringify(M.d)&&JSON.stringify(R.del)===JSON.stringify(M.del)&&JSON.stringify(R.alive)===JSON.stringify(M.alive);
+  if(!same){const files={[SY_FILE]:{content:await syZip(JSON.stringify({app:'g9-planer',v:2,t:Date.now(),devs,...M}))}};
+   if(id)await syGh('/gists/'+id,{method:'PATCH',body:JSON.stringify({files})});
+   else{const g=await syGh('/gists',{method:'POST',body:JSON.stringify({description:SY_DESC,public:false,files})});localStorage.setItem('g9.sync.gist',g.id)}}
+  syLast=Date.now();localStorage.setItem('g9.sync.last',String(syLast))}
+ catch(e){syErr=e.message||String(e)}finally{syBusy=false}
+ syUI();if(ch.length){loadAll();render()}}
+function syUI(msg){const on=syOn(),el=$('#sy');$('#sy-go').hidden=!on;
+ el.className=!on?'':syErr?'err':'ok';
+ $('#sy-t').textContent=msg||(!on?'nur dieses Gerät':syErr?'Abgleich gestört':syLast?'abgeglichen '+fmtT(new Date(syLast)):'noch nicht abgeglichen');
+ $('#sy-st').innerHTML=!on?'Nicht eingerichtet. Im Planer unter „Einstellungen“ → „Abgleich“ verbinden – dann zeigt die Statistik auch Fahrten und Ladungen der anderen Geräte (z. B. aus dem Auto).':
+  (syErr?'⚠︎ '+esc(syErr)+'. ':'')+(syLast?'Zuletzt abgeglichen '+esc(new Date(syLast).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):'Noch nicht abgeglichen')+'. Geräte: '+esc(Object.keys(syJ('g9.sync.devs',{})).join(', ')||'–')}
+$('#sy-go').onclick=syNow;
+
+/* ---------- Daten ---------- */
+let fb=[],trips=[],charges=[],cc=[],price={},lt=null,live=null,cw=null;
+const PRICE_DEF={enbw:30.9,electra:34,other:69,home:30,loss:6};
+function loadAll(){fb=ld('g9.log',[]);trips=ld('g9.trips',[]);charges=ld('g9.charges',[]);cc=ld('g9.ccurve',[]);price={...PRICE_DEF,...ld('g9.price',{})};
+ lt=ld('g9.lt',null);const a=ld('g9.live',null),b=ld('g9.livesync',null);live=a&&(!b||a.t>=b.t)?a:b;cw=ld('g9.cw',null)}
+
+/* Lade-Tabelle: Kosten wie dort berechnet (Rechnung + Gutschein zum Kaufpreis − Collect) */
+const ltDocs=()=>lt&&Array.isArray(lt.docs)?lt.docs:[];
+function ltCost(c){const s=lt?.settings||{},disc=c.disc!=null?c.disc:(s.voucherDisc??6);return Math.max(0,(c.cost||0)+(c.voucher||0)*(1-(disc||0)/100)-(c.collectEur||0))}
+const ltEnbw=c=>c.tariff===true||String(c.provider||'').toLowerCase()==='enbw';
+const ltProv=c=>ltEnbw(c)?'EnBW':(c.provider||'Anderer Anbieter');
+const provTxt=p=>p==='home'?'Zuhause / AC':p||'–';
+const ltT=c=>{const t=new Date((c.date||'')+'T'+((c.time&&/^\d{2}:\d{2}$/.test(c.time))?c.time:'12:00'));return isNaN(t)?0:+t};
+
+/* Ladebuch: Ladevorgänge des Planers mit den Einträgen der Lade-Tabelle zusammenführen */
+function chargeBook(){const used=new Set(),out=[],L=ltDocs().filter(d=>d.kind!=='fee');
+ for(const p of charges){const pd=p.date||ymd(new Date(p.t0));
+  const cand=L.filter(t=>!used.has(t.id)&&t.date===pd&&Math.abs((t.kwh||0)-(p.kwh||0))<=Math.max(3,(t.kwh||0)*0.1))
+   .sort((a,b)=>Math.abs(ltT(a)-p.t0)-Math.abs(ltT(b)-p.t0));
+  const t=cand[0];if(t)used.add(t.id);
+  out.push({t0:p.t0,t1:p.t1,date:pd,time:fmtT(new Date(p.t0)),prov:t?ltProv(t):provTxt(p.prov),place:(t&&t.place)||p.name||'',
+   soc0:p.soc0??t?.socFrom??null,soc1:p.soc1??t?.socTo??null,kwh:t?t.kwh:p.kwh,cost:t?ltCost(t):p.eur,costEst:!t,
+   kw:p.kw??null,odo:p.odo??t?.km??null,odoEst:p.odo!=null?!!p.odoEst:false,rid:t?.receipt||null,pts:p.pts||null,p,t,src:t?'Planer + Lade-Tabelle':'Planer'})}
+ for(const t of L)if(!used.has(t.id)){const t0=ltT(t);
+  out.push({t0,t1:t.durationMin?t0+t.durationMin*6e4:null,date:t.date,time:t.time||'',prov:ltProv(t),place:t.place||'',soc0:t.socFrom??null,soc1:t.socTo??null,
+   kwh:t.kwh,cost:ltCost(t),costEst:false,kw:t.durationMin?Math.round(t.kwh/(t.durationMin/60)):null,odo:t.km??null,odoEst:false,rid:t.receipt||null,pts:null,p:null,t,src:'Lade-Tabelle'})}
+ return out.sort((a,b)=>b.t0-a.t0)}
+const fees=()=>ltDocs().filter(d=>d.kind==='fee');
+
+/* ---------- Zeitraum ---------- */
+let per=ld('g9.stat.per',{k:'month'});
+function range(){const now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const dow=(d0.getDay()+6)%7,mon=new Date(d0);mon.setDate(d0.getDate()-dow);
+ switch(per.k){
+  case 'today':return{a:+d0,b:+d0+864e5,t:'Heute',unit:'h'};
+  case 'yest':return{a:+d0-864e5,b:+d0,t:'Gestern',unit:'h'};
+  case 'week':return{a:+mon,b:+mon+7*864e5,t:'Diese Woche',unit:'d'};
+  case 'lweek':return{a:+mon-7*864e5,b:+mon,t:'Letzte Woche',unit:'d'};
+  case 'year':{const y=+(per.y||now.getFullYear());return{a:+new Date(y,0,1),b:+new Date(y+1,0,1),t:'Jahr '+y,unit:'m'}}
+  default:{const [y,m]=(per.m||ymd(now).slice(0,7)).split('-').map(Number);return{a:+new Date(y,m-1,1),b:+new Date(y,m,1),t:MON[m-1]+' '+y,unit:'d'}}}}
+const inR=(t,r)=>t>=r.a&&t<r.b;
+function perUI(){const ms=new Set([ymd(new Date()).slice(0,7)]);
+ for(const e of fb)ms.add(ymd(new Date(e.t0)).slice(0,7));for(const c of charges)if(c.t0)ms.add(ymd(new Date(c.t0)).slice(0,7));for(const d of ltDocs())if(d.date)ms.add(d.date.slice(0,7));
+ const M=[...ms].sort().reverse(),Y=[...new Set(M.map(m=>m.slice(0,4)))];
+ if(!per.m)per.m=M[0];if(!per.y)per.y=Y[0];
+ $('#per-m').innerHTML=M.map(m=>`<option value="${m}">${MON[+m.slice(5)-1]} ${m.slice(0,4)}</option>`).join('');$('#per-m').value=per.m;
+ $('#per-y').innerHTML=Y.map(y=>`<option value="${y}">Jahr ${y}</option>`).join('');$('#per-y').value=per.y;
+ $$('#per button').forEach(b=>b.classList.toggle('on',b.dataset.p===per.k));$('#per-m').classList.toggle('on',per.k==='month');$('#per-y').classList.toggle('on',per.k==='year')}
+const setPer=o=>{per={...per,...o};localStorage.setItem('g9.stat.per',JSON.stringify(per));render()};
+$$('#per button').forEach(b=>b.onclick=()=>setPer({k:b.dataset.p}));
+$('#per-m').onchange=e=>setPer({k:'month',m:e.target.value});$('#per-y').onchange=e=>setPer({k:'year',y:e.target.value});
+$('#per-m').onclick=()=>{if(per.k!=='month')setPer({k:'month'})};$('#per-y').onclick=()=>{if(per.k!=='year')setPer({k:'year'})};
+
+/* ---------- Kacheln ---------- */
+const tile=(k,v,u,s,big)=>`<div class="tile${big?' big':''}"><div class="k">${k}</div><div class="v">${v}${u&&v!=='–'?`<small>${u}</small>`:''}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
+function cwAvg(x){if(!cw||!cw.pts||!cw.pts.length)return null;const P=cw.pts;if(cw.km-P[0][0]<x*0.95)return null;let i=P.length-1;while(i>0&&cw.km-P[i][0]<x)i--;const r=P[i],dk=cw.km-r[0];return dk>0.5?(cw.e-r[1])/dk*100:null}
+function renderNow(){const L=live,fresh=L&&Date.now()-L.t<3*60e3,loc=cw&&cw.pts&&cw.pts.length>1;
+ const a=x=>{const v=loc?cwAvg(x):null;return v!=null?v:L?.['a'+x]??null},mark=ld('g9.cwmark',null);
+ let sc=L?.sc??null,scKm=L?.scKm??null;if(loc&&mark&&cw.km-mark.km>=3){sc=(cw.e-mark.e)/(cw.km-mark.km)*100;scKm=cw.km-mark.km}
+ const cur=fresh&&L.kw!=null?(L.k100!=null?tile('Aktueller Verbrauch',n1(L.k100),'kWh/100 km',`${n1(L.kw)} kW bei ${n0(L.v)} km/h`,true):tile('Aktuelle Leistung',n1(L.kw),'kW','im Stand bzw. ohne GPS-Tempo',true))
+  :tile('Aktueller Verbrauch','–','',L&&L.kw!=null?`zuletzt ${n1(L.kw)} kW um ${fmtT(new Date(L.t))}`:'nur während der Fahrt mit OBD-Adapter',true);
+ $('#now-tiles').innerHTML=cur+[10,50,100].map(x=>{const v=a(x);return tile('Ø letzte '+x+' km',v!=null?n1(v):'–','kWh/100 km',v==null?'noch nicht genug gemessen':'')}).join('')+
+  tile('Ø seit letzter Ladung',sc!=null?n1(sc):'–','kWh/100 km',sc!=null?`${n0(scKm)} km`+(L?.scT||mark?.t?' seit '+fmtD(new Date(L?.scT||mark.t)).slice(5):''):'noch keine Ladung mit Messung');
+ $('#now-t').textContent=L?'Stand '+(Date.now()-L.t<864e5?fmtT(new Date(L.t)):fmtD(new Date(L.t)))+(fresh?' · live':''):'';
+ $('#now-n').textContent='Gemessen mit dem OBD-Adapter (Energie aus dem Akku, inkl. Heizung/Klima) über GPS-Strecke. Werte vom Auto kommen über den Abgleich, sonst zeigt dieses Gerät seine eigenen.'}
+
+function renderSum(r){const F=fb.filter(e=>inR(e.t0,r)),km=F.reduce((a,e)=>a+(+e.km||0),0),kmZ=z=>F.filter(e=>e.zw===z).reduce((a,e)=>a+(+e.km||0),0);
+ const T=trips.filter(t=>inR(t.t0||Date.parse(t.date),r)&&t.kwh>0&&t.km>0),tk=T.reduce((a,t)=>a+t.km,0),te=T.reduce((a,t)=>a+t.kwh,0);
+ const C=chargeBook().filter(c=>inR(c.t0,r)),ck=C.reduce((a,c)=>a+(+c.kwh||0),0),cc0=C.reduce((a,c)=>a+(+c.cost||0),0);
+ const Fe=fees().filter(f=>inR(+new Date(f.date+'T12:00'),r)),fe=Fe.reduce((a,f)=>a+(f.cost||0),0),est=C.some(c=>c.costEst);
+ $('#sum-h').innerHTML=`Überblick <small>${esc(r.t)}</small>`;
+ $('#sum-tiles').innerHTML=tile('Gefahren',km?n0(km):'0','km',`${F.length} Fahrt${F.length===1?'':'en'}`,true)+
+  tile('Dienstlich',n0(kmZ('dienst')),'km',km?n0(kmZ('dienst')/km*100)+' %':'')+tile('Privat',n0(kmZ('privat')),'km',km?n0(kmZ('privat')/km*100)+' %':'')+
+  tile('Ø Verbrauch',tk?n1(te/tk*100):'–','kWh/100 km',tk?`aus ${T.length} gemessenen Fahrten (${n0(tk)} km)`:'keine Messung im Zeitraum')+
+  tile('Geladen',n1(ck),'kWh',`${C.length} Ladevorg${C.length===1?'ang':'änge'}`)+
+  tile('Ladekosten',(est?'≈ ':'')+n2(cc0+fe),'€',fe?`davon Grundgebühr ${eur(fe)}`:'')+
+  tile('Kosten je 100 km',km>=20?(est?'≈ ':'')+n2((cc0+fe)/km*100):'–','€','Ladekosten ÷ gefahrene km');
+ $('#sum-n').textContent=est?'≈: Für Ladevorgänge ohne Eintrag in der Lade-Tabelle sind die Kosten aus den Tarifen im Planer berechnet.':'';
+ kmChart(r,F)}
+
+/* km je Tag/Monat – ein Balken je Abschnitt, Wert beim Antippen */
+function kmChart(r,F){const box=$('#km-ch');if(r.unit==='h'){box.innerHTML='';return}
+ const B=[];if(r.unit==='m'){const y=new Date(r.a).getFullYear();for(let m=0;m<12;m++)B.push({a:+new Date(y,m,1),b:+new Date(y,m+1,1),l:MON[m].slice(0,3)})}
+ else for(let t=r.a;t<r.b;){const d=new Date(t),n=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);B.push({a:t,b:+n,l:r.b-r.a<=8*864e5?d.toLocaleDateString('de-DE',{weekday:'short'}):String(d.getDate())});t=+n}
+ for(const b of B){const E=F.filter(e=>e.t0>=b.a&&e.t0<b.b);b.v=E.reduce((a,e)=>a+(+e.km||0),0);b.n=E.length}
+ const mx=Math.max(...B.map(b=>b.v));if(!mx){box.innerHTML='';return}
+ const W=Math.max(320,Math.round(box.clientWidth||900)),H=W<600?180:200,pl=44,pr=8,pt=10,pb=26,iw=W-pl-pr,ih=H-pt-pb,st=nice(mx/4),top=Math.ceil(mx/st)*st,bw=iw/B.length,w=Math.max(4,Math.min(34,bw-4));
+ let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gefahrene km je ${r.unit==='m'?'Monat':'Tag'}">`;
+ for(let v=0;v<=top+1e-9;v+=st){const y=pt+ih-v/top*ih;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${pl-6}" y="${y+4}" font-size="12" text-anchor="end" fill="var(--mut)">${n0(v)}</text>`}
+ B.forEach((b,i)=>{const h=b.v/top*ih,x=pl+i*bw+(bw-w)/2,y=pt+ih-h,rr=Math.min(4,w/2,h);
+  if(h>0)g+=`<path d="M${x},${pt+ih}V${y+rr}Q${x},${y} ${x+rr},${y}H${x+w-rr}Q${x+w},${y} ${x+w},${y+rr}V${pt+ih}Z" fill="var(--acc)"/>`;
+  if(B.length<=16||i%2===0)g+=`<text x="${pl+i*bw+bw/2}" y="${H-8}" font-size="12" text-anchor="middle" fill="var(--mut)">${b.l}</text>`;
+  g+=`<rect data-b="${i}" x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent"/>`});
+ box.innerHTML=g+'</svg><div class="tip"></div><p class="note" style="margin-top:4px">Gefahrene km je '+(r.unit==='m'?'Monat':'Tag')+'</p>';
+ const tip=box.querySelector('.tip'),sv=box.querySelector('svg');
+ box.querySelectorAll('[data-b]').forEach(el=>{const b=B[+el.dataset.b],sh=()=>{const k=sv.getBoundingClientRect().width/W,i=+el.dataset.b;
+   tip.textContent=`${r.unit==='m'?MON[new Date(b.a).getMonth()]:new Date(b.a).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}: ${n0(b.v)} km · ${b.n} Fahrt${b.n===1?'':'en'}`;
+   tip.style.left=Math.max(80,Math.min(sv.getBoundingClientRect().width-80,(pl+i*bw+bw/2)*k))+'px';tip.style.top=Math.max(20,(pt+ih-b.v/top*ih)*k)+'px';tip.style.opacity=1};
+  el.addEventListener('mouseenter',sh);el.addEventListener('click',sh);el.addEventListener('mouseleave',()=>tip.style.opacity=0)})}
+function nice(x){if(x<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(x))),n=x/p;return(n<=1?1:n<=2?2:n<=5?5:10)*p}
+
+/* ---------- Fahrtenbuch ---------- */
+let fbF='all',fbL=[];
+const ZW={dienst:'Dienstlich',privat:'Privat'};
+const odoT=(v,est)=>v!=null?(est?'≈ ':'')+n0(v):'–';
+function renderFb(r){const all=fb.filter(e=>inR(e.t0,r));fbL=all.filter(e=>fbF==='all'||(fbF==='open'?!e.zw:e.zw===fbF));
+ const sum=a=>n1(a.reduce((x,e)=>x+(+e.km||0),0));
+ $('#fb-s').textContent=`${range().t} · ${fbL.length} Fahrt${fbL.length===1?'':'en'} · ${sum(fbL)} km`;
+ $('#fb-t').innerHTML=fbL.length?`<tr><th>Datum</th><th>Abfahrt</th><th>Ankunft</th><th class="n">km-Stand Abfahrt</th><th class="n">km-Stand Ankunft</th><th class="n">km</th><th>Zweck</th></tr>`+
+  fbL.map((e,i)=>{const a=new Date(e.t0),b=new Date(e.t1);return `<tr data-i="${i}"><td>${esc(fmtD(a))}</td><td><b>${fmtT(a)}</b><br><span class="sub">${esc(e.from||'')}</span></td><td><b>${fmtT(b)}</b><br><span class="sub">${esc(e.to||'')}</span></td>
+   <td class="n">${odoT(e.odo0,e.odoEst)}</td><td class="n">${odoT(e.odo1,e.odoEst)}</td><td class="n">${n1(+e.km||0)}</td>
+   <td><select data-z="${i}" aria-label="Zweck"><option value="">–</option><option value="dienst"${e.zw==='dienst'?' selected':''}>Dienstlich</option><option value="privat"${e.zw==='privat'?' selected':''}>Privat</option></select>${e.note?`<br><span class="sub">${esc(e.note)}</span>`:''}</td></tr>`}).join('')
+  :`<tr><td class="empty">${all.length?'Keine Fahrten für diese Auswahl.':'Keine Fahrten in diesem Zeitraum.'}</td></tr>`}
+function fbSet(e,k,v){const L=ld('g9.log',[]),x=L.find(y=>y.t0===e.t0);if(!x)return;x[k]=v;e[k]=v;setSynced('g9.log',L);fb=L}
+$('#fb-t').addEventListener('change',ev=>{const s=ev.target.closest('[data-z]');if(!s)return;fbSet(fbL[+s.dataset.z],'zw',s.value);render()});
+$('#fb-t').addEventListener('click',ev=>{if(ev.target.closest('select'))return;const tr=ev.target.closest('[data-i]');if(tr&&fbL[+tr.dataset.i])fbShow(fbL[+tr.dataset.i])});
+$$('#fb-f button').forEach(b=>b.onclick=()=>{fbF=b.dataset.f;$$('#fb-f button').forEach(x=>x.classList.toggle('on',x===b));render()});
+
+/* ---------- Fenster (Fahrt / Ladung) ---------- */
+let map=null;
+function mdOpen(h){mdClose();$('#md-b').innerHTML=h;$('#md').hidden=false;$('#md-x').onclick=mdClose}
+function mdClose(){if(map){map['remo'+'ve']();map=null}$('#md').hidden=true}
+$('#md').addEventListener('click',e=>{if(e.target.id==='md')mdClose()});document.addEventListener('keydown',e=>{if(e.key==='Escape')mdClose()});
+const hd=(t,s)=>`<div class="mdh"><div><h2 style="margin:0">${t}</h2><div class="note" style="margin-top:4px">${s}</div></div><button class="btn sec small" type="button" id="md-x">✕ Schließen</button></div>`;
+function fbShow(e){const a=new Date(e.t0),b=new Date(e.t1);
+ mdOpen(hd(esc(a.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})),`${fmtT(a)} – ${fmtT(b)} Uhr · ${esc((e.from||'?')+' → '+(e.to||'?'))}`)+
+  (e.trk&&e.trk.length>1?'<div id="md-map"></div>':'<p class="note">Für diese Fahrt ist keine Strecke aufgezeichnet (erfasst ohne GPS, nur über die Daten vom Auto).</p>')+
+  `<div class="tiles" style="margin-top:12px">${tile('Strecke',n1(+e.km||0),'km',e.src==='GPS'?'per GPS':'vom Auto')}${tile('Dauer',n0((e.t1-e.t0)/6e4),'min','')}${tile('km-Stand Abfahrt',odoT(e.odo0,e.odoEst),'','')}${tile('km-Stand Ankunft',odoT(e.odo1,e.odoEst),'','')}</div>
+  <div class="fld"><div><label for="md-zw">Zweck</label><select id="md-zw"><option value="">–</option><option value="dienst">Dienstlich</option><option value="privat">Privat</option></select></div>
+  <div><label for="md-n">Anlass / Geschäftspartner / Notiz</label><input id="md-n" value="${esc(e.note||'')}" placeholder="z. B. Kundentermin Firma X"></div></div>`);
+ $('#md-zw').value=e.zw||'';$('#md-zw').onchange=x=>{fbSet(e,'zw',x.target.value);render()};$('#md-n').onchange=x=>{fbSet(e,'note',x.target.value.trim());render()};
+ if(e.trk&&e.trk.length>1&&window.L){map=L.map('md-map');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+  const ll=e.trk.map(x=>[x[1],x[0]]);L.polyline(ll,{color:'#2fa8ff',weight:6,opacity:.9}).addTo(map);
+  L.circleMarker(ll[0],{radius:8,color:'#fff',weight:2,fillColor:'#2ec4b6',fillOpacity:1}).bindTooltip('Abfahrt '+fmtT(a)).addTo(map);
+  L.circleMarker(ll.at(-1),{radius:8,color:'#fff',weight:2,fillColor:'#ff6b5a',fillOpacity:1}).bindTooltip('Ankunft '+fmtT(b)).addTo(map);
+  map.fitBounds(L.latLngBounds(ll),{padding:[24,24]});setTimeout(()=>map&&map.invalidateSize(),60)}}
+
+/* ---------- Ladebuch ---------- */
+let lbL=[];
+function renderLb(r){lbL=chargeBook().filter(c=>inR(c.t0,r));
+ const k=lbL.reduce((a,c)=>a+(+c.kwh||0),0),e=lbL.reduce((a,c)=>a+(+c.cost||0),0);
+ $('#lb-s').textContent=`${range().t} · ${lbL.length} Ladevorg${lbL.length===1?'ang':'änge'} · ${n1(k)} kWh · ${eur(e)}`;
+ $('#lb-t').innerHTML=lbL.length?`<tr><th>Datum</th><th>Uhrzeit</th><th>Anbieter</th><th class="n">Akku</th><th class="n">kWh</th><th class="n">Kosten</th><th class="n">Ø kW</th><th class="n">km-Stand</th><th></th></tr>`+
+  lbL.map((c,i)=>`<tr data-i="${i}"><td>${esc(fmtD(new Date(c.t0)))}</td><td>${esc(c.time||'–')}${c.t1&&c.p?'–'+fmtT(new Date(c.t1)):''}</td><td><b>${esc(c.prov)}</b>${c.place&&c.place!==c.prov?`<br><span class="sub">${esc(c.place)}</span>`:''}</td>
+   <td class="n">${c.soc0!=null&&c.soc1!=null?n0(c.soc0)+' → '+n0(c.soc1)+' %':'–'}</td><td class="n">${n1(+c.kwh||0)}</td><td class="n">${c.cost!=null?(c.costEst?'≈ ':'')+eur(c.cost):'–'}</td>
+   <td class="n">${c.kw!=null?n0(c.kw):'–'}</td><td class="n">${odoT(c.odo,c.odoEst)}</td><td>${c.rid?'<span class="pill">Beleg</span>':''}${c.src==='Lade-Tabelle'?'<span class="pill m">nur Tabelle</span>':''}</td></tr>`).join('')
+  :'<tr><td class="empty">Keine Ladevorgänge in diesem Zeitraum.</td></tr>'}
+$('#lb-t').addEventListener('click',ev=>{const tr=ev.target.closest('[data-i]');if(tr&&lbL[+tr.dataset.i])lbShow(lbL[+tr.dataset.i])});
+function curveOf(c){if(!c.p)return null;const a=c.t0-15*60e3,b=(c.t1||c.t0)+15*60e3;return cc.filter(x=>x.t1>=a&&x.t0<=b).sort((x,y)=>y.pts.length-x.pts.length)[0]||null}
+async function lbShow(c){const t=c.t,cv=curveOf(c);
+ mdOpen(hd(`${esc(c.prov)} · ${esc(fmtD(new Date(c.t0)))}`,`${esc(c.time||'')}${c.t1&&c.p?' – '+fmtT(new Date(c.t1)):''} Uhr${c.place?' · '+esc(c.place):''} · Quelle: ${esc(c.src)}`)+
+  `<div class="tiles">${tile('Akku',c.soc0!=null&&c.soc1!=null?n0(c.soc0)+' → '+n0(c.soc1):'–','%','')}${tile('Geladen',n1(+c.kwh||0),'kWh',t&&c.p?'laut Rechnung/Beleg':'')}${tile('Kosten',c.cost!=null?(c.costEst?'≈ ':'')+n2(c.cost):'–','€',c.costEst?'aus Tarif im Planer':t?.voucher?'per Gutschein bezahlt':'')}
+   ${tile('Ø Leistung',c.kw!=null?n0(c.kw):'–','kW',cv?'Spitze '+n0(cv.peak)+' kW':'')}${tile('km-Stand',odoT(c.odo,c.odoEst),'km','beim Anschließen')}${t&&c.kwh&&c.cost!=null&&!c.costEst?tile('Preis',n2(c.cost/c.kwh*100),'ct/kWh',''):''}</div>
+   <h3 style="font-size:16px;margin:16px 0 6px">Ladekurve</h3><div class="chart" id="md-cv"></div>
+   <h3 style="font-size:16px;margin:16px 0 6px">Beleg</h3><div id="md-rc" class="note">${c.rid?'Lade Beleg …':'Kein Beleg hinterlegt'+(c.t?'.':' – dieser Ladevorgang steht nicht in der Lade-Tabelle.')}</div>`);
+ drawCurve($('#md-cv'),cv,c);
+ if(c.rid){const pg=await rcGet(c.rid),el=$('#md-rc');if(!el)return;
+  el.innerHTML=pg&&pg.length?`<div class="rc">${pg.map((s,i)=>`<img src="${s}" alt="Beleg Seite ${i+1}">`).join('')}</div>`:'Der Beleg liegt auf diesem Gerät nicht vor – den Export der Lade-Tabelle hier einlesen.'}}
+/* Ladekurve: Leistung über dem Ladestand, Wert beim Antippen */
+function drawCurve(box,cv,c){let P=null,X='%',lab;
+ if(cv&&cv.pts&&cv.pts.length>1){P=cv.pts.map(p=>({x:p[0],y:p[1],tmp:p[2]}));lab=p=>`${n0(p.x)} %: ${n0(p.y)} kW${p.tmp!=null?' · Akku '+n0(p.tmp)+' °C':''}`}
+ else if(c.pts&&c.pts.length>1){const t0=c.pts[0][0];P=c.pts.map(p=>({x:(p[0]-t0)/6e4,y:p[1]}));X='min';lab=p=>`${n0(p.x)} min: ${n0(p.y)} %`}
+ if(!P){box.innerHTML='<p class="note" style="margin:0">Für diesen Ladevorgang gibt es keine Kurve. Sie wird aufgezeichnet, wenn beim Laden der Planer mit OBD-Adapter läuft.</p>';return}
+ const W=Math.max(320,Math.round(box.clientWidth||900)),H=W<600?210:240,pl=46,pr=26,pt=12,pb=30,iw=W-pl-pr,ih=H-pt-pb,xmin=X==='%'?Math.min(...P.map(p=>p.x)):0,xmax=X==='%'?Math.max(...P.map(p=>p.x)):Math.max(...P.map(p=>p.x)),ymax=X==='%'?Math.max(...P.map(p=>p.y)):100;
+ const x0=X==='%'?Math.max(0,Math.floor(xmin/10)*10):0,x1=X==='%'?Math.min(100,Math.ceil(xmax/10)*10):Math.max(1,xmax),st=nice(ymax/4),top=X==='%'?Math.ceil(ymax/st)*st:100;
+ const sx=v=>pl+(v-x0)/((x1-x0)||1)*iw,sy=v=>pt+ih-v/top*ih;
+ let g=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ladekurve">`;
+ for(let v=0;v<=top+1e-9;v+=X==='%'?st:25)g+=`<line x1="${pl}" x2="${W-pr}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--grid)"/><text x="${pl-6}" y="${sy(v)+4}" font-size="12" text-anchor="end" fill="var(--mut)">${n0(v)}</text>`;
+ const xs=nice((x1-x0)/6);for(let v=x0;v<=x1+1e-9;v+=xs)g+=`<text x="${sx(v)}" y="${H-10}" font-size="12" text-anchor="middle" fill="var(--mut)">${n0(v)}${X==='%'?' %':''}</text>`;
+ g+=`<text x="${pl}" y="${pt+2}" font-size="12" fill="var(--mut)" dy="-2">${X==='%'?'kW':'Akku %'}</text>`;
+ g+=`<path d="${P.map((p,i)=>(i?'L':'M')+sx(p.x).toFixed(1)+' '+sy(p.y).toFixed(1)).join('')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>`;
+ g+=`<line class="cx" x1="0" x2="0" y1="${pt}" y2="${pt+ih}" stroke="var(--mut)" stroke-dasharray="3 3" opacity="0"/><circle class="cd" r="5" fill="var(--acc)" stroke="var(--panel)" stroke-width="2" opacity="0"/>`;
+ g+=`<rect class="hit" x="${pl}" y="${pt}" width="${iw}" height="${ih}" fill="transparent"/></svg><div class="tip"></div><p class="note" style="margin-top:4px">${X==='%'?'Ladeleistung (kW) über dem Ladestand – aufgezeichnet per OBD':'Ladestand (%) über der Zeit (min) – aus den Fahrzeugdaten'}</p>`;
+ box.innerHTML=g;const sv=box.querySelector('svg'),tip=box.querySelector('.tip'),cx=sv.querySelector('.cx'),cd=sv.querySelector('.cd');
+ const mv=ev=>{const R=sv.getBoundingClientRect(),k=R.width/W,px=((ev.touches?ev.touches[0].clientX:ev.clientX)-R.left)/k,v=x0+(px-pl)/iw*(x1-x0);
+  const p=P.reduce((a,b)=>Math.abs(b.x-v)<Math.abs(a.x-v)?b:a);cx.setAttribute('x1',sx(p.x));cx.setAttribute('x2',sx(p.x));cx.setAttribute('opacity',1);cd.setAttribute('cx',sx(p.x));cd.setAttribute('cy',sy(p.y));cd.setAttribute('opacity',1);
+  tip.textContent=lab(p);tip.style.left=Math.max(80,Math.min(R.width-80,sx(p.x)*k))+'px';tip.style.top=Math.max(22,sy(p.y)*k)+'px';tip.style.opacity=1};
+ const hit=sv.querySelector('.hit');hit.addEventListener('mousemove',mv);hit.addEventListener('touchstart',mv,{passive:true});hit.addEventListener('touchmove',mv,{passive:true});hit.addEventListener('click',mv);
+ hit.addEventListener('mouseleave',()=>{tip.style.opacity=0;cx.setAttribute('opacity',0);cd.setAttribute('opacity',0)})}
+
+/* ---------- Belege (nur auf diesem Gerät, IndexedDB) ---------- */
+let idb=null;
+function db(){return idb||(idb=new Promise((ok,no)=>{const r=indexedDB.open('g9stat',1);r.onupgradeneeded=()=>r.result.createObjectStore('rc');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+async function rcPut(o){const d=await db();return new Promise((ok,no)=>{const tx=d.transaction('rc','readwrite'),s=tx.objectStore('rc');for(const [k,v] of Object.entries(o))s.put(v,k);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}
+async function rcGet(k){try{const d=await db();return await new Promise(ok=>{const q=d.transaction('rc').objectStore('rc').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function rcCount(){try{const d=await db();return await new Promise(ok=>{const q=d.transaction('rc').objectStore('rc').count();q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(0)})}catch(e){return 0}}
+$('#lt-in').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;const st=$('#lt-st');st.textContent='Lese Datei …';
+ try{const j=JSON.parse(await f.text());if(!j||j.app!=='lade-tabelle'||!Array.isArray(j.docs))throw new Error('Das ist kein Export der Lade-Tabelle.');
+  const rc=j.receipts||{};if(Object.keys(rc).length)await rcPut(rc);
+  const docs=j.docs.map(d=>{const o={...d};delete o.createdAt;delete o.updatedAt;return o});
+  setSynced('g9.lt',{t:j.t||Date.now(),n:docs.length,settings:j.settings||{},docs});loadAll();render();
+  st.textContent=`✓ Eingelesen: ${docs.filter(d=>d.kind!=='fee').length} Ladungen, ${docs.filter(d=>d.kind==='fee').length} Grundgebühren, ${Object.keys(rc).length} Belege.`}
+ catch(e){st.textContent='✗ '+(e.message||'Datei nicht lesbar')}};
+async function ltUI(){const c=await rcCount();$('#lt-st').textContent=lt?`Stand vom ${new Date(lt.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}: ${ltDocs().filter(d=>d.kind!=='fee').length} Ladungen, ${fees().length} Grundgebühren · ${c} Belege auf diesem Gerät.`:'Noch nicht eingelesen.'}
+
+/* ---------- CSV ---------- */
+function csv(name,rows){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',b=new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a['remo'+'ve']()},1000)}
+const dn=v=>v!=null&&v!==''?String(+(+v).toFixed(2)).replace('.',','):'';
+const fnP=()=>range().t.toLowerCase().replace(/\s+/g,'-');
+$('#fb-csv').onclick=()=>csv(`fahrtenbuch-${fnP()}.csv`,[['Datum','Abfahrt','Ankunft','Start','Ziel','km-Stand Abfahrt','km-Stand Ankunft','km','Zweck','Anlass / Notiz','km-Stand geschätzt']]
+ .concat(fbL.slice().reverse().map(e=>[new Date(e.t0).toLocaleDateString('de-DE'),fmtT(new Date(e.t0)),fmtT(new Date(e.t1)),e.from||'',e.to||'',dn(e.odo0),dn(e.odo1),dn(e.km),ZW[e.zw]||'',e.note||'',e.odoEst?'ja':''])));
+$('#lb-csv').onclick=()=>csv(`ladebuch-${fnP()}.csv`,[['Datum','Uhrzeit','Anbieter','Ort','Akku von %','Akku bis %','kWh','Kosten €','Kosten geschätzt','Ø kW','km-Stand','Beleg','Quelle']]
+ .concat(lbL.slice().reverse().map(c=>[new Date(c.t0).toLocaleDateString('de-DE'),c.time||'',c.prov,c.place||'',dn(c.soc0),dn(c.soc1),dn(c.kwh),dn(c.cost),c.costEst?'ja':'',dn(c.kw),dn(c.odo),c.rid?'ja':'',c.src])));
+
+/* ---------- Start ---------- */
+function render(){perUI();const r=range();renderNow();renderSum(r);renderFb(r);renderLb(r);ltUI()}
+loadAll();render();syUI();if(syOn())syNow();
+setInterval(()=>{const a=ld('g9.live',null);if(a&&(!live||a.t>live.t)){loadAll();renderNow()}},15e3);
+let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>kmChart(range(),fb.filter(e=>inR(e.t0,range()))),200)});
+window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('g9.')){loadAll();render()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});
+})();
+</script>
+</body>
+</html>

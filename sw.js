@@ -1,8 +1,8 @@
 // G9 Planer – Service Worker: macht die Seite installierbar und startet sie auch ohne Netz.
 // Die Seite selbst kommt immer frisch aus dem Netz (Updates sofort), der Speicher ist nur Rückfall.
 // Karten, Routen, Verkehr, Ladesäulen und ABRP gehen direkt ins Netz und werden nie zwischengespeichert.
-const C = 'g9-app-1';
-const LOCAL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const C = 'g9-app-2';
+const LOCAL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './statistik/', './statistik/index.html'];
 const LIBS = ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
               'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
 
@@ -30,10 +30,12 @@ self.addEventListener('fetch', e => {
 
   // Seite: zuerst Netz (max. 6 s), sonst gespeicherte Fassung
   if (r.mode === 'navigate' && u.origin === location.origin) {
+    // Planer und Statistik getrennt speichern (sonst käme ohne Netz die falsche Seite)
+    const stat = u.pathname.includes('/statistik/'), key = stat ? './statistik/index.html' : './index.html';
     e.respondWith(timeout(fetch(r), 6000).then(res => {
-      if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put('./index.html', cp)); }
+      if (res.ok) { const cp = res.clone(); caches.open(C).then(c => c.put(key, cp)); }
       return res;
-    }).catch(() => caches.match('./index.html').then(m => m || caches.match('./'))));
+    }).catch(() => caches.match(key).then(m => m || caches.match(stat ? './statistik/' : './'))));
     return;
   }
 

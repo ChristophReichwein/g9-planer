@@ -249,7 +249,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.43.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.43.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -2199,6 +2199,21 @@ $('#tripd').addEventListener('click',e=>{if(e.target.id==='tripd')tripHide()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#tripd').hidden)tripHide()});
 /* ---------- Ladevorgänge (ABRP) und Lademonitor ---------- */
 let charges=loadArr('g9.charges'),chg=null,chPrev=null;try{chg=JSON.parse(localStorage.getItem('g9.chg'))}catch(e){}
+/* Doppelte Ladevorgänge zusammenfassen: gleicher Tag, gleicher Ort und Anbieter, gleicher Kilometerstand
+   (ohne Kilometerstand: höchstens 2 h Abstand). Entsteht z. B., wenn die App während des Ladens neu geladen wird. */
+function chSame(a,b){if(!a||!b||a.date!==b.date||(a.prov||'')!==(b.prov||'')||(a.name||'')!==(b.name||''))return false;
+ if(a.odo!=null&&b.odo!=null)return Math.abs(a.odo-b.odo)<=1;
+ const gap=Math.max(a.t0,b.t0)-Math.min(a.t1||a.t0,b.t1||b.t0);return gap<=2*3600e3}
+function chJoin(a,b){const [x,y]=a.t0<=b.t0?[a,b]:[b,a],dx=x.soc1-x.soc0,dy=y.soc1-y.soc0,s0=Math.min(x.soc0,y.soc0),s1=Math.max(x.soc1,y.soc1),tot=s1-s0;
+ const sumK=(+x.kwh||0)+(+y.kwh||0),over=dx+dy-tot>1,f=over&&dx+dy>0?tot/(dx+dy):1;
+ const h=over?((Math.max(x.t1,y.t1)-x.t0)/3.6e6):((x.t1-x.t0)+(y.t1-y.t0))/3.6e6,kwh=+(sumK*f).toFixed(1);
+ const odoOf=[x,y].filter(c=>c.odo!=null).sort((p,q)=>(p.odoEst?1:0)-(q.odoEst?1:0)||p.odo-q.odo)[0];
+ return {...y,...x,t0:x.t0,t1:Math.max(x.t1,y.t1),soc0:s0,soc1:s1,kwh,billed:+(((+x.billed||0)+(+y.billed||0))*f).toFixed(1),eur:+(((+x.eur||0)+(+y.eur||0))*f).toFixed(2),
+  kw:Math.round(kwh/Math.max(1/60,h)),odo:odoOf?odoOf.odo:null,odoEst:odoOf?!!odoOf.odoEst:false,auto:!!(x.auto&&y.auto),note:[x.note,y.note].filter(Boolean).join(' · ')||undefined}}
+function chMerge(list){const out=[];let n=0;
+ for(const c of list){const i=out.findIndex(o=>chSame(o,c));if(i>=0){out[i]=chJoin(out[i],c);n++}else out.push(c)}
+ out.sort((a,b)=>(b.t0||0)-(a.t0||0));return n?out:list}
+{const m=chMerge(charges);if(m!==charges){charges=m;save('g9.charges',charges)}}
 const chgSave=()=>{try{chg?localStorage.setItem('g9.chg',JSON.stringify(chg)):localStorage.removeItem('g9.chg')}catch(e){}};
 async function chFeed(d){if(!autoOn()||d.soc==null)return;const t=d.ts?+d.ts:Date.now(),prev=chPrev;chPrev={t,soc:d.soc,odo:d.odo};
  if(chg&&t<=chg.t1)return;
@@ -2236,8 +2251,8 @@ async function chEnd(why){const c=chg;chg=null;chgSave();chUI();if(!c)return;con
  const h=Math.max(1/60,(c.t1-c.t0)/3.6e6),kw=kwhB/h,prov=c.prov||(kw<=22?'home':'Andere'),k=prov==='home'?'home':PK(prov);
  const billed=kwhB/(1-price.loss/100),blk=k!=='home'&&price[k+'Min']>0?Math.max(0,h*60-price[k+'After'])*price[k+'Min']:0,eurV=(billed*(price[k]??price.other)+blk)/100;
  const z=new Date(c.t0),rec={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),t0:c.t0,t1:c.t1,soc0:+c.soc0.toFixed(1),soc1:+c.soc1.toFixed(1),kwh:+kwhB.toFixed(1),billed:+billed.toFixed(1),kw:Math.round(kw),prov,name:c.name||(prov==='home'?'Zuhause / AC':''),eur:+eurV.toFixed(2),auto:true,odo:c.odo0!=null?Math.round(c.odo0):(lastAbrp?.odo!=null&&Date.now()-(+lastAbrp.ts||0)<3*3600e3?Math.round(lastAbrp.odo):null)};
- charges.unshift(rec);save('g9.charges',charges);renderCharges();renderStats();
- atMsg(`Ladevorgang gespeichert: ${n1(rec.soc0)} → ${n1(rec.soc1)} %, ${n1(rec.kwh)} kWh, Ø ${rec.kw} kW, ca. ${eur(rec.eur)}.`)}
+ const dup=charges.some(c=>chSame(c,rec));charges.unshift(rec);charges=chMerge(charges);save('g9.charges',charges);renderCharges();renderStats();
+ atMsg((dup?'Mit dem vorigen Ladevorgang zusammengefasst – ':'')+`Ladevorgang gespeichert: ${n1(rec.soc0)} → ${n1(rec.soc1)} %, ${n1(rec.kwh)} kWh, Ø ${rec.kw} kW, ca. ${eur(rec.eur)}.`)}
 const provTxt=p=>p==='home'?'Zuhause / AC':p;
 function renderCharges(){const el=$('#charges');if(!el)return;
  el.innerHTML=charges.length?`<tr><th>Datum</th><th>Ort</th><th class="n">km-Stand</th><th class="n">Ladestand</th><th class="n">kWh</th><th class="n">Ø kW</th><th class="n">Kosten</th><th></th></tr>`+
@@ -3079,7 +3094,7 @@ function syApply(M){const ch=[];syQuiet=true;
 // übernommene Daten sofort in der Oberfläche zeigen – ohne Neuladen (Route und Navigation bleiben)
 function syReload(ch){const h=k=>ch.includes(k);
  try{if(h('g9.trips')){trips=loadArr('g9.trips');renderTrips()}
-  if(h('g9.charges')){charges=loadArr('g9.charges');renderCharges()}
+  if(h('g9.charges')){charges=loadArr('g9.charges');const m=chMerge(charges);if(m!==charges){charges=m;save('g9.charges',charges)}renderCharges()}
   if(h('g9.log')){fb=loadArr('g9.log');fbRender()}
   if(h('g9.car')){car=load('g9.car',CAR_DEF);renderCar();renderTrips()}
   if(h('g9.trips')||h('g9.charges'))renderStats();
@@ -3184,6 +3199,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.43.3','Ladevorgänge: Einträge mit gleichem Datum, Ort, Anbieter und Kilometerstand (z. B. nach Neuladen der App während des Ladens) werden zu einem zusammengefasst – auch die schon gespeicherten. kWh und Kosten werden addiert, bei überlappendem Ladestand anteilig'],
  ['2.43.2','Adresssuche: antwortet Photon nicht, springen TomTom und Nominatim (OpenStreetMap) ein. Die Vorschlagsliste zeigt jetzt „Suche …“, „Keine Treffer“ oder eine Störung statt einfach zu bleiben. „Routen berechnen“ sucht eine getippte Adresse auch ohne Auswahl aus der Liste'],
  ['2.43.1','Kilometerstand: Der Wert vom OBD-Adapter hat Vorrang und wird gleich beim Verbinden gelesen. Liefert ABRP einen veralteten Stand, wird das erkannt und aus dem letzten sicheren Stand plus den seitdem gefahrenen km geschätzt (≈). Unter „Planen“ lässt sich der Kilometerstand antippen und nach Tacho korrigieren; Fahrtenbuch und Ladevorgänge der letzten Tage werden dann angepasst'],
  ['2.43','Neue Seite „Fahrtenbuch“: jede Fahrt mit Datum, Abfahrt/Ankunft (Zeit und Ort), Kilometerstand bei Abfahrt und Ankunft, gefahrenen km; antippen zeigt die Strecke. Zweck „Dienstlich“/„Privat“ je Fahrt, Filter danach und nach Monat, Export als CSV'],

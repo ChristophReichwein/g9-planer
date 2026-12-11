@@ -76,7 +76,7 @@ td select{min-height:36px;padding:4px 8px;border:1px solid var(--line);border-ra
 </head>
 <body>
 <header>
- <h1>G9 <span>Statistik</span><small>v1.0</small></h1>
+ <h1>G9 <span>Statistik</span><small>v1.1</small></h1>
  <a class="hl" href="../">← Zum Planer</a>
  <div id="sy"><span class="dot"></span><span id="sy-t">lokal</span><button class="hl" type="button" id="sy-go" hidden>Abgleichen</button></div>
 </header>
@@ -145,7 +145,7 @@ const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){retu
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 
 /* ---------- Abgleich (gleiche Daten und Regeln wie im Planer) ---------- */
-const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0),'g9.ccarch':c=>String(c.t0)};
+const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0),'g9.ccarch':c=>String(c.t0),'g9.log.del':x=>String(x)};
 const SY_K=[...Object.keys(SY_U),'g9.car','g9.plan','g9.price','g9.recent','g9.ccurve.use','g9.chm','g9.livesync','g9.lt'];
 const syJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const syMap=(a,b)=>{const o={...(a||{})};for(const [i,t] of Object.entries(b||{}))if(!(o[i]>=t))o[i]=t;return o};
@@ -211,7 +211,15 @@ $('#sy-go').onclick=syNow;
 /* ---------- Daten ---------- */
 let fb=[],trips=[],charges=[],cc=[],price={},lt=null,live=null,cw=null;
 const PRICE_DEF={enbw:30.9,electra:34,other:69,home:30,loss:6};
+function fbFill(fb,trips,gone){const G=new Set((gone||[]).map(Number)),dy=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};let n=0;
+ for(const t of trips||[]){if(!t||!(t.km>=0.5))continue;const t0=t.t0||(t.date?+new Date(t.date+'T12:00'):0);if(!t0||G.has(t0))continue;const t1=t.t1||t0;
+  if(fb.some(e=>e.t0===t0||(t.t0&&t.t1&&e.t1>e.t0&&t1>t0&&(Math.min(e.t1,t1)-Math.max(e.t0,t0))>0.5*Math.min(e.t1-e.t0,t1-t0))||(!t.t0&&dy(e.t0)===t.date&&Math.abs((+e.km||0)-t.km)<1)))continue;
+  const e={t0,t1,km:+(+t.km).toFixed(1),odo0:null,odo1:null,src:t.src||'ABRP',trk:Array.isArray(t.trk)&&t.trk.length>1?t.trk:null,c0:null,c1:t.lat1!=null?[t.lon1,t.lat1]:null,from:t.from||null,to:t.to||null,zw:''};
+  if(!t.t0)e.noT=1;fb.push(e);n++}
+ if(n)fb.sort((a,b)=>b.t0-a.t0);return n}
 function loadAll(){fb=ld('g9.log',[]);trips=ld('g9.trips',[]);charges=ld('g9.charges',[]);
+ /* bisher gespeicherte Fahrten ins Fahrtenbuch übernehmen */
+ if(fbFill(fb,trips,ld('g9.log.del',[])))setSynced('g9.log',fb);
  {const A=ld('g9.ccarch',[]),h=new Set(A.map(c=>c.t0)),N=ld('g9.ccurve',[]).filter(c=>c&&c.t0&&!h.has(c.t0));
   /* alle Ladekurven dauerhaft aufbewahren – neue aus dem Planer ins Archiv übernehmen */
   if(N.length){A.push(...N);A.sort((a,b)=>b.t0-a.t0);setSynced('g9.ccarch',A)}cc=A}price={...PRICE_DEF,...ld('g9.price',{})};
@@ -233,10 +241,10 @@ function chargeBook(){const used=new Set(),out=[],L=ltDocs().filter(d=>d.kind!==
   const t=cand[0];if(t)used.add(t.id);
   out.push({t0:p.t0,t1:p.t1,date:pd,time:fmtT(new Date(p.t0)),prov:t?ltProv(t):provTxt(p.prov),place:(t&&t.place)||p.name||'',
    soc0:p.soc0??t?.socFrom??null,soc1:p.soc1??t?.socTo??null,kwh:t?t.kwh:p.kwh,cost:t?ltCost(t):p.eur,costEst:!t,
-   kw:p.kw??null,odo:p.odo??t?.km??null,odoEst:p.odo!=null?!!p.odoEst:false,rid:t?.receipt||null,pts:p.pts||null,p,t,src:t?'Planer + Lade-Tabelle':'Planer'})}
+   kw:p.kw??null,odo:p.odo??t?.km??odoAt(p.t0)?.v??null,odoEst:p.odo!=null?!!p.odoEst:t?.km!=null?false:odoAt(p.t0)!=null,rid:t?.receipt||null,pts:p.pts||null,p,t,src:t?'Planer + Lade-Tabelle':'Planer'})}
  for(const t of L)if(!used.has(t.id)){const t0=ltT(t);
   out.push({t0,t1:t.durationMin?t0+t.durationMin*6e4:null,date:t.date,time:t.time||'',prov:ltProv(t),place:t.place||'',soc0:t.socFrom??null,soc1:t.socTo??null,
-   kwh:t.kwh,cost:ltCost(t),costEst:false,kw:t.durationMin?Math.round(t.kwh/(t.durationMin/60)):null,odo:t.km??null,odoEst:false,rid:t.receipt||null,pts:null,p:null,t,src:'Lade-Tabelle'})}
+   kwh:t.kwh,cost:ltCost(t),costEst:false,kw:t.durationMin?Math.round(t.kwh/(t.durationMin/60)):null,odo:t.km??odoAt(t0)?.v??null,odoEst:t.km==null&&odoAt(t0)!=null,rid:t.receipt||null,pts:null,p:null,t,src:'Lade-Tabelle'})}
  return out.sort((a,b)=>b.t0-a.t0)}
 const fees=()=>ltDocs().filter(d=>d.kind==='fee');
 
@@ -268,12 +276,17 @@ $('#per-m').onclick=()=>{if(per.k!=='month')setPer({k:'month'})};$('#per-y').onc
 const tile=(k,v,u,s,big)=>`<div class="tile${big?' big':''}"><div class="k">${k}</div><div class="v">${v}${u&&v!=='–'?`<small>${u}</small>`:''}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
 function cwAvg(x){if(!cw||!cw.pts||!cw.pts.length)return null;const P=cw.pts;if(cw.km-P[0][0]<x*0.95)return null;let i=P.length-1;while(i>0&&cw.km-P[i][0]<x)i--;const r=P[i],dk=cw.km-r[0];return dk>0.5?(cw.e-r[1])/dk*100:null}
 function renderNow(){const L=live,fresh=L&&Date.now()-L.t<3*60e3,loc=cw&&cw.pts&&cw.pts.length>1;
- const a=x=>{const v=loc?cwAvg(x):null;return v!=null?v:L?.['a'+x]??null},mark=ld('g9.cwmark',null);
+ const T=trips.filter(x=>x.kwh>0&&x.km>0).sort((p,q)=>(q.t0||Date.parse(q.date))-(p.t0||Date.parse(p.date)));
+ /* Rückfall: Durchschnitt aus den zuletzt gespeicherten Fahrten */
+ const tA=x=>{let k=0,e=0;for(const y of T){k+=y.km;e+=y.kwh;if(k>=x*0.95)return e/k*100}return null},src={};
+ const a=x=>{const v=loc?cwAvg(x):null;if(v!=null)return v;if(L?.['a'+x]!=null)return L['a'+x];const w=tA(x);if(w!=null)src[x]=1;return w},mark=ld('g9.cwmark',null);
  let sc=L?.sc??null,scKm=L?.scKm??null;if(loc&&mark&&cw.km-mark.km>=3){sc=(cw.e-mark.e)/(cw.km-mark.km)*100;scKm=cw.km-mark.km}
+ let scS='';if(sc==null){const lc=chargeBook().find(c=>c.t0<Date.now()),S=lc?T.filter(y=>(y.t0||Date.parse(y.date))>(lc.t1||lc.t0)):[],k=S.reduce((p,y)=>p+y.km,0);
+  if(k>=3){sc=S.reduce((p,y)=>p+y.kwh,0)/k*100;scKm=k;scS=' seit '+fmtD(new Date(lc.t0)).slice(5)+' · aus Fahrten'}}
  const cur=fresh&&L.kw!=null?(L.k100!=null?tile('Aktueller Verbrauch',n1(L.k100),'kWh/100 km',`${n1(L.kw)} kW bei ${n0(L.v)} km/h`,true):tile('Aktuelle Leistung',n1(L.kw),'kW','im Stand bzw. ohne GPS-Tempo',true))
   :tile('Aktueller Verbrauch','–','',L&&L.kw!=null?`zuletzt ${n1(L.kw)} kW um ${fmtT(new Date(L.t))}`:'nur während der Fahrt mit OBD-Adapter',true);
- $('#now-tiles').innerHTML=cur+[10,50,100].map(x=>{const v=a(x);return tile('Ø letzte '+x+' km',v!=null?n1(v):'–','kWh/100 km',v==null?'noch nicht genug gemessen':'')}).join('')+
-  tile('Ø seit letzter Ladung',sc!=null?n1(sc):'–','kWh/100 km',sc!=null?`${n0(scKm)} km`+(L?.scT||mark?.t?' seit '+fmtD(new Date(L?.scT||mark.t)).slice(5):''):'noch keine Ladung mit Messung');
+ $('#now-tiles').innerHTML=cur+[10,50,100].map(x=>{const v=a(x);return tile('Ø letzte '+x+' km',v!=null?n1(v):'–','kWh/100 km',v==null?'noch nicht genug gemessen':src[x]?'aus gespeicherten Fahrten':'')}).join('')+
+  tile('Ø seit letzter Ladung',sc!=null?n1(sc):'–','kWh/100 km',sc!=null?`${n0(scKm)} km`+(scS||(L?.scT||mark?.t?' seit '+fmtD(new Date(L?.scT||mark.t)).slice(5):'')):'noch keine Ladung mit Messung');
  $('#now-t').textContent=L?'Stand '+(Date.now()-L.t<864e5?fmtT(new Date(L.t)):fmtD(new Date(L.t)))+(fresh?' · live':''):'';
  $('#now-n').textContent='Gemessen mit dem OBD-Adapter (Energie aus dem Akku, inkl. Heizung/Klima) über GPS-Strecke. Werte vom Auto kommen über den Abgleich, sonst zeigt dieses Gerät seine eigenen.'}
 
@@ -319,9 +332,9 @@ const odoT=(v,est)=>v!=null?(est?'≈ ':'')+n0(v):'–';
 function renderFb(r){const all=fb.filter(e=>inR(e.t0,r));fbL=all.filter(e=>fbF==='all'||(fbF==='open'?!e.zw:e.zw===fbF));
  const sum=a=>n1(a.reduce((x,e)=>x+(+e.km||0),0));
  $('#fb-s').textContent=`${range().t} · ${fbL.length} Fahrt${fbL.length===1?'':'en'} · ${sum(fbL)} km`;
- $('#fb-t').innerHTML=fbL.length?`<tr><th>Datum</th><th>Abfahrt</th><th>Ankunft</th><th class="n">km-Stand Abfahrt</th><th class="n">km-Stand Ankunft</th><th class="n">km</th><th>Zweck</th></tr>`+
-  fbL.map((e,i)=>{const a=new Date(e.t0),b=new Date(e.t1);return `<tr data-i="${i}"><td>${esc(fmtD(a))}</td><td><b>${fmtT(a)}</b><br><span class="sub">${esc(e.from||'')}</span></td><td><b>${fmtT(b)}</b><br><span class="sub">${esc(e.to||'')}</span></td>
-   <td class="n">${odoT(e.odo0,e.odoEst)}</td><td class="n">${odoT(e.odo1,e.odoEst)}</td><td class="n">${n1(+e.km||0)}</td>
+ $('#fb-t').innerHTML=fbL.length?`<tr><th>Datum</th><th>Abfahrt</th><th>Ankunft</th><th class="n">km-Stand Abfahrt</th><th class="n">km-Stand Ankunft</th><th class="n">km</th><th class="n">kWh/100 km</th><th>Zweck</th></tr>`+
+  fbL.map((e,i)=>{const a=new Date(e.t0),b=new Date(e.t1);return `<tr data-i="${i}"><td>${esc(fmtD(a))}</td><td><b>${e.noT?'–':fmtT(a)}</b><br><span class="sub">${esc(e.from||'')}</span></td><td><b>${e.noT?'–':fmtT(b)}</b><br><span class="sub">${esc(e.to||'')}</span></td>
+   <td class="n">${odoT(e._o0,e._oe)}</td><td class="n">${odoT(e._o1,e._oe)}</td><td class="n">${n1(+e.km||0)}</td><td class="n">${e._kwh&&e.km>=1?n1(e._kwh/e.km*100):'–'}</td>
    <td><select data-z="${i}" aria-label="Zweck"><option value="">–</option><option value="dienst"${e.zw==='dienst'?' selected':''}>Dienstlich</option><option value="privat"${e.zw==='privat'?' selected':''}>Privat</option></select>${e.note?`<br><span class="sub">${esc(e.note)}</span>`:''}</td></tr>`}).join('')
   :`<tr><td class="empty">${all.length?'Keine Fahrten für diese Auswahl.':'Keine Fahrten in diesem Zeitraum.'}</td></tr>`}
 function fbSet(e,k,v){const L=ld('g9.log',[]),x=L.find(y=>y.t0===e.t0);if(!x)return;x[k]=v;e[k]=v;setSynced('g9.log',L);fb=L}
@@ -336,9 +349,9 @@ function mdClose(){if(map){map['remo'+'ve']();map=null}$('#md').hidden=true}
 $('#md').addEventListener('click',e=>{if(e.target.id==='md')mdClose()});document.addEventListener('keydown',e=>{if(e.key==='Escape')mdClose()});
 const hd=(t,s)=>`<div class="mdh"><div><h2 style="margin:0">${t}</h2><div class="note" style="margin-top:4px">${s}</div></div><button class="btn sec small" type="button" id="md-x">✕ Schließen</button></div>`;
 function fbShow(e){const a=new Date(e.t0),b=new Date(e.t1);
- mdOpen(hd(esc(a.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})),`${fmtT(a)} – ${fmtT(b)} Uhr · ${esc((e.from||'?')+' → '+(e.to||'?'))}`)+
+ mdOpen(hd(esc(a.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})),`${e.noT?'ohne Uhrzeit':fmtT(a)+' – '+fmtT(b)+' Uhr'} · ${esc((e.from||'?')+' → '+(e.to||'?'))}`)+
   (e.trk&&e.trk.length>1?'<div id="md-map"></div>':'<p class="note">Für diese Fahrt ist keine Strecke aufgezeichnet (erfasst ohne GPS, nur über die Daten vom Auto).</p>')+
-  `<div class="tiles" style="margin-top:12px">${tile('Strecke',n1(+e.km||0),'km',e.src==='GPS'?'per GPS':'vom Auto')}${tile('Dauer',n0((e.t1-e.t0)/6e4),'min','')}${tile('km-Stand Abfahrt',odoT(e.odo0,e.odoEst),'','')}${tile('km-Stand Ankunft',odoT(e.odo1,e.odoEst),'','')}</div>
+  `<div class="tiles" style="margin-top:12px">${tile('Strecke',n1(+e.km||0),'km',e.src==='GPS'?'per GPS':'vom Auto')}${e.noT?'':tile('Dauer',n0((e.t1-e.t0)/6e4),'min','')}${e._kwh?tile('Verbrauch',e.km>=1?n1(e._kwh/e.km*100):'–','kWh/100 km',n1(e._kwh)+' kWh'+(e._s0!=null&&e._s1!=null?' · '+n0(e._s0)+' → '+n0(e._s1)+' %':'')):''}${tile('km-Stand Abfahrt',odoT(e._o0,e._oe),'','')}${tile('km-Stand Ankunft',odoT(e._o1,e._oe),'','')}</div>
   <div class="fld"><div><label for="md-zw">Zweck</label><select id="md-zw"><option value="">–</option><option value="dienst">Dienstlich</option><option value="privat">Privat</option></select></div>
   <div><label for="md-n">Anlass / Geschäftspartner / Notiz</label><input id="md-n" value="${esc(e.note||'')}" placeholder="z. B. Kundentermin Firma X"></div></div>`);
  $('#md-zw').value=e.zw||'';$('#md-zw').onchange=x=>{fbSet(e,'zw',x.target.value);render()};$('#md-n').onchange=x=>{fbSet(e,'note',x.target.value.trim());render()};
@@ -417,7 +430,15 @@ $('#lb-csv').onclick=()=>csv(`ladebuch-${fnP()}.csv`,[['Datum','Uhrzeit','Anbiet
  .concat(lbL.slice().reverse().map(c=>[new Date(c.t0).toLocaleDateString('de-DE'),c.time||'',c.prov,c.place||'',dn(c.soc0),dn(c.soc1),dn(c.kwh),dn(c.cost),c.costEst?'ja':'',dn(c.kw),dn(c.odo),c.rid?'ja':'',c.src])));
 
 /* ---------- Start ---------- */
-function render(){perUI();const r=range();renderNow();renderSum(r);renderFb(r);renderLb(r);ltUI()}
+/* abgeleitete Werte: Verbrauch je Fahrt, geschätzte km-Stände (nur Anzeige, nicht gespeichert) */
+function derive(){const byT=new Map(),byD=new Map();for(const x of trips){if(!(x.kwh>0&&x.km>0))continue;if(x.t0)byT.set(x.t0,x);else byD.set(x.date+'|'+Math.round(x.km),x)}
+ for(const e of fb){const x=byT.get(e.t0)||(e.noT?byD.get(ymd(new Date(e.t0))+'|'+Math.round(e.km)):null)||trips.find(y=>y.t0&&y.kwh>0&&y.t0>=e.t0-120e3&&y.t0<=e.t1);
+  e._kwh=x?x.kwh:null;e._s0=x?.soc0??null;e._s1=x?.soc1??null;e._o0=e.odo0;e._o1=e.odo1;e._oe=!!e.odoEst}
+ const ref=ld('g9.odo.ref',null);let cur=null,curT=Infinity;if(ref&&ref.odo){cur=ref.odo;curT=ref.t}
+ for(const e of fb){if(e.odo1!=null&&!e.odoEst){cur=e.odo0!=null?e.odo0:e.odo1-(+e.km||0);curT=e.t0;continue}
+  if(cur==null||e.t1>curT+60e3)continue;if(e.odo1==null){e._o1=Math.round(cur);e._o0=Math.round(cur-(+e.km||0));e._oe=true}cur=e._o0!=null?e._o0:cur-(+e.km||0);curT=e.t0}}
+function odoAt(t){for(const e of fb)if(e.t1<=t+60e3&&e._o1!=null)return{v:e._o1,est:true};return null}
+function render(){derive();perUI();const r=range();renderNow();renderSum(r);renderFb(r);renderLb(r);ltUI()}
 loadAll();render();syUI();if(syOn())syNow();
 setInterval(()=>{const a=ld('g9.live',null);if(a&&(!live||a.t>live.t)){loadAll();renderNow()}},15e3);
 let rzT;window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>kmChart(range(),fb.filter(e=>inR(e.t0,range()))),200)});

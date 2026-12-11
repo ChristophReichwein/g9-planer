@@ -250,7 +250,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.44</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.45</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1946,9 +1946,14 @@ function fbOdo(d){if(d.odo==null)return;const ts=d.ts?+d.ts:Date.now();let ch=fa
   if(e.odo1!=null&&!e.odoEst){ref=e.odo0!=null?e.odo0:e.odo1-e.km;continue}
   const o1=Math.round(ref),o0=Math.round(ref-e.km);if(e.odo1!==o1||e.odo0!==o0||!e.odoEst){e.odo1=o1;e.odo0=o0;e.odoEst=true;ch=true}ref=ref-e.km}
  if(ch){save('g9.log',fb);fbRender()}}
-// einmalig: bisher gespeicherte Fahrten übernehmen
-if(!localStorage.getItem('g9.log.mig')){for(const t of trips)if(t.t0&&t.t1&&!fb.some(e=>e.t0===t.t0))fb.push({t0:t.t0,t1:t.t1,km:t.km,odo0:null,odo1:null,src:t.src||'ABRP',trk:t.trk||null,c0:null,c1:t.lat1!=null?[t.lon1,t.lat1]:null,from:t.from||null,to:t.to||null,zw:''});
- localStorage.setItem('g9.log.mig','1');fb.sort((a,b)=>b.t0-a.t0);save('g9.log',fb)}
+// gespeicherte Fahrten, die noch nicht im Fahrtenbuch stehen, übernehmen (gleiche Regel wie in statistik/index.html)
+function fbFill(fb,trips,gone){const G=new Set((gone||[]).map(Number)),dy=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};let n=0;
+ for(const t of trips||[]){if(!t||!(t.km>=0.5))continue;const t0=t.t0||(t.date?+new Date(t.date+'T12:00'):0);if(!t0||G.has(t0))continue;const t1=t.t1||t0;
+  if(fb.some(e=>e.t0===t0||(t.t0&&t.t1&&e.t1>e.t0&&t1>t0&&(Math.min(e.t1,t1)-Math.max(e.t0,t0))>0.5*Math.min(e.t1-e.t0,t1-t0))||(!t.t0&&dy(e.t0)===t.date&&Math.abs((+e.km||0)-t.km)<1)))continue;
+  const e={t0,t1,km:+(+t.km).toFixed(1),odo0:null,odo1:null,src:t.src||'ABRP',trk:Array.isArray(t.trk)&&t.trk.length>1?t.trk:null,c0:null,c1:t.lat1!=null?[t.lon1,t.lat1]:null,from:t.from||null,to:t.to||null,zw:''};
+  if(!t.t0)e.noT=1;fb.push(e);n++}
+ if(n)fb.sort((a,b)=>b.t0-a.t0);return n}
+if(fbFill(fb,trips,loadArr('g9.log.del')))save('g9.log',fb);
 const fbOdoTxt=(v,e)=>v!=null?(e.odoEst?'≈ ':'')+n0(v):'–';
 function fbList(){return fb.filter(e=>(fbF==='all'||(fbF==='open'?!e.zw:e.zw===fbF))&&(!fbM||fbYM(e.t0)===fbM))}
 function fbRender(){const el=$('#fb-t');if(!el)return;
@@ -1983,7 +1988,7 @@ function fbShow(e){tdCur=null;const a=new Date(e.t0),b=new Date(e.t1),tile=(k,v,
   <div class="actions" style="margin-top:12px"><button class="btn sec small" type="button" id="fbd-del">Fahrt aus dem Fahrtenbuch löschen</button></div></div>`;
  $('#tripd').hidden=false;$('#td-x').onclick=tripHide;$('#fbd-zw').value=e.zw||'';
  $('#fbd-zw').onchange=x=>{e.zw=x.target.value;save('g9.log',fb);fbRender()};$('#fbd-n').onchange=x=>{e.note=x.target.value.trim();save('g9.log',fb);fbRender()};
- $('#fbd-del').onclick=()=>{if(!confirm('Diese Fahrt aus dem Fahrtenbuch löschen?'))return;const i=fb.indexOf(e);if(i>=0)fb.splice(i,1);save('g9.log',fb);fbRender();tripHide()};
+ $('#fbd-del').onclick=()=>{if(!confirm('Diese Fahrt aus dem Fahrtenbuch löschen?'))return;const i=fb.indexOf(e);if(i>=0)fb.splice(i,1);const gd=loadArr('g9.log.del');if(!gd.includes(e.t0)){gd.push(e.t0);save('g9.log.del',gd)}save('g9.log',fb);fbRender();tripHide()};
  $$('#tripd [data-fbo]').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.fbo,v=prompt(k==='odo0'?'Kilometerstand bei Abfahrt:':'Kilometerstand bei Ankunft:',e[k]!=null?String(e[k]):'');if(v===null)return;
   const n=parseFloat(v.replace(/\./g,'').replace(',','.'));if(!(n>0&&n<2e6))return;e[k]=Math.round(n);const o=k==='odo0'?'odo1':'odo0';
   if(e.odoEst||e[o]==null)e[o]=k==='odo0'?Math.round(n+e.km):Math.round(n-e.km);e.odoEst=false;e.odoM=true;delete e.odoP;save('g9.log',fb);fbRender();fbShow(e)});
@@ -3039,7 +3044,7 @@ $('#app-inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await ins
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 appUI();
 // Sicherung: alles, was gerätübergreifend sinnvoll ist. Gerätesachen (Farben, Kartenmodus, Zoom, Ton) und laufende Aufzeichnungen bleiben am Gerät.
-const BK_DATA=['g9.trips','g9.log','g9.ccarch','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip','g9.ccurve'],BK_KEYS=['g9.tt','g9.abrp'];
+const BK_DATA=['g9.trips','g9.log','g9.log.del','g9.ccarch','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip','g9.ccurve'],BK_KEYS=['g9.tt','g9.abrp'];
 $('#bk-save').onclick=async()=>{const data={};for(const k of [...BK_DATA,...($('#bk-keys').checked?BK_KEYS:[])]){const v=localStorage.getItem(k);if(v!=null)data[k]=v}
  const d=new Date(),day=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),name=`g9-sicherung-${day}.json`;
  const blob=new Blob([JSON.stringify({app:'g9-planer',v:1,ts:d.toISOString(),data},null,1)],{type:'application/json'});
@@ -3069,10 +3074,10 @@ $('#bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
 /* ---------- Abgleich zwischen Geräten (privates GitHub-Gist, Token nur auf dem Gerät) ----------
    Listen (Fahrten, Ladungen, Ladekurve, Favoriten) werden zusammengeführt – Gelöschtes bleibt gelöscht;
    Einstellungen: die zuletzt geänderte Fassung gewinnt. */
-const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0),'g9.ccarch':c=>String(c.t0)};
+const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0),'g9.ccarch':c=>String(c.t0),'g9.log.del':x=>String(x)};
 /* SY_U und SY_K genauso in statistik/index.html – dort mit anpassen */
 const SY_K=[...Object.keys(SY_U),'g9.car','g9.plan','g9.price','g9.recent','g9.ccurve.use','g9.chm','g9.livesync','g9.lt'];
-const SY_N={'g9.log':'Fahrtenbuch','g9.ccarch':'Ladekurven','g9.trips':'Fahrten','g9.charges':'Ladungen','g9.ccurve':'Ladekurve','g9.favs':'Favoriten','g9.recent':'letzte Ziele','g9.car':'Fahrzeug','g9.plan':'Planung','g9.price':'Tarife','g9.ccurve.use':'Ladekurve','g9.chm':'Ladesäulen-Filter','g9.livesync':'Verbrauch','g9.lt':'Lade-Tabelle'};
+const SY_N={'g9.log':'Fahrtenbuch','g9.ccarch':'Ladekurven','g9.trips':'Fahrten','g9.charges':'Ladungen','g9.ccurve':'Ladekurve','g9.favs':'Favoriten','g9.recent':'letzte Ziele','g9.car':'Fahrzeug','g9.plan':'Planung','g9.price':'Tarife','g9.ccurve.use':'Ladekurve','g9.chm':'Ladesäulen-Filter','g9.livesync':'Verbrauch','g9.lt':'Lade-Tabelle','g9.log.del':'gelöschte Fahrten'};
 const syJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 let syMeta=syJ('g9.sync.meta',{}),syDel=syJ('g9.sync.del',{}),syAlive=syJ('g9.sync.alive',{}),syQuiet=false,syTm=null,syBusy=false,syLast=+localStorage.getItem('g9.sync.last')||0,syErr='';
 const syRaw=Storage.prototype.setItem,sySet=(k,v)=>{try{syRaw.call(localStorage,k,v)}catch(e){}};
@@ -3216,6 +3221,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.45','Fahrtenbuch übernimmt jetzt alle bisher gespeicherten Fahrten, auch ältere ohne Uhrzeit. Die Statistik zeigt dazu Verbrauch je Fahrt, geschätzte km-Stände für ältere Fahrten und Ladungen und Durchschnittswerte aus den gespeicherten Fahrten.'],
  ['2.44','Neue Seite „Statistik“ (📊 oben): Auswertung nach Heute, Gestern, Woche, Monat und Jahr mit Verbrauch, Fahrtenbuch, Ladebuch mit Ladekurve und Belegen aus der Lade-Tabelle. Der Planer legt dafür Verbrauchswerte und Ladeverläufe ab. Alle Ladekurven werden jetzt dauerhaft aufbewahrt (bisher nur die letzten 12), Strecken im Fahrtenbuch 13 Monate lang (ältere Fahrten vereinfacht)'],
  ['2.43.3','Ladevorgänge: Einträge mit gleichem Datum, Ort, Anbieter und Kilometerstand (z. B. nach Neuladen der App während des Ladens) werden zu einem zusammengefasst – auch die schon gespeicherten. kWh und Kosten werden addiert, bei überlappendem Ladestand anteilig'],
  ['2.43.2','Adresssuche: antwortet Photon nicht, springen TomTom und Nominatim (OpenStreetMap) ein. Die Vorschlagsliste zeigt jetzt „Suche …“, „Keine Treffer“ oder eine Störung statt einfach zu bleiben. „Routen berechnen“ sucht eine getippte Adresse auch ohne Auswahl aus der Liste'],

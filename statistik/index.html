@@ -145,7 +145,7 @@ const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){retu
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 
 /* ---------- Abgleich (gleiche Daten und Regeln wie im Planer) ---------- */
-const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0)};
+const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0),'g9.ccarch':c=>String(c.t0)};
 const SY_K=[...Object.keys(SY_U),'g9.car','g9.plan','g9.price','g9.recent','g9.ccurve.use','g9.chm','g9.livesync','g9.lt'];
 const syJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const syMap=(a,b)=>{const o={...(a||{})};for(const [i,t] of Object.entries(b||{}))if(!(o[i]>=t))o[i]=t;return o};
@@ -211,7 +211,10 @@ $('#sy-go').onclick=syNow;
 /* ---------- Daten ---------- */
 let fb=[],trips=[],charges=[],cc=[],price={},lt=null,live=null,cw=null;
 const PRICE_DEF={enbw:30.9,electra:34,other:69,home:30,loss:6};
-function loadAll(){fb=ld('g9.log',[]);trips=ld('g9.trips',[]);charges=ld('g9.charges',[]);cc=ld('g9.ccurve',[]);price={...PRICE_DEF,...ld('g9.price',{})};
+function loadAll(){fb=ld('g9.log',[]);trips=ld('g9.trips',[]);charges=ld('g9.charges',[]);
+ {const A=ld('g9.ccarch',[]),h=new Set(A.map(c=>c.t0)),N=ld('g9.ccurve',[]).filter(c=>c&&c.t0&&!h.has(c.t0));
+  /* alle Ladekurven dauerhaft aufbewahren – neue aus dem Planer ins Archiv übernehmen */
+  if(N.length){A.push(...N);A.sort((a,b)=>b.t0-a.t0);setSynced('g9.ccarch',A)}cc=A}price={...PRICE_DEF,...ld('g9.price',{})};
  lt=ld('g9.lt',null);const a=ld('g9.live',null),b=ld('g9.livesync',null);live=a&&(!b||a.t>=b.t)?a:b;cw=ld('g9.cw',null)}
 
 /* Lade-Tabelle: Kosten wie dort berechnet (Rechnung + Gutschein zum Kaufpreis − Collect) */

@@ -760,8 +760,10 @@ function kwAt(s){const M=!ccOff&&ccUse()&&ccCurve();if(!M)return kwAtM(s);
  if(s>hi[0])return Math.max(1,kwAtM(s)*Math.min(1.5,Math.max(0.3,hi[1]/Math.max(1,kwAtM(hi[0])))));
  for(let i=1;i<M.length;i++)if(s<=M[i][0]){const a=M[i-1],b=M[i];return a[1]+(b[1]-a[1])*(s-a[0])/Math.max(1e-6,b[0]-a[0])}
  return lo[1]}
+function ccArch(list){try{const A=JSON.parse(localStorage.getItem('g9.ccarch')||'[]'),h=new Set(A.map(c=>c.t0));let n=0;
+ for(const c of list)if(c&&c.t0&&!h.has(c.t0)){A.push(c);h.add(c.t0);n++}if(n){A.sort((a,b)=>b.t0-a.t0);localStorage.setItem('g9.ccarch',JSON.stringify(A))}}catch(e){}}
 function ccEnd(){if(!ccur)return;const p=Object.entries(ccur.p).map(([s,v])=>[+s,...v]).sort((a,b)=>a[0]-b[0]);
- if(p.length>=5){const L=ccList();L.unshift({t0:ccur.t0,t1:ccur.t1,s0:p[0][0],s1:p.at(-1)[0],peak:Math.max(...p.map(x=>x[1])),pts:p});localStorage.setItem('g9.ccurve',JSON.stringify(L.slice(0,12)))}
+ if(p.length>=5){const L=ccList();L.unshift({t0:ccur.t0,t1:ccur.t1,s0:p[0][0],s1:p.at(-1)[0],peak:Math.max(...p.map(x=>x[1])),pts:p});localStorage.setItem('g9.ccurve',JSON.stringify(L.slice(0,12)));ccArch([L[0]])}
  ccur=null;localStorage['remo'+'veItem']('g9.ccur');ccCache=null;ccBC=null;ccUI()}
 function ccRec(kw,soc,temp,chg){const now=Date.now();if(ccur&&now-ccur.t1>90e3)ccEnd();
  if(!chg||kw==null||soc==null||-kw<=0)return;const P=Math.round(-kw*10)/10;
@@ -769,6 +771,7 @@ function ccRec(kw,soc,temp,chg){const now=Date.now();if(ccur&&now-ccur.t1>90e3)c
  if(!o)ccur.p[k]=[P,temp??null,Math.round((now-ccur.t0)/1000)];else if(P>o[0])o[0]=P;
  if(!o||++ccur.n%15===0)localStorage.setItem('g9.ccur',JSON.stringify(ccur))}
 if(ccur&&Date.now()-ccur.t1>10*60e3)setTimeout(ccEnd,0);
+setTimeout(()=>ccArch(ccList()),0);
 function ccUI(){const w=$('#cc-w');if(!w)return;const L=ccList(),M=ccCurve();$('#cc-use').checked=ccUse();
  const W=600,H=210,x=s=>30+s/100*(W-40),mx=Math.max(car.peak,...L.map(l=>l.peak),50),y=k=>H-22-k/mx*(H-36);
  let g=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:640px;height:auto;display:block">`;
@@ -1924,7 +1927,10 @@ const odoLbl=d=>d.odo==null?'':` · Kilometerstand <button class="lnk" type="but
 let fb=loadArr('g9.log'),fbF='all',fbM=null;
 const FB_ZW={dienst:'Dienstlich',privat:'Privat'};
 const fbYM=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
-function fbSave(){fb.sort((a,b)=>b.t0-a.t0);if(fb.length>5000)fb.length=5000;fb.forEach((e,i)=>{if(i>=400&&e.trk)e.trk=null});save('g9.log',fb);fbRender()}
+function fbSave(){fb.sort((a,b)=>b.t0-a.t0);if(fb.length>5000)fb.length=5000;fbThin();save('g9.log',fb);fbRender()}
+/* Strecken aufbewahren: die letzten 150 Fahrten genau, ältere vereinfacht (max. 40 Punkte), nach 13 Monaten ohne Strecke – sonst wird der Speicher zu voll */
+function fbThin(){const old=Date.now()-395*864e5;fb.forEach((e,i)=>{if(!e.trk)return;if(e.t0<old){e.trk=null;return}
+ if(i>=150&&e.trk.length>40){const n=e.trk.length,k=[];for(let j=0;j<40;j++)k.push(e.trk[Math.round(j*(n-1)/39)]);e.trk=k}})}
 const fbSh=x=>x&&!/^Kartenpunkt/.test(x)?x.split(', ').slice(0,2).join(', '):null;
 async function fbNames(e){try{const a=e.trk?.[0]||e.c0,b=e.trk?.at(-1)||e.c1;if(a&&!e.from)e.from=fbSh(await revName([a[0],a[1]]));if(b&&!e.to)e.to=fbSh(await revName([b[0],b[1]]));save('g9.log',fb);fbRender()}catch(x){}}
 function fbAdd(o){if(!(o.km>=0.5)||fb.some(e=>e.t0===o.t0||(Math.min(e.t1,o.t1)-Math.max(e.t0,o.t0))>0.5*Math.min(e.t1-e.t0,o.t1-o.t0)))return;
@@ -3033,7 +3039,7 @@ $('#app-inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await ins
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 appUI();
 // Sicherung: alles, was gerätübergreifend sinnvoll ist. Gerätesachen (Farben, Kartenmodus, Zoom, Ton) und laufende Aufzeichnungen bleiben am Gerät.
-const BK_DATA=['g9.trips','g9.log','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip','g9.ccurve'],BK_KEYS=['g9.tt','g9.abrp'];
+const BK_DATA=['g9.trips','g9.log','g9.ccarch','g9.charges','g9.favs','g9.recent','g9.car','g9.plan','g9.price','g9.autotrip','g9.ccurve'],BK_KEYS=['g9.tt','g9.abrp'];
 $('#bk-save').onclick=async()=>{const data={};for(const k of [...BK_DATA,...($('#bk-keys').checked?BK_KEYS:[])]){const v=localStorage.getItem(k);if(v!=null)data[k]=v}
  const d=new Date(),day=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),name=`g9-sicherung-${day}.json`;
  const blob=new Blob([JSON.stringify({app:'g9-planer',v:1,ts:d.toISOString(),data},null,1)],{type:'application/json'});
@@ -3063,10 +3069,10 @@ $('#bk-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
 /* ---------- Abgleich zwischen Geräten (privates GitHub-Gist, Token nur auf dem Gerät) ----------
    Listen (Fahrten, Ladungen, Ladekurve, Favoriten) werden zusammengeführt – Gelöschtes bleibt gelöscht;
    Einstellungen: die zuletzt geänderte Fassung gewinnt. */
-const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0)};
+const SY_U={'g9.trips':t=>t.t0?String(t.t0):[t.date,t.km,t.kwh,t.note].join('|'),'g9.charges':c=>String(c.t0),'g9.ccurve':c=>String(c.t0),'g9.favs':f=>f.t,'g9.log':e=>String(e.t0),'g9.ccarch':c=>String(c.t0)};
 /* SY_U und SY_K genauso in statistik/index.html – dort mit anpassen */
 const SY_K=[...Object.keys(SY_U),'g9.car','g9.plan','g9.price','g9.recent','g9.ccurve.use','g9.chm','g9.livesync','g9.lt'];
-const SY_N={'g9.log':'Fahrtenbuch','g9.trips':'Fahrten','g9.charges':'Ladungen','g9.ccurve':'Ladekurve','g9.favs':'Favoriten','g9.recent':'letzte Ziele','g9.car':'Fahrzeug','g9.plan':'Planung','g9.price':'Tarife','g9.ccurve.use':'Ladekurve','g9.chm':'Ladesäulen-Filter','g9.livesync':'Verbrauch','g9.lt':'Lade-Tabelle'};
+const SY_N={'g9.log':'Fahrtenbuch','g9.ccarch':'Ladekurven','g9.trips':'Fahrten','g9.charges':'Ladungen','g9.ccurve':'Ladekurve','g9.favs':'Favoriten','g9.recent':'letzte Ziele','g9.car':'Fahrzeug','g9.plan':'Planung','g9.price':'Tarife','g9.ccurve.use':'Ladekurve','g9.chm':'Ladesäulen-Filter','g9.livesync':'Verbrauch','g9.lt':'Lade-Tabelle'};
 const syJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 let syMeta=syJ('g9.sync.meta',{}),syDel=syJ('g9.sync.del',{}),syAlive=syJ('g9.sync.alive',{}),syQuiet=false,syTm=null,syBusy=false,syLast=+localStorage.getItem('g9.sync.last')||0,syErr='';
 const syRaw=Storage.prototype.setItem,sySet=(k,v)=>{try{syRaw.call(localStorage,k,v)}catch(e){}};
@@ -3210,7 +3216,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
- ['2.44','Neue Seite „Statistik“ (📊 oben): Auswertung nach Heute, Gestern, Woche, Monat und Jahr mit Verbrauch, Fahrtenbuch, Ladebuch mit Ladekurve und Belegen aus der Lade-Tabelle. Der Planer legt dafür Verbrauchswerte und Ladeverläufe ab'],
+ ['2.44','Neue Seite „Statistik“ (📊 oben): Auswertung nach Heute, Gestern, Woche, Monat und Jahr mit Verbrauch, Fahrtenbuch, Ladebuch mit Ladekurve und Belegen aus der Lade-Tabelle. Der Planer legt dafür Verbrauchswerte und Ladeverläufe ab. Alle Ladekurven werden jetzt dauerhaft aufbewahrt (bisher nur die letzten 12), Strecken im Fahrtenbuch 13 Monate lang (ältere Fahrten vereinfacht)'],
  ['2.43.3','Ladevorgänge: Einträge mit gleichem Datum, Ort, Anbieter und Kilometerstand (z. B. nach Neuladen der App während des Ladens) werden zu einem zusammengefasst – auch die schon gespeicherten. kWh und Kosten werden addiert, bei überlappendem Ladestand anteilig'],
  ['2.43.2','Adresssuche: antwortet Photon nicht, springen TomTom und Nominatim (OpenStreetMap) ein. Die Vorschlagsliste zeigt jetzt „Suche …“, „Keine Treffer“ oder eine Störung statt einfach zu bleiben. „Routen berechnen“ sucht eine getippte Adresse auch ohne Auswahl aus der Liste'],
  ['2.43.1','Kilometerstand: Der Wert vom OBD-Adapter hat Vorrang und wird gleich beim Verbinden gelesen. Liefert ABRP einen veralteten Stand, wird das erkannt und aus dem letzten sicheren Stand plus den seitdem gefahrenen km geschätzt (≈). Unter „Planen“ lässt sich der Kilometerstand antippen und nach Tacho korrigieren; Fahrtenbuch und Ladevorgänge der letzten Tage werden dann angepasst'],

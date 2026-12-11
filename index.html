@@ -250,7 +250,7 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 </div></div>
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
- <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.45</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Routenplaner</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v2.46</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="plan" class="on">Planen</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1911,18 +1911,21 @@ async function tripNames(tr){try{const a=tr.trk?.[0],b=tr.trk?.at(-1)||(tr.lat1!
    Liegt ABRP hinter dem bekannten Stand (letzter OBD-/eigener Wert + seitdem gefahrene km), wird geschätzt („≈“). */
 let odoRef=null;try{odoRef=JSON.parse(localStorage.getItem('g9.odo.ref'))}catch(e){}
 function odoSet(v,src){const r=+localStorage.getItem('g9.odo.raw')||null;odoRef={odo:Math.round(v*10)/10,t:Date.now(),src,raw:src==='ABRP'?v:r};localStorage.setItem('g9.odo.ref',JSON.stringify(odoRef))}
-function odoEst(){if(!odoRef)return null;let k=0;for(const e of fb)if(e.t0>=odoRef.t)k+=+e.km||0;if(gtrip&&gtrip.t0>=odoRef.t)k+=+gtrip.km||0;return Math.round((odoRef.odo+k)*10)/10}
+function odoEst(){let b=odoRef&&odoRef.src!=='ABRP'?odoRef:null;for(const e of fb)if(e.odo1!=null&&!e.odoEst&&!e.odoP&&(e.odoSrc==='OBD'||e.odoSrc==='manual')){if(!b||e.t1>b.t)b={odo:e.odo1,t:e.t1};break}
+ if(!b)return null;let k=0;for(const e of fb)if(e.t0>=b.t)k+=+e.km||0;if(gtrip&&gtrip.t0>=b.t)k+=+gtrip.km||0;return Math.round((b.odo+k)*10)/10}
 function odoFix(raw,src){raw=raw>1000&&raw<2e6?+raw:null;if(src==='ABRP'&&raw)localStorage.setItem('g9.odo.raw',String(raw));
  let est=odoEst();
+ /* Kilometerstand von ABRP (alte Carscanner-Verbindung) wird nicht mehr verwendet – nur OBD und eigene Eingabe */
+ if(src==='ABRP')return est!=null?{odo:est,src:'est',raw}:{odo:null,src:null,raw};
  if(raw&&(src==='OBD'||est==null||raw>=est-3)){if(src==='OBD'||est==null||raw>=est-0.5)odoSet(raw,src);return {odo:raw,src}}
  /* ABRP hängt hinterher, zählt aber weiter: dessen Zuwachs seit der letzten Korrektur mitnehmen */
  if(est!=null&&src==='ABRP'&&raw&&odoRef.raw>0&&raw>odoRef.raw)est=Math.max(est,Math.round((odoRef.odo+raw-odoRef.raw)*10)/10);
  return est!=null?{odo:est,src:'est',raw}:{odo:raw,src}}
 function odoManual(v){odoSet(v,'manual');const rc=e=>Date.now()-(e.t1||e.t0)<3*864e5;
  for(const e of fb)if(!e.odoM&&rc(e)&&e.odo1!=null)e.odoEst=true;for(const c of charges)if(!c.odoM&&rc(c)&&c.odo!=null)c.odoEst=true;
- if(lastAbrp){lastAbrp.odo=v;lastAbrp.odoSrc='manual'}fbOdo({odo:v,ts:new Date()});chOdoFill(v);save('g9.log',fb);fbRender()}
-const odoLbl=d=>d.odo==null?'':` · Kilometerstand <button class="lnk" type="button" data-odoset title="Kilometerstand korrigieren">${d.odoSrc==='est'?'≈ ':''}${fmtKm(d.odo)}</button>`+
- (d.odoSrc==='OBD'?' (OBD)':d.odoSrc==='manual'?' (eigene Eingabe)':d.odoSrc==='est'?` <span class="sub">(ABRP meldet ${d.odoRaw?fmtKm(d.odoRaw):'nichts'} – veraltet; geschätzt aus ${odoRef?.src==='OBD'?'OBD-Stand':'deiner Eingabe'} + gefahrenen km)</span>`:'');
+ if(lastAbrp){lastAbrp.odo=v;lastAbrp.odoSrc='manual'}fbOdo({odo:v,odoSrc:'manual',ts:new Date()});chOdoFill(v);save('g9.log',fb);fbRender()}
+const odoLbl=d=>d.odo==null?' · <button class="lnk" type="button" data-odoset title="Kilometerstand vom Tacho eintragen">Kilometerstand eintragen</button>':` · Kilometerstand <button class="lnk" type="button" data-odoset title="Kilometerstand korrigieren">${d.odoSrc==='est'?'≈ ':''}${fmtKm(d.odo)}</button>`+
+ (d.odoSrc==='OBD'?' (OBD)':d.odoSrc==='manual'?' (eigene Eingabe)':d.odoSrc==='est'?` <span class="sub">(geschätzt aus dem letzten OBD-Stand bzw. deiner Eingabe + gefahrenen km)</span>`:'');
 /* ---------- Fahrtenbuch: jede Fahrt (auch kurze) mit Zeiten, Orten, Kilometerständen und Zweck ---------- */
 let fb=loadArr('g9.log'),fbF='all',fbM=null;
 const FB_ZW={dienst:'Dienstlich',privat:'Privat'};
@@ -1938,13 +1941,19 @@ function fbAdd(o){if(!(o.km>=0.5)||fb.some(e=>e.t0===o.t0||(Math.min(e.t1,o.t1)-
  if(e.odo1==null)e.odoP=true; // Kilometerstand am Ende kommt meist erst kurz danach vom Auto
  fb.unshift(e);fbSave();fbNames(e)}
 // Kilometerstände: Fahrtende vom Auto übernehmen, ältere Einträge ohne Stand schätzen (≈)
+// Kilometerstände: echte Werte gelten, Schätzungen laufen vom letzten echten Stand vorwärts (gleiche Regel wie in statistik/index.html)
+function fbOdoFix(L){const A=[...L].sort((a,b)=>a.t0-b.t0),real=e=>e.odo1!=null&&!e.odoEst&&!e.odoP&&(e.odoSrc?e.odoSrc==='OBD'||e.odoSrc==='manual':e.src!=='ABRP');let ch=false,cur=null,lr=null,fi=-1;
+ const put=(e,o0,o1)=>{o0=Math.round(o0);o1=Math.round(o1);if(e.odo0!==o0||e.odo1!==o1||!e.odoEst){e.odo0=o0;e.odo1=o1;e.odoEst=true;ch=true}};
+ for(let i=0;i<A.length;i++){const e=A[i];
+  if(real(e)&&(lr==null||e.odo1>=lr-3)){lr=cur=e.odo1;if(fi<0)fi=i;continue}
+  if(cur==null||e.odoP)continue;put(e,cur,cur+(+e.km||0));cur=e.odo1}
+ if(fi>0){let c=A[fi].odo0!=null?A[fi].odo0:A[fi].odo1-(+A[fi].km||0);for(let i=fi-1;i>=0;i--){const e=A[i];if(e.odoP)continue;put(e,c-(+e.km||0),c);c=e.odo0}}
+ return ch}
 function fbOdo(d){if(d.odo==null)return;const ts=d.ts?+d.ts:Date.now();let ch=false;
  for(const e of fb){if(!e.odoP)continue;
-  if(!d.charging&&ts>=e.t1-5*60e3&&ts<=e.t1+15*60e3){e.odo1=Math.round(d.odo*10)/10;if(e.odo0==null)e.odo0=Math.round((d.odo-e.km)*10)/10;delete e.odoP;e.odoEst=false;ch=true}
+  if(!d.charging&&ts>=e.t1-5*60e3&&ts<=e.t1+15*60e3){e.odo1=Math.round(d.odo*10)/10;if(e.odo0==null)e.odo0=Math.round((d.odo-e.km)*10)/10;delete e.odoP;e.odoSrc=d.odoSrc||null;e.odoEst=!(d.odoSrc==='OBD'||d.odoSrc==='manual');ch=true}
   else if(Date.now()-e.t1>20*60e3){delete e.odoP;ch=true}}
- let ref=d.odo;for(const e of fb){if(e.t1>ts+60e3||e.odoP)continue;
-  if(e.odo1!=null&&!e.odoEst){ref=e.odo0!=null?e.odo0:e.odo1-e.km;continue}
-  const o1=Math.round(ref),o0=Math.round(ref-e.km);if(e.odo1!==o1||e.odo0!==o0||!e.odoEst){e.odo1=o1;e.odo0=o0;e.odoEst=true;ch=true}ref=ref-e.km}
+ if(fbOdoFix(fb))ch=true;
  if(ch){save('g9.log',fb);fbRender()}}
 // gespeicherte Fahrten, die noch nicht im Fahrtenbuch stehen, übernehmen (gleiche Regel wie in statistik/index.html)
 function fbFill(fb,trips,gone){const G=new Set((gone||[]).map(Number)),dy=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};let n=0;
@@ -1953,7 +1962,7 @@ function fbFill(fb,trips,gone){const G=new Set((gone||[]).map(Number)),dy=t=>{co
   const e={t0,t1,km:+(+t.km).toFixed(1),odo0:null,odo1:null,src:t.src||'ABRP',trk:Array.isArray(t.trk)&&t.trk.length>1?t.trk:null,c0:null,c1:t.lat1!=null?[t.lon1,t.lat1]:null,from:t.from||null,to:t.to||null,zw:''};
   if(!t.t0)e.noT=1;fb.push(e);n++}
  if(n)fb.sort((a,b)=>b.t0-a.t0);return n}
-if(fbFill(fb,trips,loadArr('g9.log.del')))save('g9.log',fb);
+{const a=fbFill(fb,trips,loadArr('g9.log.del')),b=fbOdoFix(fb);if(a||b)save('g9.log',fb)}
 const fbOdoTxt=(v,e)=>v!=null?(e.odoEst?'≈ ':'')+n0(v):'–';
 function fbList(){return fb.filter(e=>(fbF==='all'||(fbF==='open'?!e.zw:e.zw===fbF))&&(!fbM||fbYM(e.t0)===fbM))}
 function fbRender(){const el=$('#fb-t');if(!el)return;
@@ -3221,6 +3230,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['2.46','Fahrtenbuch: geschätzte Kilometerstände (≈) schließen jetzt an den letzten echten Stand an und liegen nie mehr darunter. Falsche alte Schätzungen werden beim Öffnen korrigiert. Der Kilometerstand von ABRP (alte Carscanner-Verbindung) wird nicht mehr verwendet, nur noch OBD und deine eigene Eingabe.'],
  ['2.45','Fahrtenbuch übernimmt jetzt alle bisher gespeicherten Fahrten, auch ältere ohne Uhrzeit. Die Statistik zeigt dazu Verbrauch je Fahrt, geschätzte km-Stände für ältere Fahrten und Ladungen und Durchschnittswerte aus den gespeicherten Fahrten.'],
  ['2.44','Neue Seite „Statistik“ (📊 oben): Auswertung nach Heute, Gestern, Woche, Monat und Jahr mit Verbrauch, Fahrtenbuch, Ladebuch mit Ladekurve und Belegen aus der Lade-Tabelle. Der Planer legt dafür Verbrauchswerte und Ladeverläufe ab. Alle Ladekurven werden jetzt dauerhaft aufbewahrt (bisher nur die letzten 12), Strecken im Fahrtenbuch 13 Monate lang (ältere Fahrten vereinfacht)'],
  ['2.43.3','Ladevorgänge: Einträge mit gleichem Datum, Ort, Anbieter und Kilometerstand (z. B. nach Neuladen der App während des Ladens) werden zu einem zusammengefasst – auch die schon gespeicherten. kWh und Kosten werden addiert, bei überlappendem Ladestand anteilig'],

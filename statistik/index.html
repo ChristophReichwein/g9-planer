@@ -76,7 +76,7 @@ td select{min-height:36px;padding:4px 8px;border:1px solid var(--line);border-ra
 </head>
 <body>
 <header>
- <h1>G9 <span>Statistik</span><small>v1.1</small></h1>
+ <h1>G9 <span>Statistik</span><small>v1.2</small></h1>
  <a class="hl" href="../">← Zum Planer</a>
  <div id="sy"><span class="dot"></span><span id="sy-t">lokal</span><button class="hl" type="button" id="sy-go" hidden>Abgleichen</button></div>
 </header>
@@ -217,6 +217,13 @@ function fbFill(fb,trips,gone){const G=new Set((gone||[]).map(Number)),dy=t=>{co
   const e={t0,t1,km:+(+t.km).toFixed(1),odo0:null,odo1:null,src:t.src||'ABRP',trk:Array.isArray(t.trk)&&t.trk.length>1?t.trk:null,c0:null,c1:t.lat1!=null?[t.lon1,t.lat1]:null,from:t.from||null,to:t.to||null,zw:''};
   if(!t.t0)e.noT=1;fb.push(e);n++}
  if(n)fb.sort((a,b)=>b.t0-a.t0);return n}
+function fbOdoFix(L){const A=[...L].sort((a,b)=>a.t0-b.t0),real=e=>e.odo1!=null&&!e.odoEst&&!e.odoP&&(e.odoSrc?e.odoSrc==='OBD'||e.odoSrc==='manual':e.src!=='ABRP');let ch=false,cur=null,lr=null,fi=-1;
+ const put=(e,o0,o1)=>{o0=Math.round(o0);o1=Math.round(o1);if(e.odo0!==o0||e.odo1!==o1||!e.odoEst){e.odo0=o0;e.odo1=o1;e.odoEst=true;ch=true}};
+ for(let i=0;i<A.length;i++){const e=A[i];
+  if(real(e)&&(lr==null||e.odo1>=lr-3)){lr=cur=e.odo1;if(fi<0)fi=i;continue}
+  if(cur==null||e.odoP)continue;put(e,cur,cur+(+e.km||0));cur=e.odo1}
+ if(fi>0){let c=A[fi].odo0!=null?A[fi].odo0:A[fi].odo1-(+A[fi].km||0);for(let i=fi-1;i>=0;i--){const e=A[i];if(e.odoP)continue;put(e,c-(+e.km||0),c);c=e.odo0}}
+ return ch}
 function loadAll(){fb=ld('g9.log',[]);trips=ld('g9.trips',[]);charges=ld('g9.charges',[]);
  /* bisher gespeicherte Fahrten ins Fahrtenbuch übernehmen */
  if(fbFill(fb,trips,ld('g9.log.del',[])))setSynced('g9.log',fb);
@@ -434,9 +441,8 @@ $('#lb-csv').onclick=()=>csv(`ladebuch-${fnP()}.csv`,[['Datum','Uhrzeit','Anbiet
 function derive(){const byT=new Map(),byD=new Map();for(const x of trips){if(!(x.kwh>0&&x.km>0))continue;if(x.t0)byT.set(x.t0,x);else byD.set(x.date+'|'+Math.round(x.km),x)}
  for(const e of fb){const x=byT.get(e.t0)||(e.noT?byD.get(ymd(new Date(e.t0))+'|'+Math.round(e.km)):null)||trips.find(y=>y.t0&&y.kwh>0&&y.t0>=e.t0-120e3&&y.t0<=e.t1);
   e._kwh=x?x.kwh:null;e._s0=x?.soc0??null;e._s1=x?.soc1??null;e._o0=e.odo0;e._o1=e.odo1;e._oe=!!e.odoEst}
- const ref=ld('g9.odo.ref',null);let cur=null,curT=Infinity;if(ref&&ref.odo){cur=ref.odo;curT=ref.t}
- for(const e of fb){if(e.odo1!=null&&!e.odoEst){cur=e.odo0!=null?e.odo0:e.odo1-(+e.km||0);curT=e.t0;continue}
-  if(cur==null||e.t1>curT+60e3)continue;if(e.odo1==null){e._o1=Math.round(cur);e._o0=Math.round(cur-(+e.km||0));e._oe=true}cur=e._o0!=null?e._o0:cur-(+e.km||0);curT=e.t0}}
+ const C=fb.map(e=>({t0:e.t0,km:e.km,odo0:e.odo0,odo1:e.odo1,odoEst:e.odoEst,odoP:e.odoP,src:e.src,odoSrc:e.odoSrc}));fbOdoFix(C);
+ C.forEach((c,i)=>{const e=fb[i];e._o0=c.odo0;e._o1=c.odo1;e._oe=!!c.odoEst})}
 function odoAt(t){for(const e of fb)if(e.t1<=t+60e3&&e._o1!=null)return{v:e._o1,est:true};return null}
 function render(){derive();perUI();const r=range();renderNow();renderSum(r);renderFb(r);renderLb(r);ltUI()}
 loadAll();render();syUI();if(syOn())syNow();

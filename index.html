@@ -116,27 +116,30 @@ footer{max-width:1400px;margin:8px auto 24px;padding:0 max(2vw,10px);font-size:1
 #upd .t{flex:1;min-width:200px}#news{border:2px solid var(--acc);margin-bottom:16px}
 .news ul{margin:4px 0 10px 18px;padding:0}.news li{margin:3px 0}
 /* Live-Ansicht: alle Werte vom Auto, ohne Karte */
-.lv-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-#lv-clock{font:700 30px 'Barlow Semi Condensed',Barlow,sans-serif}
-.lv-st{flex:1;min-width:200px;color:var(--mut);font-size:15px}.lv-st b{color:var(--acc)}
-#lv-obd.on{border-color:var(--acc);color:var(--acc)}
-.lv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-.lv-t{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-width:0}
-.lv-t .k{color:var(--mut);font-size:14px;text-transform:uppercase;letter-spacing:.5px}
-.lv-t .v{font:700 34px/1.1 'Barlow Semi Condensed',Barlow,sans-serif;margin:4px 0 2px;font-variant-numeric:tabular-nums}
-.lv-t .v small{white-space:nowrap;font-size:16px;color:var(--mut);font-weight:500;margin-left:3px}
-.lv-t .s{color:var(--mut);font-size:14px}
-.lv-t.old .v{color:var(--mut)}
-.lv-big .lv-t .v{font-size:52px;color:var(--acc)}.lv-big .lv-t.old .v{color:var(--mut)}
-.lv-h{margin:18px 0 8px;font:700 16px Barlow,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
-#lv-alert .lv-al{border:2px solid var(--acc);border-radius:14px;padding:10px 16px;margin-bottom:10px;font-size:19px;background:var(--panel)}
-#lv-alert .lv-al.w{border-color:var(--warn)}
-.lv-t button.lnk{font:inherit}
-body.lvfs header,body.lvfs footer{display:none}body.lvfs main{max-width:none;padding-top:calc(10px + env(safe-area-inset-top))}
 #lv-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--acc);border-radius:12px;padding:12px 18px;font-size:18px;z-index:60;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 a.btn{text-decoration:none}
-body.lvfs .lv-big .lv-t .v{font-size:64px}
-@media(max-width:600px){.lv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lv-t{padding:10px 12px}.lv-t .v small{font-size:13px}.lv-big .lv-t .v{font-size:40px}.lv-t .v{font-size:28px}#lv-clock{font-size:24px}}
+.lv-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+#lv-clock{font:700 20px 'Barlow Semi Condensed',Barlow,sans-serif}
+.lv-st{flex:1;min-width:160px;color:var(--mut);font-size:13px}.lv-st b{color:var(--acc)}
+.lv-bar .btn{min-height:32px;padding:5px 10px;font-size:13px}
+#lv-obd.on{border-color:var(--acc);color:var(--acc)}
+.lv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.lv-t{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 9px;min-width:0}
+.lv-t .k{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-t .v{font:700 20px/1.15 'Barlow Semi Condensed',Barlow,sans-serif;margin:1px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-t .v small{white-space:nowrap;font-size:11px;color:var(--mut);font-weight:500;margin-left:2px}
+.lv-t .s{color:var(--mut);font-size:11px;line-height:1.25}
+.lv-t.old .v{color:var(--mut)}
+.lv-big .lv-t .v{font-size:28px;color:var(--acc)}.lv-big .lv-t.old .v{color:var(--mut)}
+.lv-h{margin:8px 0 4px;font:700 11px Barlow,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+#lv-alert .lv-al{border:2px solid var(--acc);border-radius:10px;padding:5px 10px;margin-bottom:6px;font-size:14px;background:var(--panel)}
+#lv-alert .lv-al.w{border-color:var(--warn)}
+#lv-alert .btn{min-height:30px;padding:4px 10px;font-size:13px}
+#lv-n{font-size:11px;margin:6px 0 0}
+.lv-t button.lnk{font:inherit}
+body.lvfs header,body.lvfs footer{display:none}body.lvfs main{max-width:none;padding-top:calc(10px + env(safe-area-inset-top))}
+body.lvfs .lv-big .lv-t .v{font-size:34px}
+@media(max-width:600px){.lv-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.lv-big{grid-template-columns:repeat(2,minmax(0,1fr))}.lv-t .v{font-size:17px}.lv-big .lv-t .v{font-size:24px}}
 </style>
 </head>
 <body>
@@ -154,7 +157,7 @@ body.lvfs .lv-big .lv-t .v{font-size:64px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1574,6 +1577,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.2','Live-Ansicht deutlich kompakter: kleinere Kacheln und Schrift, damit alle Werte ohne Scrollen auf den Bildschirm passen.'],
  ['3.1','EnBW-Preis neu: 33 ct/kWh minus 6 % Rabatt beim Gutschein-Kauf minus collect-Punkte (1 Punkt = 1 ct). Normal 2 Punkte je kWh = 29,0 ct/kWh; beim Punkte-Special (14.12.2026–08.01.2027, Mo–Fr Ladebeginn 0–10 und 20–24 Uhr) 4 Punkte = 27,0 ct/kWh. Jede EnBW-Ladung wird nach ihrer Startzeit berechnet und zeigt die verdienten Punkte; Ladungen seit 15.12. sind neu berechnet. Alles unter Einstellungen → Ladetarife änderbar.'],
  ['3.0','Großer Umbau: Navigation und Routenplanung sind entfernt. Neue Startseite „Live“ zeigt ohne Karte alle Werte vom OBD-Adapter: Ladestand mit Reichweite, Leistung, Tempo, Verbrauch jetzt und Ø 10/50/100 km, seit der letzten Ladung, aktuelle Fahrt, Spannung, Strom, Akkutemperatur, Zellspannungen, Akkuzustand (SoH) und Kilometerstand. Ladesäulen gibt es weiter um den Standort, das Auto oder an einer eingegebenen Adresse (EnBW, Electra, alle Anbieter) – „In Google Maps öffnen“ startet die Navigation dorthin. Fahrten und Ladungen werden weiter automatisch erfasst, auch ohne ABRP.'],
  ['2.47','Freie Fahrt: Karte lässt sich mit „🗺 Karte ausblenden“ oben ausblenden – Akku, Reichweite, Verbrauch und Tempo dann groß über die ganze Breite. Die Wahl bleibt gespeichert; mit Ziel wird die Karte immer gezeigt.'],

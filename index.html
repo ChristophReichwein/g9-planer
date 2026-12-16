@@ -157,7 +157,7 @@ body.lvfs .lv-big .lv-t .v{font-size:34px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.2</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -824,7 +824,7 @@ function gpsTrip(){if(!autoOn()||!gFix)return;const f=gFix,now=Date.now(),p=[f.l
  if(gtrip){if(!gtrip.kh)gtrip.kh=[];const lh=gtrip.kh.at(-1);if(!lh||now-lh[0]>=20e3){gtrip.kh.push([now,+gtrip.km.toFixed(3)]);if(gtrip.kh.length>600)gtrip.kh=gtrip.kh.filter((x,i)=>i%2===0)}}
  v=v??0;if(f.v==null&&v>5&&!(kwO!=null&&kwO>3)&&(f.acc||10)>25)v=0; // geschätztes Tempo bei ungenauem GPS ohne Bestätigung: kein Fahrtbeginn
  if(!gtrip){if(v<=5||!fresh)return;
-  gtrip={t0:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null,vmax:0,trk:[[+p[0].toFixed(5),+p[1].toFixed(5),0,Math.round(v)]]};atrip=null;atSave();
+  gtrip={t0:now,e0:cw.e,k0:cw.km,eT:now,t1:now,km:0,mov:0,last:p,lt:f.t,stopT:null,soc0:null,s0t:null,sL:null,sLt:null,soh:null,temp0:null,vmax:0,trk:[[+p[0].toFixed(5),+p[1].toFixed(5),0,Math.round(v)]]};atrip=null;atSave();
   const a=lastAbrp;if(a&&!a.charging&&a.ts&&now-a.ts<12*3600e3){gtrip.soc0=a.soc;gtrip.s0t=+a.ts;gtrip.soh=a.soh;if(a.odo!=null)gtrip.odo0=Math.round(a.odo*10)/10}
   wxTemp(a&&a.temp!=null?a:{lat:f.lat,lon:f.lon}).then(t=>{if(gtrip&&gtrip.temp0==null){gtrip.temp0=t;gSave()}});
   abrpGet().catch(()=>{});gSave();atUI();return}
@@ -1369,18 +1369,23 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
  const soc=o?.soc??(L?.soc??lastAbrp?.soc??null),kw=live?obdKW():null,ch=live?obdChg():null;
  const f=gFix&&now-gFix.t<15e3?gFix:null,v=f?(f.v??(G.v!=null&&now-G.t<15e3?G.v:null)):null;
  const k100=kw!=null&&v!=null&&v>5?kw/v*100:null;
+ // Ø seit Fahrtbeginn: gemessene Energie (OBD) über gefahrene km; bei laufender Fahrt ohne Startwert ab jetzt messen
+ if(gtrip&&gtrip.e0==null&&live&&obdSign){gtrip.e0=cw.e;gtrip.k0=cw.km;gtrip.eT=now}
+ const tK=gtrip&&gtrip.e0!=null?cw.km-gtrip.k0:0,tM=tK>=1?(cw.e-gtrip.e0)/tK*100:null,tS=gtrip&&gtrip.soc0!=null&&soc!=null&&gtrip.km>=3&&gtrip.soc0-soc>0?(gtrip.soc0-soc)/100*capNow({soh:o?.soh})/gtrip.km*100:null;
+ const tA=!gtrip?lvT('Ø seit Fahrtbeginn','–','kWh/100 km','keine Fahrt aktiv','old'):tM!=null?lvT('Ø seit Fahrtbeginn',lvN(tM),'kWh/100 km',`${lvN(tK)} km gemessen${gtrip.eT-gtrip.t0>60e3?' seit '+fmtT(new Date(gtrip.eT)):''}`,live?'':'old'):
+  tS!=null?lvT('Ø seit Fahrtbeginn',lvN(tS),'kWh/100 km','aus dem Akkustand (grob)','old'):lvT('Ø seit Fahrtbeginn','–','kWh/100 km','ab 1 km Fahrt mit OBD','old');
  const cs=dvConsSrc(),soh=o?.soh??null,cap=capNow({soh}),res=plan.res??10;
  const rng=soc!=null?soc/100*cap/cs.v*100:null,rngR=soc!=null?Math.max(0,soc-res)/100*cap/cs.v*100:null;
  el.innerHTML=lvT('Akku',lvN(soc,live?1:0),'%',soc!=null?`ca. ${lvN(rng,0)} km · bis ${res} %: ${lvN(rngR,0)} km`:'noch kein Wert',soc==null||!live?'old':'')+
-  lvT('Leistung',kw!=null?lvN(kw):'–','kW',kw==null?(live&&!obdSign?'Stromrichtung wird noch gelernt':'nur mit OBD'):ch?'lädt':kw<-0.5?'Rekuperation':kw>0.5?'Verbrauch':'im Stand',od)+
+  lvT('Leistung',kw!=null?lvN(kw):'–','kW',kw==null?(live&&!obdSign?'Stromrichtung wird noch gelernt':'nur mit OBD'):ch?'lädt':kw<-0.5?'Rekuperation':kw>0.5?(k100!=null?`Verbrauch · jetzt ${lvN(k100)} kWh/100 km`:'Verbrauch'):'im Stand',od)+
   lvT('Tempo',v!=null?lvN(v,0):'–','km/h',f?'GPS':'kein GPS-Signal',f?'':'old')+
-  lvT('Verbrauch jetzt',k100!=null?lvN(k100):'–','kWh/100 km',k100!=null?'':v!=null&&v<=5&&kw!=null?'im Stand':'ab 5 km/h mit OBD',k100!=null?'':'old');
+  tA;
  // Verbrauch
  const have=cw.km-cw.pts[0][0],avg=x=>{const a=cwAvg(x);return lvT('Ø '+x+' km',a!=null?lvN(a):'–','kWh/100 km',a!=null?(live?'gemessen':'zuletzt gemessen'):`noch ${Math.max(1,Math.ceil(x*0.95-have))} km`,a!=null&&live?'':'old')};
  const m=syJ('g9.cwmark',null),scKm=m?cw.km-m.km:0,sc=m&&scKm>=3?(cw.e-m.e)/scKm*100:null;
  let tr=lvT('Aktuelle Fahrt','–','','startet ab 5 km/h','old');
  if(gtrip){const s0=gtrip.soc0,du=s0!=null&&soc!=null?s0-soc:null,kwh=du!=null&&du>0?du/100*cap:null;
-  tr=lvT('Aktuelle Fahrt',lvN(gtrip.km),'km',`seit ${fmtT(new Date(gtrip.t0))}${du!=null&&du>=0.1?` · Akku −${lvN(du)} %`:''}${kwh&&gtrip.km>=3?` · Ø ${lvN(kwh/gtrip.km*100)}`:''}`)}
+  tr=lvT('Aktuelle Fahrt',lvN(gtrip.km),'km',`seit ${fmtT(new Date(gtrip.t0))}${du!=null&&du>=0.1?` · Akku −${lvN(du)} % (${lvN(kwh)} kWh)`:''}`)}
  $('#lv-c').innerHTML=avg(10)+avg(50)+avg(100)+
   lvT('Seit letzter Ladung',sc!=null?lvN(sc):'–','kWh/100 km',m?`${lvN(Math.max(0,scKm))} km seit ${new Date(m.t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})} ${fmtT(new Date(m.t))}`:'noch keine Ladung erfasst',sc!=null?'':'old')+tr+
   lvT('Rechenbasis Reichweite',lvN(cs.v),'kWh/100 km',esc(cs.t));
@@ -1392,7 +1397,7 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
   lvT('Akkutemperatur',o?.tmax!=null?`${o.tmin!=null&&o.tmin!==o.tmax?lvN(o.tmin,0)+'–':''}${lvN(o.tmax,0)}`:'–','°C','min.–max.',od)+
   lvT('Zellspannung max.',lvN(o?.cmax,3),'V',o?.cmin!=null?`min. ${lvN(o.cmin,3)} V`:'alle 30 s gelesen',o?.cmax!=null?'':'old')+
   lvT('Zellen-Differenz',lvN(cd,0),'mV',cd==null?'':cd<=30?'gut ausgeglichen':cd<=60?'leicht unausgeglichen':'deutlich unausgeglichen',cd!=null?'':'old')+
-  lvT('Akkuzustand (SoH)',lvN(soh),'%',soh!=null?`nutzbar ca. ${lvN(cap)} kWh`:'alle 2 min gelesen',soh!=null?'':'old')+
+  lvT('Akkuzustand (SoH)',lvN(soh),'%',soh!=null?`nutzbar ca. ${lvN(cap)} kWh`:live&&obdN>130?'vom Auto nicht geliefert':'alle 2 min gelesen',soh!=null?'':'old')+
   lvT('Energie im Akku',soc!=null?lvN(soc/100*cap):'–','kWh',`von ca. ${lvN(cap)} kWh`,od)+
   lvT('Kilometerstand',`<button class="lnk" type="button" data-odoset title="Kilometerstand eintragen/korrigieren">${odo!=null?(o?.odo!=null?'':'≈ ')+n0(odo):'eintragen'}</button>`,odo!=null?'km':'',odoS,o?.odo!=null?'':'old');
  // Hinweise oben
@@ -1577,6 +1582,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.3','Live: „Verbrauch jetzt“ ersetzt durch „Ø seit Fahrtbeginn“ (gemessen per OBD über die gefahrenen km). Der momentane Verbrauch in kWh/100 km steht jetzt klein unter der Leistung.'],
  ['3.2','Live-Ansicht deutlich kompakter: kleinere Kacheln und Schrift, damit alle Werte ohne Scrollen auf den Bildschirm passen.'],
  ['3.1','EnBW-Preis neu: 33 ct/kWh minus 6 % Rabatt beim Gutschein-Kauf minus collect-Punkte (1 Punkt = 1 ct). Normal 2 Punkte je kWh = 29,0 ct/kWh; beim Punkte-Special (14.12.2026–08.01.2027, Mo–Fr Ladebeginn 0–10 und 20–24 Uhr) 4 Punkte = 27,0 ct/kWh. Jede EnBW-Ladung wird nach ihrer Startzeit berechnet und zeigt die verdienten Punkte; Ladungen seit 15.12. sind neu berechnet. Alles unter Einstellungen → Ladetarife änderbar.'],
  ['3.0','Großer Umbau: Navigation und Routenplanung sind entfernt. Neue Startseite „Live“ zeigt ohne Karte alle Werte vom OBD-Adapter: Ladestand mit Reichweite, Leistung, Tempo, Verbrauch jetzt und Ø 10/50/100 km, seit der letzten Ladung, aktuelle Fahrt, Spannung, Strom, Akkutemperatur, Zellspannungen, Akkuzustand (SoH) und Kilometerstand. Ladesäulen gibt es weiter um den Standort, das Auto oder an einer eingegebenen Adresse (EnBW, Electra, alle Anbieter) – „In Google Maps öffnen“ startet die Navigation dorthin. Fahrten und Ladungen werden weiter automatisch erfasst, auch ohne ABRP.'],

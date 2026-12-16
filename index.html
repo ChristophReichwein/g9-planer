@@ -159,7 +159,7 @@ body.lvfs .lv-big .lv-t .v{font-size:34px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.6</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.7</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1429,7 +1429,7 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
  const A=o&&o.A!=null?o.A*(obdSign||1):null,cd=o&&o.cmax!=null&&o.cmin!=null?(o.cmax-o.cmin)*1000:null;
  const odo=o?.odo??lastAbrp?.odo??odoEst(),odoS=o?.odo!=null?'vom OBD-Adapter':lastAbrp?.odoSrc==='manual'?'eigene Eingabe':odo!=null?'geschätzt':'antippen zum Eintragen';
  $('#lv-b').innerHTML=lvT('Spannung',lvN(o?.V),'V','Hochvolt-Akku',od)+
-  lvT('Strom',lvN(A),'A',obdSign?'+ Entladen · − Laden':'Richtung noch nicht gelernt',od,A!=null&&A<-1?'g':'')+
+  lvT('Strom',lvN(A!=null?-A||0:null),'A',obdSign?'+ Laden · − Entladen':'Richtung noch nicht gelernt',od,A!=null&&A<-1?'g':'')+
   lvT('Akkutemperatur',o?.tmax!=null?`${o.tmin!=null&&o.tmin!==o.tmax?lvN(o.tmin,0)+'–':''}${lvN(o.tmax,0)}`:'–','°C',o?.tmin!=null&&o.tmin<10?'min.–max. · kalt':'min.–max.',od,cTmp(o?.tmin,o?.tmax))+
   lvT('Zellspannung max.',lvN(o?.cmax,3),'V',o?.cmin!=null?`min. ${lvN(o.cmin,3)} V`:'alle 30 s gelesen',o?.cmax!=null?'':'old')+
   lvT('Zellen-Differenz',lvN(cd,0),'mV',cd==null?'':cd<=30?'gut ausgeglichen':cd<=60?'leicht unausgeglichen':'deutlich unausgeglichen',cd!=null?'':'old',cd==null?'':cd<=30?'g':cd<=60?'y':'r')+
@@ -1618,6 +1618,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.7','Live-Ansicht: Strom jetzt mit + beim Laden und − beim Fahren (Entladen).'],
  ['3.6','Fahrtenbuch: Kilometerstände kommen jetzt aus den echten OBD-Werten (jede Minute gemerkt) – Stand kurz nach der Ankunft bzw. vor der Abfahrt, die km der Fahrt ergeben sich daraus. Fehlen km zwischen zwei Fahrten (gefahren ohne offene App), zeigt das Fahrtenbuch die Lücke an und lässt sie als Fahrt nachtragen.'],
  ['3.5','Fahrten werden zuverlässiger gespeichert: Mit OBD-Adapter wird der Ladestand beim Fahrtende sofort übernommen, und wird die App nach dem Abstellen geschlossen (Auto steht seit mind. 1 min), wird die Fahrt gleich abgeschlossen. Die laufende Fahrt steht oben in „Mein Verbrauch“ und im Fahrtenbuch. Die Statistik zählt die Strecke aus dem Fahrtenbuch, also auch kurze Fahrten.'],
  ['3.4','Live: Werte farbig nach Bedeutung – grün = sparsam/gut (Verbrauch bis 20 kWh/100 km, Rekuperation, Laden), orange ab 25, rot ab 30 kWh/100 km; Akku gelb unter 30 %, rot unter 15 %; Akkutemperatur blau unter 10 °C; Zellen-Differenz grün/gelb/rot.'],

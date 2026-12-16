@@ -210,7 +210,7 @@ $('#sy-go').onclick=syNow;
 
 /* ---------- Daten ---------- */
 let fb=[],trips=[],charges=[],cc=[],price={},lt=null,live=null,cw=null;
-const PRICE_DEF={enbw:30.9,electra:34,other:69,home:30,loss:6};
+const PRICE_DEF={enbw:29.0,electra:34,other:69,home:30,loss:6};
 function fbFill(fb,trips,gone){const G=new Set((gone||[]).map(Number)),dy=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};let n=0;
  for(const t of trips||[]){if(!t||!(t.km>=0.5))continue;const t0=t.t0||(t.date?+new Date(t.date+'T12:00'):0);if(!t0||G.has(t0))continue;const t1=t.t1||t0;
   if(fb.some(e=>e.t0===t0||(t.t0&&t.t1&&e.t1>e.t0&&t1>t0&&(Math.min(e.t1,t1)-Math.max(e.t0,t0))>0.5*Math.min(e.t1-e.t0,t1-t0))||(!t.t0&&dy(e.t0)===t.date&&Math.abs((+e.km||0)-t.km)<1)))continue;

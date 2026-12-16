@@ -154,7 +154,7 @@ body.lvfs .lv-big .lv-t .v{font-size:64px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.0</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.1</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -227,8 +227,10 @@ body.lvfs .lv-big .lv-t .v{font-size:64px}
  </div>
  <div class="card" style="max-width:760px;margin-top:16px">
   <h2>Ladetarife</h2>
-  <p class="note" style="margin-top:0">Preise in Cent. Damit werden die Kosten deiner Ladevorgänge berechnet. Voreingestellt: EnBW 30,9 ct (mit Collect und Gutscheinen), Electra+ Smart 34 ct, EnBW-Blockiergebühr 10 ct/min ab 4 h. Electra berechnet 40 ct/min erst ab 80 % Ladestand und voller Station . Eine Blockiergebühr wird ab der angegebenen Minute je Minute aufgeschlagen (0 = keine).</p>
+  <p class="note" style="margin-top:0">Preise in Cent. Damit werden die Kosten deiner Ladevorgänge berechnet. Der EnBW-Preis wird unten aus Grundpreis, Gutschein-Rabatt und collect-Punkten berechnet – je nach Ladezeit. Electra+ Smart 34 ct, EnBW-Blockiergebühr 10 ct/min ab 4 h. Electra berechnet 40 ct/min erst ab 80 % Ladestand und voller Station . Eine Blockiergebühr wird ab der angegebenen Minute je Minute aufgeschlagen (0 = keine).</p>
   <div id="tarif"></div>
+  <h3 style="margin:14px 0 4px">EnBW: Preis, Gutscheine und collect-Punkte</h3>
+  <div id="en-cfg"></div>
   <div class="row" style="max-width:520px"><div><label for="pr-loss">Ladeverluste %</label><input id="pr-loss" type="number" min="0" max="20" step="1"></div><div><label for="pr-home">Zuhause / AC ct/kWh</label><input id="pr-home" type="number" min="0" step="0.1" inputmode="decimal"></div></div>
   <div class="note" id="pr-st"></div>
  </div>
@@ -347,8 +349,17 @@ const CAR_F=[['cap','Nutzbare Akkukapazität','kWh',1],['mass','Gewicht inkl. In
 const PLAN_DEF={soc0:90,socd:40,res:10,vmax:130,minkw:150,prefkw:400,minfree:1,maxoff:10,enbw:true,electra:true,other:false,rtype:'fastest',notoll:false};
 (()=>{let t='';try{t=localStorage.getItem('g9.theme')||''}catch(e){}if(t)document.documentElement.dataset.theme=t;const sel=document.getElementById('theme');if(sel){sel.value=t;sel.onchange=()=>{const v=sel.value;try{localStorage.setItem('g9.theme',v)}catch(e){}if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme}}})();
 let car=load('g9.car',CAR_DEF), plan=load('g9.plan',PLAN_DEF), trips=loadArr('g9.trips');
-const PRICE_DEF={enbw:30.9,electra:34,other:69,enbwMin:10,enbwAfter:240,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6,home:30};
+const PRICE_DEF={enbw:29.0,enbwBase:33,enbwDisc:6,enbwPts:2,ptVal:1,xOn:true,xFrom:'2026-12-14',xTo:'2027-01-08',xWin:'0-10,20-24',xF:2,electra:34,other:69,enbwMin:10,enbwAfter:240,electraMin:0,electraAfter:0,otherMin:0,otherAfter:0,loss:6,home:30};
 let price=load('g9.price',PRICE_DEF);
+/* EnBW: Grundpreis − Rabatt beim Gutschein-Kauf − Wert der collect-Punkte (Punkte-Special: mehr Punkte zu bestimmten Zeiten) */
+const ymdL=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function xWinIn(h,w){return String(w||'').split(',').some(r=>{const m=r.trim().match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);return m&&h>=+m[1]&&h<+m[2]})}
+function enbwRate(t){const p=price,base=p.enbwBase??33,disc=p.enbwDisc??0,n=p.enbwPts??2,pv=p.ptVal??1;let f=1;
+ if(t!=null&&p.xOn!==false&&p.xFrom&&p.xTo){const d=new Date(t),ds=ymdL(d),wd=d.getDay();if(ds>=p.xFrom&&ds<=p.xTo&&wd>=1&&wd<=5&&xWinIn(d.getHours(),p.xWin))f=p.xF||2}
+ const pts=n*f;return{ct:Math.max(0,base*(1-disc/100)-pts*pv),pts,x:f>1}}
+const enbwNorm=()=>+enbwRate(null).ct.toFixed(2);
+/* einmalig (v3.1): neue EnBW-Konditionen ab 15.12.2026 übernehmen */
+if(!/enbwBase/.test(localStorage.getItem('g9.price')||'')){price={...PRICE_DEF,...price,enbwBase:33,enbwDisc:6,enbwPts:2,ptVal:1,xOn:true,xFrom:'2026-12-14',xTo:'2027-01-08',xWin:'0-10,20-24',xF:2};price.enbw=enbwNorm();save('g9.price',price)}
 const PK=p=>p==='EnBW'?'enbw':p==='Electra'?'electra':'other';
 const eur=v=>v.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 
@@ -732,6 +743,15 @@ $('#ev-go').onclick=()=>{const e=evL?.[+$('#ev-m').value];if(!e)return;
  const nT=trips.length;$('#ev-st').innerHTML=esc(msg)+'.'+(nT&&car.usefac?` <br>Hinweis: Deine persönliche Korrektur stammt aus ${nT} gespeicherten Fahrt${nT>1?'en':''} – falls die mit einem anderen Auto gefahren wurden, „Persönliche Korrektur verwenden“ vorerst ausschalten.`:'')};
 renderCar();
 /* Ladetarife */
+function enbwFix(){/* EnBW-Ladungen ab 15.12.2026 mit den aktuellen Konditionen neu berechnen */let ch=false;
+ for(const c of charges){if(c.prov!=='EnBW'||!c.auto||!c.t0||ymdL(new Date(c.t0))<'2026-12-15')continue;const r=enbwRate(c.t0),b=c.billed||c.kwh/(1-price.loss/100),h=Math.max(0,((c.t1||c.t0)-c.t0)/60e3);
+  const blk=price.enbwMin>0?Math.max(0,h-price.enbwAfter)*price.enbwMin:0,e=+((b*r.ct+blk)/100).toFixed(2),p=Math.round(b*r.pts);
+  if(c.eur!==e||c.cpts!==p){c.eur=e;c.ct=+r.ct.toFixed(2);c.cpts=p;c.cx=r.x;ch=true}}
+ if(ch){save('g9.charges',charges);renderCharges();renderStats()}}
+function enbwUI(){const r=enbwRate(null),pv=price.ptVal??1,x=(price.enbwPts??2)*(price.xF||2);
+ $('#en-out').innerHTML=`Effektiv: <b>${n1(r.ct)} ct/kWh</b> normal`+(price.xOn!==false?` · <b>${n1(Math.max(0,(price.enbwBase??33)*(1-(price.enbwDisc??0)/100)-x*pv))} ct/kWh</b> mit ${x} Punkten/kWh (Mo–Fr ${esc(String(price.xWin||'').replace(/\s*-\s*/g,'–').replace(/\s*,\s*/g,' und '))} Uhr, ${esc(new Date(price.xFrom+'T12:00').toLocaleDateString('de-DE'))} bis ${esc(new Date(price.xTo+'T12:00').toLocaleDateString('de-DE'))})`:'')+
+  `<br><span class="sub">= Grundpreis ${n1(price.enbwBase??33)} ct − ${n1(price.enbwDisc??0)} % Gutschein-Rabatt − ${price.enbwPts??2} collect-Punkte × ${n1(pv)} ct. Entscheidend ist der Beginn der Ladung.</span>`;
+ const f=$('#pr-enbw');if(f){f.value=r.ct.toFixed(2);f.disabled=true;f.title='wird aus den EnBW-Konditionen unten berechnet'}}
 function renderTarif(){
  $('#tarif').innerHTML=[['enbw','EnBW'],['electra','Electra'],['other','Andere']].map(([k,n])=>`<div class="trow"><b>${n}</b>
   <div><label for="pr-${k}">ct/kWh</label><input id="pr-${k}" type="number" min="0" step="0.1" inputmode="decimal" value="${price[k]}"></div>
@@ -739,7 +759,16 @@ function renderTarif(){
   <div><label for="pr-${k}After">ab Minute</label><input id="pr-${k}After" type="number" min="0" step="5" value="${price[k+'After']}"></div></div>`).join('');
  $('#pr-loss').value=price.loss;$('#pr-home').value=price.home??PRICE_DEF.home;
  $$('#tarif input,#pr-loss,#pr-home').forEach(i=>i.onchange=()=>{const k=i.id.slice(3),v=parseFloat(i.value);if(v>=0){price[k]=v;save('g9.price',price);
-  $('#pr-st').textContent='Gespeichert. Beim nächsten „Routen berechnen“ werden die neuen Preise verwendet.'}})}
+  $('#pr-st').textContent='Gespeichert. Gilt für neu erfasste Ladevorgänge.'}})
+ const E=[['enbwBase','Grundpreis ct/kWh',0.1],['enbwDisc','Rabatt Gutschein-Kauf %',0.5],['enbwPts','collect-Punkte je kWh',1],['ptVal','Wert je Punkt in ct',0.1]];
+ $('#en-cfg').innerHTML=`<div class="row" style="max-width:760px">${E.map(([k,l,st])=>`<div><label for="en-${k}">${l}</label><input id="en-${k}" type="number" min="0" step="${st}" inputmode="decimal" value="${price[k]??PRICE_DEF[k]}"></div>`).join('')}</div>
+  <label class="chk" style="margin-top:8px"><label><input type="checkbox" id="en-xOn"${price.xOn!==false?' checked':''}>Punkte-Special: mehr Punkte Montag bis Freitag zu bestimmten Zeiten</label></label>
+  <div class="row" style="max-width:760px"><div><label for="en-xFrom">von</label><input id="en-xFrom" type="date" value="${esc(price.xFrom||'')}"></div><div><label for="en-xTo">bis einschließlich</label><input id="en-xTo" type="date" value="${esc(price.xTo||'')}"></div>
+  <div><label for="en-xWin">Ladebeginn zwischen (Uhr)</label><input id="en-xWin" value="${esc(price.xWin||'')}" placeholder="0-10,20-24"></div><div><label for="en-xF">Punkte ×</label><input id="en-xF" type="number" min="1" step="1" value="${price.xF||2}"></div></div>
+  <div class="note" id="en-out"></div>`;
+ $$('#en-cfg input').forEach(i=>i.onchange=()=>{const k=i.id.slice(3);let v;if(i.type==='checkbox')v=i.checked;else if(i.type==='number'){v=parseFloat(i.value);if(!(v>=0))return}else v=i.value.trim();
+  price[k]=v;price.enbw=enbwNorm();save('g9.price',price);enbwUI();enbwFix();$('#pr-st').textContent='EnBW-Konditionen gespeichert – Ladungen seit 15.12.2026 neu berechnet.'});
+ enbwUI()}
 renderTarif();
 /* MobiData-Test */
 $('#md-test').onclick=async()=>{const o=$('#md-st');o.textContent='Teste MobiData BW …';
@@ -1213,15 +1242,15 @@ function chMonLine(){const m=chMon();if(!m)return '';return `⚡ Lädt: jetzt ca
 async function chEnd(why){const c=chg;chg=null;chgSave();chUI();if(!c)return;const dsoc=c.soc1-c.soc0;if(dsoc<1)return;
  let kwhB=dsoc/100*car.cap;if(c.kwh0!=null&&c.kwh1!=null){const k=c.kwh1-c.kwh0;if(k>kwhB*0.6&&k<kwhB*1.4)kwhB=k}
  const h=Math.max(1/60,(c.t1-c.t0)/3.6e6),kw=kwhB/h,prov=c.prov||(kw<=22?'home':'Andere'),k=prov==='home'?'home':PK(prov);
- const billed=kwhB/(1-price.loss/100),blk=k!=='home'&&price[k+'Min']>0?Math.max(0,h*60-price[k+'After'])*price[k+'Min']:0,eurV=(billed*(price[k]??price.other)+blk)/100;
- const z=new Date(c.t0),rec={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),t0:c.t0,t1:c.t1,soc0:+c.soc0.toFixed(1),soc1:+c.soc1.toFixed(1),kwh:+kwhB.toFixed(1),billed:+billed.toFixed(1),kw:Math.round(kw),prov,name:c.name||(prov==='home'?'Zuhause / AC':''),eur:+eurV.toFixed(2),auto:true,odo:c.odo0!=null?Math.round(c.odo0):(lastAbrp?.odo!=null&&Date.now()-(+lastAbrp.ts||0)<3*3600e3?Math.round(lastAbrp.odo):null)};
+ const billed=kwhB/(1-price.loss/100),blk=k!=='home'&&price[k+'Min']>0?Math.max(0,h*60-price[k+'After'])*price[k+'Min']:0,er=k==='enbw'?enbwRate(c.t0):null,eurV=(billed*(er?er.ct:(price[k]??price.other))+blk)/100;
+ const z=new Date(c.t0),rec={date:new Date(z-z.getTimezoneOffset()*6e4).toISOString().slice(0,10),t0:c.t0,t1:c.t1,soc0:+c.soc0.toFixed(1),soc1:+c.soc1.toFixed(1),kwh:+kwhB.toFixed(1),billed:+billed.toFixed(1),kw:Math.round(kw),prov,name:c.name||(prov==='home'?'Zuhause / AC':''),eur:+eurV.toFixed(2),...(er?{ct:+er.ct.toFixed(2),cpts:Math.round(billed*er.pts),cx:er.x}:{}),auto:true,odo:c.odo0!=null?Math.round(c.odo0):(lastAbrp?.odo!=null&&Date.now()-(+lastAbrp.ts||0)<3*3600e3?Math.round(lastAbrp.odo):null)};
  if(c.pts&&c.pts.length>1)rec.pts=c.pts.slice(-80);try{localStorage.setItem('g9.cwmark',JSON.stringify({km:cw.km,e:cw.e,t:c.t1}));liveSave(true)}catch(e){}
  const dup=charges.some(c=>chSame(c,rec));charges.unshift(rec);charges=chMerge(charges);save('g9.charges',charges);renderCharges();renderStats();
  atMsg((dup?'Mit dem vorigen Ladevorgang zusammengefasst – ':'')+`Ladevorgang gespeichert: ${n1(rec.soc0)} → ${n1(rec.soc1)} %, ${n1(rec.kwh)} kWh, Ø ${rec.kw} kW, ca. ${eur(rec.eur)}.`)}
 const provTxt=p=>p==='home'?'Zuhause / AC':p;
 function renderCharges(){const el=$('#charges');if(!el)return;
  el.innerHTML=charges.length?`<tr><th>Datum</th><th>Ort</th><th class="n">km-Stand</th><th class="n">Ladestand</th><th class="n">kWh</th><th class="n">Ø kW</th><th class="n">Kosten</th><th></th></tr>`+
-  charges.map((c,i)=>`<tr><td>${esc(c.date)}<br><span class="sub">${fmtT(new Date(c.t0))}–${fmtT(new Date(c.t1))}</span></td><td>${esc(c.name||provTxt(c.prov))}<br><span class="sub">${esc(provTxt(c.prov))}</span></td><td class="n"><button class="lnk" type="button" data-codo="${i}" title="Kilometerstand eintragen/ändern">${c.odo!=null?(c.odoEst?'≈ ':'')+n0(c.odo):'eintragen'}</button></td><td class="n">${n0(c.soc0)} → ${n0(c.soc1)} %</td><td class="n">${n1(c.kwh)}</td><td class="n">${c.kw}</td><td class="n">${eur(c.eur)}</td><td><button class="btn sec small" type="button" data-cdel="${i}">Löschen</button></td></tr>`).join('')
+  charges.map((c,i)=>`<tr><td>${esc(c.date)}<br><span class="sub">${fmtT(new Date(c.t0))}–${fmtT(new Date(c.t1))}</span></td><td>${esc(c.name||provTxt(c.prov))}<br><span class="sub">${esc(provTxt(c.prov))}</span></td><td class="n"><button class="lnk" type="button" data-codo="${i}" title="Kilometerstand eintragen/ändern">${c.odo!=null?(c.odoEst?'≈ ':'')+n0(c.odo):'eintragen'}</button></td><td class="n">${n0(c.soc0)} → ${n0(c.soc1)} %</td><td class="n">${n1(c.kwh)}</td><td class="n">${c.kw}</td><td class="n">${eur(c.eur)}${c.cpts!=null?`<br><span class="sub">${n0(c.cpts)} Punkte${c.cx?' (doppelt)':''}</span>`:''}</td><td><button class="btn sec small" type="button" data-cdel="${i}">Löschen</button></td></tr>`).join('')
   :'<tr><td class="empty">Noch keine Ladevorgänge erfasst.</td></tr>';
  $$('[data-cdel]').forEach(b=>b.onclick=()=>{charges.splice(+b.dataset.cdel,1);save('g9.charges',charges);renderCharges();renderStats()});
  $$('[data-codo]').forEach(b=>b.onclick=()=>{const c=charges[+b.dataset.codo];if(!c)return;const v=prompt('Kilometerstand zu Beginn des Ladevorgangs:',c.odo!=null?String(c.odo):'');if(v===null)return;
@@ -1545,6 +1574,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.1','EnBW-Preis neu: 33 ct/kWh minus 6 % Rabatt beim Gutschein-Kauf minus collect-Punkte (1 Punkt = 1 ct). Normal 2 Punkte je kWh = 29,0 ct/kWh; beim Punkte-Special (14.12.2026–08.01.2027, Mo–Fr Ladebeginn 0–10 und 20–24 Uhr) 4 Punkte = 27,0 ct/kWh. Jede EnBW-Ladung wird nach ihrer Startzeit berechnet und zeigt die verdienten Punkte; Ladungen seit 15.12. sind neu berechnet. Alles unter Einstellungen → Ladetarife änderbar.'],
  ['3.0','Großer Umbau: Navigation und Routenplanung sind entfernt. Neue Startseite „Live“ zeigt ohne Karte alle Werte vom OBD-Adapter: Ladestand mit Reichweite, Leistung, Tempo, Verbrauch jetzt und Ø 10/50/100 km, seit der letzten Ladung, aktuelle Fahrt, Spannung, Strom, Akkutemperatur, Zellspannungen, Akkuzustand (SoH) und Kilometerstand. Ladesäulen gibt es weiter um den Standort, das Auto oder an einer eingegebenen Adresse (EnBW, Electra, alle Anbieter) – „In Google Maps öffnen“ startet die Navigation dorthin. Fahrten und Ladungen werden weiter automatisch erfasst, auch ohne ABRP.'],
  ['2.47','Freie Fahrt: Karte lässt sich mit „🗺 Karte ausblenden“ oben ausblenden – Akku, Reichweite, Verbrauch und Tempo dann groß über die ganze Breite. Die Wahl bleibt gespeichert; mit Ziel wird die Karte immer gezeigt.'],
  ['2.46','Fahrtenbuch: geschätzte Kilometerstände (≈) schließen jetzt an den letzten echten Stand an und liegen nie mehr darunter. Falsche alte Schätzungen werden beim Öffnen korrigiert. Der Kilometerstand von ABRP (alte Carscanner-Verbindung) wird nicht mehr verwendet, nur noch OBD und deine eigene Eingabe.'],
@@ -1631,7 +1661,7 @@ async function updCheck(){if(location.protocol==='file:'||Date.now()-updT<10*60e
 function updUI(){if(!updV||$('#upd'))return;const b=document.createElement('div');b.id='upd';b.setAttribute('role','status');
  b.innerHTML=`<div class="t"><b>Neue Version v${esc(updV)} verfügbar</b><br><span class="sub">Neu laden, um sie zu verwenden.</span></div><button class="btn" type="button" id="upd-y">Neu laden</button><button class="btn sec" type="button" id="upd-n">Später</button>`;
  document.body.appendChild(b);$('#upd-y').onclick=()=>location.reload();$('#upd-n').onclick=()=>{b.remove();updT=Date.now()+50*60e3;updV=null}}
-lvVis(false);setTimeout(updCheck,20e3);setInterval(()=>{updCheck();updUI()},5*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
+enbwFix();lvVis(false);setTimeout(updCheck,20e3);setInterval(()=>{updCheck();updUI()},5*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')updCheck()});
 }
 </script>
 </body>

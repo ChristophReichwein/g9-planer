@@ -1429,7 +1429,7 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
  const A=o&&o.A!=null?o.A*(obdSign||1):null,cd=o&&o.cmax!=null&&o.cmin!=null?(o.cmax-o.cmin)*1000:null;
  const odo=o?.odo??lastAbrp?.odo??odoEst(),odoS=o?.odo!=null?'vom OBD-Adapter':lastAbrp?.odoSrc==='manual'?'eigene Eingabe':odo!=null?'geschätzt':'antippen zum Eintragen';
  $('#lv-b').innerHTML=lvT('Spannung',lvN(o?.V),'V','Hochvolt-Akku',od)+
-  lvT('Strom',lvN(A!=null?-A||0:null),'A',obdSign?'+ Laden · − Entladen':'Richtung noch nicht gelernt',od,A!=null&&A<-1?'g':'')+
+  lvT('Strom',A==null?'–':(-A>=0.05?'+':-A<=-0.05?'−':'')+lvN(Math.abs(A)),'A',obdSign?'+ Laden · − Entladen':'Richtung noch nicht gelernt',od,A!=null&&A<-1?'g':'')+
   lvT('Akkutemperatur',o?.tmax!=null?`${o.tmin!=null&&o.tmin!==o.tmax?lvN(o.tmin,0)+'–':''}${lvN(o.tmax,0)}`:'–','°C',o?.tmin!=null&&o.tmin<10?'min.–max. · kalt':'min.–max.',od,cTmp(o?.tmin,o?.tmax))+
   lvT('Zellspannung max.',lvN(o?.cmax,3),'V',o?.cmin!=null?`min. ${lvN(o.cmin,3)} V`:'alle 30 s gelesen',o?.cmax!=null?'':'old')+
   lvT('Zellen-Differenz',lvN(cd,0),'mV',cd==null?'':cd<=30?'gut ausgeglichen':cd<=60?'leicht unausgeglichen':'deutlich unausgeglichen',cd!=null?'':'old',cd==null?'':cd<=30?'g':cd<=60?'y':'r')+

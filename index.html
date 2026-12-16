@@ -21,10 +21,10 @@
    PICTURE: Karte und darunter das Ladestand-Band (SoC über km, Höhenprofil, Ladestopps)
    COLOUR and TYPE: Asphalt-Grau, Weiß, Strom-Türkis als Akzent, Signalrot für Warnungen; Barlow (Verkehrsschild-Anmutung)
    LAYOUT: Eingaben links, Ergebnis rechts; unter 900px gestapelt */
-:root{color-scheme:light dark;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff;--enbw:#0a6ebd;--electra:#7a3fd1;--other:#8a949c}
+:root{color-scheme:light dark;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff;--cg:#16884a;--cy:#a87600;--co:#c8611a;--cr:#d0342c;--cb:#1f6fd1;--enbw:#0a6ebd;--electra:#7a3fd1;--other:#8a949c}
 /* Farben ohne light-dark(), damit auch ältere Browser (z. B. Chrome 120 im Auto) sie verstehen */
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114}}
-:root[data-theme=light]{color-scheme:light;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff}:root[data-theme=dark]{color-scheme:dark;--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114;--cg:#3ddc84;--cy:#ffc233;--co:#ff8c42;--cr:#ff5a45;--cb:#5aa9ff}}
+:root[data-theme=light]{color-scheme:light;--bg:#eef0f1;--panel:#ffffff;--ink:#14181d;--mut:#5b6670;--line:#d9dee2;--acc:#0b8a86;--acc2:#e1f3f2;--warn:#c83a22;--onacc:#fff;--cg:#16884a;--cy:#a87600;--co:#c8611a;--cr:#d0342c;--cb:#1f6fd1}:root[data-theme=dark]{color-scheme:dark;--bg:#101317;--panel:#181d23;--ink:#e8ecef;--mut:#93a0ab;--line:#2a323b;--acc:#2cc7c0;--acc2:#12302f;--warn:#ff7a5c;--onacc:#0d1114;--cg:#3ddc84;--cy:#ffc233;--co:#ff8c42;--cr:#ff5a45;--cb:#5aa9ff}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 button,input,select{font-family:inherit}
@@ -129,8 +129,10 @@ a.btn{text-decoration:none}
 .lv-t .v{font:700 20px/1.15 'Barlow Semi Condensed',Barlow,sans-serif;margin:1px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lv-t .v small{white-space:nowrap;font-size:11px;color:var(--mut);font-weight:500;margin-left:2px}
 .lv-t .s{color:var(--mut);font-size:11px;line-height:1.25}
-.lv-t.old .v{color:var(--mut)}
-.lv-big .lv-t .v{font-size:28px;color:var(--acc)}.lv-big .lv-t.old .v{color:var(--mut)}
+.lv-big .lv-t .v{font-size:28px}
+.lv-t.c-g .v{color:var(--cg)}.lv-t.c-y .v{color:var(--cy)}.lv-t.c-o .v{color:var(--co)}.lv-t.c-r .v{color:var(--cr)}.lv-t.c-b .v{color:var(--cb)}
+.lv-t.c-r{border-color:var(--cr)}.lv-t.c-o{border-color:var(--co)}
+.lv-t.old .v,.lv-big .lv-t.old .v{color:var(--mut)}.lv-t.old{border-color:var(--line)}
 .lv-h{margin:8px 0 4px;font:700 11px Barlow,sans-serif;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
 #lv-alert .lv-al{border:2px solid var(--acc);border-radius:10px;padding:5px 10px;margin-bottom:6px;font-size:14px;background:var(--panel)}
 #lv-alert .lv-al.w{border-color:var(--warn)}
@@ -157,7 +159,7 @@ body.lvfs .lv-big .lv-t .v{font-size:34px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.3</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.4</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1358,7 +1360,12 @@ async function lvWake(){try{if(lvShown()&&navigator.wakeLock&&!lvWL){lvWL=await 
 function lvVis(tap){if(!lvShown()){if(lvWL){try{lvWL.release()}catch(e){}lvWL=null}if(document.body.classList.contains('lvfs'))lvFs(false);return}
  gpsWatch();lvWake();if(tap)obdKick();lvDraw()}
 function lvFs(on){document.body.classList.toggle('lvfs',on);dvFs(on);const b=$('#lv-fs');if(b)b.textContent=on?'✕ Vollbild beenden':'⛶ Vollbild'}
-function lvT(k,v,u,sub,cls){return `<div class="lv-t${cls?' '+cls:''}"><div class="k">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div><div class="s">${sub||'&nbsp;'}</div></div>`}
+function lvT(k,v,u,sub,cls,col){return `<div class="lv-t${cls?' '+cls:''}${col?' c-'+col:''}"><div class="k">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div><div class="s">${sub||'&nbsp;'}</div></div>`}
+/* Farben nach Bedeutung: g = gut/sparsam, y = Achtung, o = hoch, r = kritisch, b = kalt */
+function cK(v){return v==null||!isFinite(v)?'':v<=20?'g':v<=25?'':v<=30?'o':'r'}
+function cSoc(v){return v==null?'':v>=30?'g':v>=15?'y':'r'}
+function cKw(v){return v==null?'':v<-0.5?'g':v>100?'r':v>60?'o':''}
+function cTmp(a,b){return b==null?'':b>50?'r':b>45?'o':a!=null&&a<10?'b':a!=null&&a>=20&&b<=40?'g':''}
 function lvN(v,d=1){return v==null||!isFinite(v)?'–':d?v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):n0(v)}
 function lvLast(){try{return JSON.parse(localStorage.getItem('g9.live'))}catch(e){return null}}
 function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live').classList.contains('on'))return;
@@ -1372,31 +1379,31 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
  // Ø seit Fahrtbeginn: gemessene Energie (OBD) über gefahrene km; bei laufender Fahrt ohne Startwert ab jetzt messen
  if(gtrip&&gtrip.e0==null&&live&&obdSign){gtrip.e0=cw.e;gtrip.k0=cw.km;gtrip.eT=now}
  const tK=gtrip&&gtrip.e0!=null?cw.km-gtrip.k0:0,tM=tK>=1?(cw.e-gtrip.e0)/tK*100:null,tS=gtrip&&gtrip.soc0!=null&&soc!=null&&gtrip.km>=3&&gtrip.soc0-soc>0?(gtrip.soc0-soc)/100*capNow({soh:o?.soh})/gtrip.km*100:null;
- const tA=!gtrip?lvT('Ø seit Fahrtbeginn','–','kWh/100 km','keine Fahrt aktiv','old'):tM!=null?lvT('Ø seit Fahrtbeginn',lvN(tM),'kWh/100 km',`${lvN(tK)} km gemessen${gtrip.eT-gtrip.t0>60e3?' seit '+fmtT(new Date(gtrip.eT)):''}`,live?'':'old'):
-  tS!=null?lvT('Ø seit Fahrtbeginn',lvN(tS),'kWh/100 km','aus dem Akkustand (grob)','old'):lvT('Ø seit Fahrtbeginn','–','kWh/100 km','ab 1 km Fahrt mit OBD','old');
+ const tA=!gtrip?lvT('Ø seit Fahrtbeginn','–','kWh/100 km','keine Fahrt aktiv','old'):tM!=null?lvT('Ø seit Fahrtbeginn',lvN(tM),'kWh/100 km',`${lvN(tK)} km gemessen${gtrip.eT-gtrip.t0>60e3?' seit '+fmtT(new Date(gtrip.eT)):''}`,live?'':'old',cK(tM)):
+  tS!=null?lvT('Ø seit Fahrtbeginn',lvN(tS),'kWh/100 km','aus dem Akkustand (grob)','',cK(tS)):lvT('Ø seit Fahrtbeginn','–','kWh/100 km','ab 1 km Fahrt mit OBD','old');
  const cs=dvConsSrc(),soh=o?.soh??null,cap=capNow({soh}),res=plan.res??10;
  const rng=soc!=null?soc/100*cap/cs.v*100:null,rngR=soc!=null?Math.max(0,soc-res)/100*cap/cs.v*100:null;
- el.innerHTML=lvT('Akku',lvN(soc,live?1:0),'%',soc!=null?`ca. ${lvN(rng,0)} km · bis ${res} %: ${lvN(rngR,0)} km`:'noch kein Wert',soc==null||!live?'old':'')+
-  lvT('Leistung',kw!=null?lvN(kw):'–','kW',kw==null?(live&&!obdSign?'Stromrichtung wird noch gelernt':'nur mit OBD'):ch?'lädt':kw<-0.5?'Rekuperation':kw>0.5?(k100!=null?`Verbrauch · jetzt ${lvN(k100)} kWh/100 km`:'Verbrauch'):'im Stand',od)+
+ el.innerHTML=lvT('Akku',lvN(soc,live?1:0),'%',soc!=null?`ca. ${lvN(rng,0)} km · bis ${res} %: ${lvN(rngR,0)} km`:'noch kein Wert',soc==null||!live?'old':'',cSoc(soc))+
+  lvT('Leistung',kw!=null?lvN(kw):'–','kW',kw==null?(live&&!obdSign?'Stromrichtung wird noch gelernt':'nur mit OBD'):ch?'lädt':kw<-0.5?'Rekuperation':kw>0.5?(k100!=null?`Verbrauch · jetzt ${lvN(k100)} kWh/100 km`:'Verbrauch'):'im Stand',od,cKw(kw))+
   lvT('Tempo',v!=null?lvN(v,0):'–','km/h',f?'GPS':'kein GPS-Signal',f?'':'old')+
   tA;
  // Verbrauch
- const have=cw.km-cw.pts[0][0],avg=x=>{const a=cwAvg(x);return lvT('Ø '+x+' km',a!=null?lvN(a):'–','kWh/100 km',a!=null?(live?'gemessen':'zuletzt gemessen'):`noch ${Math.max(1,Math.ceil(x*0.95-have))} km`,a!=null&&live?'':'old')};
+ const have=cw.km-cw.pts[0][0],avg=x=>{const a=cwAvg(x);return lvT('Ø '+x+' km',a!=null?lvN(a):'–','kWh/100 km',a!=null?(live?'gemessen':'zuletzt gemessen'):`noch ${Math.max(1,Math.ceil(x*0.95-have))} km`,a!=null&&live?'':'old',cK(a))};
  const m=syJ('g9.cwmark',null),scKm=m?cw.km-m.km:0,sc=m&&scKm>=3?(cw.e-m.e)/scKm*100:null;
  let tr=lvT('Aktuelle Fahrt','–','','startet ab 5 km/h','old');
  if(gtrip){const s0=gtrip.soc0,du=s0!=null&&soc!=null?s0-soc:null,kwh=du!=null&&du>0?du/100*cap:null;
   tr=lvT('Aktuelle Fahrt',lvN(gtrip.km),'km',`seit ${fmtT(new Date(gtrip.t0))}${du!=null&&du>=0.1?` · Akku −${lvN(du)} % (${lvN(kwh)} kWh)`:''}`)}
  $('#lv-c').innerHTML=avg(10)+avg(50)+avg(100)+
-  lvT('Seit letzter Ladung',sc!=null?lvN(sc):'–','kWh/100 km',m?`${lvN(Math.max(0,scKm))} km seit ${new Date(m.t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})} ${fmtT(new Date(m.t))}`:'noch keine Ladung erfasst',sc!=null?'':'old')+tr+
-  lvT('Rechenbasis Reichweite',lvN(cs.v),'kWh/100 km',esc(cs.t));
+  lvT('Seit letzter Ladung',sc!=null?lvN(sc):'–','kWh/100 km',m?`${lvN(Math.max(0,scKm))} km seit ${new Date(m.t).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})} ${fmtT(new Date(m.t))}`:'noch keine Ladung erfasst',sc!=null?'':'old',cK(sc))+tr+
+  lvT('Rechenbasis Reichweite',lvN(cs.v),'kWh/100 km',esc(cs.t),'',cK(cs.v));
  // Akku
  const A=o&&o.A!=null?o.A*(obdSign||1):null,cd=o&&o.cmax!=null&&o.cmin!=null?(o.cmax-o.cmin)*1000:null;
  const odo=o?.odo??lastAbrp?.odo??odoEst(),odoS=o?.odo!=null?'vom OBD-Adapter':lastAbrp?.odoSrc==='manual'?'eigene Eingabe':odo!=null?'geschätzt':'antippen zum Eintragen';
  $('#lv-b').innerHTML=lvT('Spannung',lvN(o?.V),'V','Hochvolt-Akku',od)+
-  lvT('Strom',lvN(A),'A',obdSign?'+ Entladen · − Laden':'Richtung noch nicht gelernt',od)+
-  lvT('Akkutemperatur',o?.tmax!=null?`${o.tmin!=null&&o.tmin!==o.tmax?lvN(o.tmin,0)+'–':''}${lvN(o.tmax,0)}`:'–','°C','min.–max.',od)+
+  lvT('Strom',lvN(A),'A',obdSign?'+ Entladen · − Laden':'Richtung noch nicht gelernt',od,A!=null&&A<-1?'g':'')+
+  lvT('Akkutemperatur',o?.tmax!=null?`${o.tmin!=null&&o.tmin!==o.tmax?lvN(o.tmin,0)+'–':''}${lvN(o.tmax,0)}`:'–','°C',o?.tmin!=null&&o.tmin<10?'min.–max. · kalt':'min.–max.',od,cTmp(o?.tmin,o?.tmax))+
   lvT('Zellspannung max.',lvN(o?.cmax,3),'V',o?.cmin!=null?`min. ${lvN(o.cmin,3)} V`:'alle 30 s gelesen',o?.cmax!=null?'':'old')+
-  lvT('Zellen-Differenz',lvN(cd,0),'mV',cd==null?'':cd<=30?'gut ausgeglichen':cd<=60?'leicht unausgeglichen':'deutlich unausgeglichen',cd!=null?'':'old')+
+  lvT('Zellen-Differenz',lvN(cd,0),'mV',cd==null?'':cd<=30?'gut ausgeglichen':cd<=60?'leicht unausgeglichen':'deutlich unausgeglichen',cd!=null?'':'old',cd==null?'':cd<=30?'g':cd<=60?'y':'r')+
   lvT('Akkuzustand (SoH)',lvN(soh),'%',soh!=null?`nutzbar ca. ${lvN(cap)} kWh`:live&&obdN>130?'vom Auto nicht geliefert':'alle 2 min gelesen',soh!=null?'':'old')+
   lvT('Energie im Akku',soc!=null?lvN(soc/100*cap):'–','kWh',`von ca. ${lvN(cap)} kWh`,od)+
   lvT('Kilometerstand',`<button class="lnk" type="button" data-odoset title="Kilometerstand eintragen/korrigieren">${odo!=null?(o?.odo!=null?'':'≈ ')+n0(odo):'eintragen'}</button>`,odo!=null?'km':'',odoS,o?.odo!=null?'':'old');
@@ -1404,7 +1411,7 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
  let al='';if(chg)al+=`<div class="lv-al">${esc(chMonLine())}</div>`;
  if(soc!=null&&soc<20&&!ch)al+=`<div class="lv-al w">Akku bei ${lvN(soc,0)} % – noch ca. ${lvN(rng,0)} km. <button class="btn small" type="button" data-lvch>⚡ Ladesäulen in der Nähe</button></div>`;
  $('#lv-alert').innerHTML=al;
- $('#lv-n').innerHTML=live?'Werte alle 2 s vom OBD-Adapter. Zellspannungen alle ~30 s, Akkuzustand alle ~2 min. Reichweite mit '+esc(cs.t)+'.':
+ $('#lv-n').innerHTML=live?'Werte alle 2 s vom OBD-Adapter. Zellspannungen alle ~30 s, Akkuzustand alle ~2 min. Reichweite mit '+esc(cs.t)+'. Farben: grün = sparsam/gut (bis 20 kWh/100 km, Rekuperation), orange ab 25, rot ab 30 kWh/100 km; Akku gelb unter 30 %, rot unter 15 %; blau = kalter Akku.':
   'bluetooth' in navigator?'Grau = zuletzt gemessen. „🔌 OBD verbinden“ tippen, dann kommen alle Werte live vom Auto.':'Grau = zuletzt gemessen (z. B. im Auto). Live-Werte gibt es nur im Browser mit Bluetooth (Auto, Android).'}
 $('#lv-obd').onclick=()=>obdBtn();
 $('#lv-fs').onclick=()=>lvFs(!document.body.classList.contains('lvfs'));
@@ -1582,6 +1589,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.4','Live: Werte farbig nach Bedeutung – grün = sparsam/gut (Verbrauch bis 20 kWh/100 km, Rekuperation, Laden), orange ab 25, rot ab 30 kWh/100 km; Akku gelb unter 30 %, rot unter 15 %; Akkutemperatur blau unter 10 °C; Zellen-Differenz grün/gelb/rot.'],
  ['3.3','Live: „Verbrauch jetzt“ ersetzt durch „Ø seit Fahrtbeginn“ (gemessen per OBD über die gefahrenen km). Der momentane Verbrauch in kWh/100 km steht jetzt klein unter der Leistung.'],
  ['3.2','Live-Ansicht deutlich kompakter: kleinere Kacheln und Schrift, damit alle Werte ohne Scrollen auf den Bildschirm passen.'],
  ['3.1','EnBW-Preis neu: 33 ct/kWh minus 6 % Rabatt beim Gutschein-Kauf minus collect-Punkte (1 Punkt = 1 ct). Normal 2 Punkte je kWh = 29,0 ct/kWh; beim Punkte-Special (14.12.2026–08.01.2027, Mo–Fr Ladebeginn 0–10 und 20–24 Uhr) 4 Punkte = 27,0 ct/kWh. Jede EnBW-Ladung wird nach ihrer Startzeit berechnet und zeigt die verdienten Punkte; Ladungen seit 15.12. sind neu berechnet. Alles unter Einstellungen → Ladetarife änderbar.'],

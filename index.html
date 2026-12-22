@@ -159,7 +159,7 @@ body.lvfs .lv-big .lv-t .v{font-size:34px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.7</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.8</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1413,7 +1413,7 @@ function lvDraw(){if(!lvDraw.ok)return;const el=$('#lv-a');if(!el||!$('#v-live')
  const cs=dvConsSrc(),soh=o?.soh??null,cap=capNow({soh}),res=plan.res??10;
  const rng=soc!=null?soc/100*cap/cs.v*100:null,rngR=soc!=null?Math.max(0,soc-res)/100*cap/cs.v*100:null;
  el.innerHTML=lvT('Akku',lvN(soc,live?1:0),'%',soc!=null?`ca. ${lvN(rng,0)} km · bis ${res} %: ${lvN(rngR,0)} km`:'noch kein Wert',soc==null||!live?'old':'',cSoc(soc))+
-  lvT('Leistung',kw!=null?lvN(kw):'–','kW',kw==null?(live&&!obdSign?'Stromrichtung wird noch gelernt':'nur mit OBD'):ch?'lädt':kw<-0.5?'Rekuperation':kw>0.5?(k100!=null?`Verbrauch · jetzt ${lvN(k100)} kWh/100 km`:'Verbrauch'):'im Stand',od,cKw(kw))+
+  (kw!=null&&!ch&&kw>0.5&&k100!=null?lvT('Verbrauch jetzt',lvN(k100),'kWh/100 km',`Leistung ${lvN(kw)} kW`,od,''):lvT('Leistung',kw!=null?lvN(kw):'–','kW',kw==null?(live&&!obdSign?'Stromrichtung wird noch gelernt':'nur mit OBD'):ch?'lädt':kw<-0.5?'Rekuperation':kw>0.5?(k100!=null?`Verbrauch · jetzt ${lvN(k100)} kWh/100 km`:'Verbrauch'):'im Stand',od,cKw(kw)))+
   lvT('Tempo',v!=null?lvN(v,0):'–','km/h',f?'GPS':'kein GPS-Signal',f?'':'old')+
   tA;
  // Verbrauch
@@ -1618,6 +1618,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.8','Live-Ansicht: Beim Fahren steht der aktuelle Verbrauch in kWh/100 km groß oben, die Leistung in kW darunter.'],
  ['3.7','Live-Ansicht: Strom jetzt mit + beim Laden und − beim Fahren (Entladen).'],
  ['3.6','Fahrtenbuch: Kilometerstände kommen jetzt aus den echten OBD-Werten (jede Minute gemerkt) – Stand kurz nach der Ankunft bzw. vor der Abfahrt, die km der Fahrt ergeben sich daraus. Fehlen km zwischen zwei Fahrten (gefahren ohne offene App), zeigt das Fahrtenbuch die Lücke an und lässt sie als Fahrt nachtragen.'],
  ['3.5','Fahrten werden zuverlässiger gespeichert: Mit OBD-Adapter wird der Ladestand beim Fahrtende sofort übernommen, und wird die App nach dem Abstellen geschlossen (Auto steht seit mind. 1 min), wird die Fahrt gleich abgeschlossen. Die laufende Fahrt steht oben in „Mein Verbrauch“ und im Fahrtenbuch. Die Statistik zählt die Strecke aus dem Fahrtenbuch, also auch kurze Fahrten.'],

@@ -76,7 +76,7 @@ td select{min-height:36px;padding:4px 8px;border:1px solid var(--line);border-ra
 </head>
 <body>
 <header>
- <h1>G9 <span>Statistik</span><small>v1.2</small></h1>
+ <h1>G9 <span>Statistik</span><small>v1.3</small></h1>
  <a class="hl" href="../">← Zum Planer</a>
  <div id="sy"><span class="dot"></span><span id="sy-t">lokal</span><button class="hl" type="button" id="sy-go" hidden>Abgleichen</button></div>
 </header>
@@ -240,18 +240,38 @@ const ltProv=c=>ltEnbw(c)?'EnBW':(c.provider||'Anderer Anbieter');
 const provTxt=p=>p==='home'?'Zuhause / AC':p||'–';
 const ltT=c=>{const t=new Date((c.date||'')+'T'+((c.time&&/^\d{2}:\d{2}$/.test(c.time))?c.time:'12:00'));return isNaN(t)?0:+t};
 
-/* Ladebuch: Ladevorgänge des Planers mit den Einträgen der Lade-Tabelle zusammenführen */
-function chargeBook(){const used=new Set(),out=[],L=ltDocs().filter(d=>d.kind!=='fee');
- for(const p of charges){const pd=p.date||ymd(new Date(p.t0));
-  const cand=L.filter(t=>!used.has(t.id)&&t.date===pd&&Math.abs((t.kwh||0)-(p.kwh||0))<=Math.max(3,(t.kwh||0)*0.1))
-   .sort((a,b)=>Math.abs(ltT(a)-p.t0)-Math.abs(ltT(b)-p.t0));
-  const t=cand[0];if(t)used.add(t.id);
-  out.push({t0:p.t0,t1:p.t1,date:pd,time:fmtT(new Date(p.t0)),prov:t?ltProv(t):provTxt(p.prov),place:(t&&t.place)||p.name||'',
-   soc0:p.soc0??t?.socFrom??null,soc1:p.soc1??t?.socTo??null,kwh:t?t.kwh:p.kwh,cost:t?ltCost(t):p.eur,costEst:!t,
-   kw:p.kw??null,odo:p.odo??t?.km??odoAt(p.t0)?.v??null,odoEst:p.odo!=null?!!p.odoEst:t?.km!=null?false:odoAt(p.t0)!=null,rid:t?.receipt||null,pts:p.pts||null,p,t,src:t?'Planer + Lade-Tabelle':'Planer'})}
- for(const t of L)if(!used.has(t.id)){const t0=ltT(t);
-  out.push({t0,t1:t.durationMin?t0+t.durationMin*6e4:null,date:t.date,time:t.time||'',prov:ltProv(t),place:t.place||'',soc0:t.socFrom??null,soc1:t.socTo??null,
-   kwh:t.kwh,cost:ltCost(t),costEst:false,kw:t.durationMin?Math.round(t.kwh/(t.durationMin/60)):null,odo:t.km??odoAt(t0)?.v??null,odoEst:t.km==null&&odoAt(t0)!=null,rid:t.receipt||null,pts:null,p:null,t,src:'Lade-Tabelle'})}
+/* Ladebuch: Ladevorgänge des Planers mit den Einträgen der Lade-Tabelle zusammenführen.
+   Zuordnung über die Ladezeit – die kWh weichen ab (Rechnung inkl. Ladeverlust, Aufzeichnung teils erst später gestartet).
+   Mehrere Aufzeichnungen derselben Ladung werden zu einer. kWh, Kosten und km-Stand kommen aus der Lade-Tabelle. */
+const ltHasT=c=>/^\d{2}:\d{2}$/.test(c.time||''),ltAC=c=>c.loc==='ac';
+function chargeMatch(L){const M=new Map(),TOL=20*60e3,rest=[],add=(t,p)=>{if(!M.has(t.id))M.set(t.id,[]);M.get(t.id).push(p)};
+ const acOk=(p,t)=>p.prov!=='home'||ltAC(t);
+ for(const p of charges){const p1=Math.max(p.t1||p.t0,p.t0);let best=null,bs=-Infinity;
+  for(const t of L){if(!ltHasT(t)||!acOk(p,t))continue;const a=ltT(t),b=a+(t.durationMin||0)*6e4;
+   const ov=Math.min(p1,b)-Math.max(p.t0,a);if(ov<-TOL)continue; // Überschneidung bzw. höchstens 20 min Abstand
+   const sc=ov-Math.abs(p.t0-a)*0.01;if(sc>bs){bs=sc;best=t}}
+  if(best)add(best,p);else rest.push(p)}
+ // ohne passende Uhrzeit: gleicher Tag und ähnliche kWh oder gleicher Ladestand am Ende
+ const free=[];
+ for(const p of rest){const pd=p.date||ymd(new Date(p.t0));
+  const c=L.filter(t=>!M.has(t.id)&&t.date===pd&&acOk(p,t)&&(!ltHasT(t)||Math.abs(ltT(t)-p.t0)<=3*3600e3)&&
+   (Math.abs((t.kwh||0)-(p.kwh||0))<=Math.max(3,(t.kwh||0)*0.15)||(!ltHasT(t)&&t.socTo!=null&&p.soc1!=null&&Math.abs(t.socTo-p.soc1)<=2)))
+   .sort((a,b)=>Math.abs(ltT(a)-p.t0)-Math.abs(ltT(b)-p.t0))[0];
+  if(c)add(c,p);else free.push(p)}
+ return{M,free}}
+function chargeBook(){const out=[],L=ltDocs().filter(d=>d.kind!=='fee'),{M,free}=chargeMatch(L);
+ for(const p of free)out.push({t0:p.t0,t1:p.t1,date:p.date||ymd(new Date(p.t0)),time:fmtT(new Date(p.t0)),prov:provTxt(p.prov),place:p.name||'',
+  soc0:p.soc0??null,soc1:p.soc1??null,kwh:p.kwh,cost:p.eur,costEst:true,kw:p.kw??null,odo:p.odo??odoAt(p.t0)?.v??null,odoEst:p.odo!=null?!!p.odoEst:odoAt(p.t0)!=null,rid:null,pts:p.pts||null,p,t:null,src:'Planer'});
+ for(const t of L){const P=(M.get(t.id)||[]).slice().sort((a,b)=>a.t0-b.t0),a=ltT(t),kmEst=/km geschätzt/i.test(t.note||'');
+  const km=t.km??null,odoF=x=>km??x??odoAt(P.length?P[0].t0:a)?.v??null;
+  if(!P.length){out.push({t0:a,t1:t.durationMin?a+t.durationMin*6e4:null,date:t.date,time:t.time||'',prov:ltProv(t),place:t.place||'',soc0:t.socFrom??null,soc1:t.socTo??null,
+   kwh:t.kwh,cost:ltCost(t),costEst:false,kw:t.durationMin?Math.round(t.kwh/(t.durationMin/60)):null,odo:odoF(null),odoEst:km!=null?kmEst:odoAt(a)!=null,rid:t.receipt||null,pts:null,p:null,t,src:'Lade-Tabelle'});continue}
+  const m=P.reduce((x,y)=>(+y.kwh||0)>(+x.kwh||0)?y:x),po=P.find(x=>x.odo!=null&&!x.odoEst)||P.find(x=>x.odo!=null);
+  // Aufzeichnung deutlich kürzer als die Ladung: ihr Start-Ladestand ist nicht der Beginn
+  const part=(+m.kwh||0)<(+t.kwh||0)*0.75,s0=P.map(x=>x.soc0).filter(v=>v!=null),s1=P.map(x=>x.soc1).filter(v=>v!=null);
+  out.push({t0:P[0].t0,t1:Math.max(...P.map(x=>x.t1||x.t0)),date:t.date,time:fmtT(new Date(P[0].t0)),prov:ltProv(t),place:t.place||m.name||'',
+   soc0:part?t.socFrom??null:s0.length?Math.min(...s0):t.socFrom??null,soc1:s1.length?Math.max(...s1):t.socTo??null,kwh:t.kwh,cost:ltCost(t),costEst:false,kw:m.kw??null,
+   odo:odoF(po?.odo),odoEst:km!=null?kmEst:po?!!po.odoEst:odoAt(P[0].t0)!=null,rid:t.receipt||null,pts:m.pts||null,p:m,t,src:'Planer + Lade-Tabelle'})}
  return out.sort((a,b)=>b.t0-a.t0)}
 const fees=()=>ltDocs().filter(d=>d.kind==='fee');
 

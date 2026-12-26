@@ -159,7 +159,7 @@ body.lvfs .lv-big .lv-t .v{font-size:34px}
 <div id="obd-tap" hidden role="status">🔌 Irgendwo tippen – der OBD-Adapter wird verbunden</div>
 <header>
  <!-- G9 <b>Routenplaner</b> <small>v3.0</small> (Update-Hinweis für ältere Versionen) -->
- <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.8</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
+ <h1>G9 <b>Live</b> <small style="font:500 12px Barlow,sans-serif;color:#93a0ab">v3.9</small> <small id="obd-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">🔌 Adapter verbunden</small> <small id="at-ind" hidden style="font:600 12px Barlow,sans-serif;color:var(--acc)">● Fahrt wird erfasst</small></h1>
  <nav>
   <button data-v="live" class="on">Live</button>
   <button data-v="log">Mein Verbrauch</button>
@@ -1098,8 +1098,8 @@ function obdStart(){clearInterval(obdPollTm);obdN=0;obdPollTm=setInterval(obdPol
 function obdStop(){clearInterval(obdPollTm);obdPollTm=null;obdCmd=null;obdInit=false;obdNow=null;obdUI()}
 // Verbindung ohne Test-Protokoll (Navi-Knopf, automatisches Wiederverbinden)
 async function obdConnect(dev){obdQ=1;obdFirstTap.off?.();const cmd=await obdOpen(dev,false);
- obdDev=dev;obdInit=false;obdCmd=cmd;
- dev.addEventListener?.('gattserverdisconnected',()=>{obdStop();dvToast('OBD-Adapter getrennt.');lvDraw()});
+ obdDev=dev;obdInit=false;obdCmd=cmd;obdConT=Date.now();
+ if(!dev._g9dc){dev._g9dc=1;dev.addEventListener?.('gattserverdisconnected',()=>{const had=obdNow&&Date.now()-obdNow.t<20000;obdStop();if(had)dvToast('OBD-Adapter getrennt – verbinde automatisch neu, sobald er wieder da ist.');lvDraw();setTimeout(()=>obdAuto(),3000)})}
  try{localStorage.setItem('g9.obd.name',dev.name||'OBD')}catch(e){}obdStart()}
 // Geräteauswahl: ist der Adapter bekannt, zeigt Chrome nur ihn an
 const obdPick=()=>{const nm=localStorage.getItem('g9.obd.name');return navigator.bluetooth.requestDevice(nm&&nm!=='OBD'?{filters:[{name:nm}],optionalServices:OBD_SVC}:{acceptAllDevices:true,optionalServices:OBD_SVC})};
@@ -1107,8 +1107,21 @@ const obdCanAuto=()=>!!navigator.bluetooth?.getDevices;
 // beim Start von Karte/Navigation (Tipp = Erlaubnis für Bluetooth): automatisch verbinden bzw. Auswahl öffnen
 function obdKick(){if(!('bluetooth' in navigator)||!obdUse()||obdCmd||!localStorage.getItem('g9.obd.name'))return;
  if(obdCanAuto()){obdAuto();return}if(localStorage.getItem('g9.obd.ask')!=='0')obdBtn()}
-async function obdAuto(){if(!obdUse()||obdCmd||!navigator.bluetooth?.getDevices||!localStorage.getItem('g9.obd.name'))return;
- try{const ds=await navigator.bluetooth.getDevices();const d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))||ds[0];if(d)await obdConnect(d)}catch(e){}}
+/* automatisch verbinden – beim Laden der Seite, beim Zurückkehren, nach dem Aufwachen und alle paar Sekunden, solange keine Verbindung besteht */
+let obdConT=0,obdBusyC=false,obdTry=0,obdStaleN=0;
+async function obdAuto(){if(!obdUse()||obdCmd||obdBusyC||obdPend||!navigator.bluetooth?.getDevices||!localStorage.getItem('g9.obd.name'))return;
+ obdBusyC=true;obdTry=Date.now();const was=obdWas;
+ try{const ds=await navigator.bluetooth.getDevices();const d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))||ds[0];
+  if(d){await Promise.race([obdConnect(d),new Promise((_,j)=>setTimeout(()=>j(new Error('Zeitüberschreitung')),25000))]);if(was)dvToast('OBD-Adapter wieder verbunden.')}}
+ catch(e){if(!obdCmd){try{obdDev?.gatt?.connected&&obdDev.gatt.disconnect()}catch(x){}}}finally{obdBusyC=false;obdUI();lvDraw()}}
+let obdWas=false,obdTick=Date.now();
+function obdWatch(){const now=Date.now(),woke=now-obdTick>30000;obdTick=now;
+ if(obdNow&&now-obdNow.t<5000){obdWas=true;obdStaleN=0}
+ if(!obdUse()||!localStorage.getItem('g9.obd.name'))return;
+ /* verbunden, aber seit einer Weile keine Werte (Auto war aus, Adapter hängt): Verbindung neu aufbauen; wiederholt sich das, seltener versuchen */
+ if(obdCmd&&!obdBusyC){const last=Math.max(obdConT,obdNow?.t||0),lim=[45e3,120e3,300e3][Math.min(2,obdStaleN)];
+  if(woke||now-last>lim){obdStaleN++;obdBye();obdStop();setTimeout(()=>obdAuto(),1500)}return}
+ if(!obdCmd&&!obdBusyC&&(woke||now-obdTry>(obdStaleN>1?30000:8000)))obdAuto()}
 let obdPend=false;
 async function obdBtn(){if(obdPend)return;if(obdCmd){const k=obdKW();dvToast(`OBD verbunden: ${obdNow?n1(obdNow.soc)+' %':'…'}${k!=null?' · '+n1(k)+' kW':''}`);return}
  try{dvToast('Verbinde OBD-Adapter …');let d=null;if(navigator.bluetooth.getDevices){const ds=await navigator.bluetooth.getDevices();d=ds.find(x=>x.name===localStorage.getItem('g9.obd.name'))}
@@ -1177,7 +1190,7 @@ $('#obd-go').onclick=async()=>{$('#obd-log').textContent='';const b=$('#obd-go')
   if(e.name==='SecurityError'||e.name==='NotAllowedError')obdLog('   (Der Browser bzw. das Fahrzeugsystem erlaubt Bluetooth für Webseiten nicht.)')}
  finally{b.disabled=false}};
 $('#obd-use').checked=obdUse();$('#obd-use').onchange=e=>{localStorage.setItem('g9.obd.use',e.target.checked?'1':'0');obdUI()};
-obdUI();setTimeout(obdAuto,1500);setTimeout(()=>{if(!obdCmd)obdFirstTap()},2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(obdAuto,800)});
+obdUI();setTimeout(obdAuto,1500);setTimeout(()=>{if(!obdCmd)obdFirstTap()},2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(obdAuto,800)});setInterval(obdWatch,4000);for(const ev of ['pageshow','focus','online'])addEventListener(ev,()=>setTimeout(obdAuto,800));
 $('#obd-ask').checked=localStorage.getItem('g9.obd.ask')!=='0';$('#obd-ask').onchange=e=>localStorage.setItem('g9.obd.ask',e.target.checked?'1':'0');
 $('#obd-xp').onclick=()=>{if(!obdCmd){obdLog('Bitte zuerst „Adapter suchen“.');return}obdXpRead()};
 $('#obd-live').onchange=e=>{clearInterval(obdTm);obdTm=null;if(e.target.checked){obdXpRead();obdTm=setInterval(()=>{if(!obdCmd){clearInterval(obdTm);$('#obd-live').checked=false;return}obdXpRead()},3000)}};
@@ -1618,6 +1631,7 @@ cntUI();$$('nav button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset
 const APP_V=($('h1 small')?.textContent||'v0').trim().replace(/^v/,'');
 const vCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 const NEWS=[
+ ['3.9','OBD verbindet sich jetzt von selbst: Nach dem Einschalten des Autos, nach einer Trennung oder wenn der Adapter keine Werte mehr liefert, sucht die Seite alle paar Sekunden den bekannten Adapter und verbindet neu – Neuladen ist nicht mehr nötig. (Einmal gekoppelt muss der Adapter dafür sein.)'],
  ['3.8','Live-Ansicht: Beim Fahren steht der aktuelle Verbrauch in kWh/100 km groß oben, die Leistung in kW darunter.'],
  ['3.7','Live-Ansicht: Strom jetzt mit + beim Laden und − beim Fahren (Entladen).'],
  ['3.6','Fahrtenbuch: Kilometerstände kommen jetzt aus den echten OBD-Werten (jede Minute gemerkt) – Stand kurz nach der Ankunft bzw. vor der Abfahrt, die km der Fahrt ergeben sich daraus. Fehlen km zwischen zwei Fahrten (gefahren ohne offene App), zeigt das Fahrtenbuch die Lücke an und lässt sie als Fahrt nachtragen.'],
